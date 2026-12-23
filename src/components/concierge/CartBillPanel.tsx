@@ -63,7 +63,7 @@ export const CartBillPanel = memo(function CartBillPanel({
             role="tab"
             aria-selected={rightTab === tab.id}
             onClick={() => onTabChange(tab.id)}
-            className={`flex-1 rounded-lg py-1.5 font-semibold transition-all ${
+            className={`flex-1 rounded-lg py-1.5 font-semibold transition-colors ${
               rightTab === tab.id
                 ? "border border-border-strong bg-surface-2 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.14)]"
                 : "text-fg-muted hover:text-fg"

@@ -753,7 +753,7 @@ export function GenieApp() {
               role="tab"
               aria-selected={mobileView === tab.id}
               onClick={() => handleMobileSwitch(tab.id)}
-              className={`min-h-[36px] flex-1 truncate rounded-lg px-2 font-semibold transition-all ${
+              className={`min-h-[36px] flex-1 truncate rounded-lg px-2 font-semibold transition-colors ${
                 mobileView === tab.id
                   ? "border border-border-strong bg-surface-2 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.14)]"
                   : "text-fg-muted hover:text-fg"
@@ -818,7 +818,7 @@ export function GenieApp() {
                       <span className="w-fit rounded-full border border-saffron/35 bg-bg/75 px-3 py-1 font-mono text-[11px] font-semibold text-saffron backdrop-blur-sm">
                         English, Hinglish, or voice
                       </span>
-                      <h1 className="mt-3 text-[clamp(1.75rem,3.8vw,2.9rem)] font-bold leading-[1.04] tracking-[-0.03em] text-fg drop-shadow-[0_6px_18px_rgba(0,0,0,0.7)]">
+                      <h1 className="mt-3 text-[clamp(1.75rem,3.8vw,2.9rem)] font-semibold leading-[1.06] tracking-[-0.03em] text-fg">
                         What are you craving tonight?
                       </h1>
                     </div>

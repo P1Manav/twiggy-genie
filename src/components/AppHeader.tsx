@@ -13,12 +13,12 @@ interface AppHeaderProps {
 export function BrandMark() {
   return (
     <span className="inline-flex items-center gap-2.5 text-fg">
-      <span className="ember-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-flame text-white">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path
             d="M4.5 15.5C4.5 11.36 7.86 8 12 8s7.5 3.36 7.5 7.5"
             stroke="currentColor"
-            strokeWidth="2.1"
+            strokeWidth="2"
             strokeLinecap="round"
           />
           <line
@@ -27,13 +27,13 @@ export function BrandMark() {
             x2="21"
             y2="15.5"
             stroke="currentColor"
-            strokeWidth="2.1"
+            strokeWidth="2"
             strokeLinecap="round"
           />
           <circle cx="12" cy="5.5" r="1.5" fill="currentColor" />
         </svg>
       </span>
-      <span className="text-[17px] font-bold tracking-[-0.025em]">
+      <span className="text-[17px] font-semibold tracking-[-0.02em]">
         Twiggy<span className="text-saffron">.</span>
       </span>
     </span>
@@ -66,9 +66,9 @@ export function AppHeader({ profileSummary, authed, rightSlot }: AppHeaderProps)
                     key={href}
                     href={href}
                     aria-current={active ? "page" : undefined}
-                    className={`flex h-9 items-center gap-2 rounded-lg px-3.5 text-[14px] font-medium transition-all ${
+                    className={`flex h-9 items-center gap-2 rounded-lg px-3.5 text-[14px] font-medium transition-colors ${
                       active
-                        ? "border border-border-strong bg-surface-2/85 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.14)]"
+                        ? "border border-border-strong bg-surface-2/85 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.12)]"
                         : "text-fg-secondary hover:bg-surface/65 hover:text-fg"
                     }`}
                   >
@@ -94,7 +94,7 @@ export function AppHeader({ profileSummary, authed, rightSlot }: AppHeaderProps)
               </div>
             ) : (
               <span className="recessed-well hidden items-center gap-2 rounded-lg px-3 py-1.5 font-mono text-[12px] text-fg-secondary md:inline-flex">
-                <span className="h-2 w-2 rounded-full bg-ok shadow-[0_0_8px_rgba(22,179,100,0.9)]" />
+                <span className="h-2 w-2 rounded-full bg-ok" />
                 /mcp live
               </span>
             )}
@@ -124,9 +124,9 @@ export function AppHeader({ profileSummary, authed, rightSlot }: AppHeaderProps)
                   key={href}
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium transition-all ${
+                  className={`flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors ${
                     active
-                      ? "border border-border-strong bg-surface-2/85 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.14)]"
+                      ? "border border-border-strong bg-surface-2/85 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.12)]"
                       : "text-fg-secondary hover:bg-surface/65 hover:text-fg"
                   }`}
                 >

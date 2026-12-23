@@ -27,10 +27,10 @@ export function StatusPill({
   tone?: "ok" | "danger" | "warn" | "flame" | "neutral";
 }) {
   const styles: Record<typeof tone, string> = {
-    ok: "bg-ok-soft text-ok border-ok/35 shadow-[0_0_14px_-6px_rgba(22,179,100,0.65)]",
-    danger: "bg-danger-soft text-danger border-danger/35 shadow-[0_0_14px_-6px_rgba(240,68,56,0.6)]",
-    warn: "bg-warn-soft text-warn border-warn/35 shadow-[0_0_14px_-6px_rgba(245,158,11,0.55)]",
-    flame: "bg-flame-soft text-flame border-flame/40 shadow-[0_0_16px_-6px_rgba(255,81,38,0.75)]",
+    ok: "bg-ok-soft text-ok border-ok/30",
+    danger: "bg-danger-soft text-danger border-danger/30",
+    warn: "bg-warn-soft text-warn border-warn/30",
+    flame: "bg-flame-soft text-flame border-flame/35",
     neutral: "bg-surface-2/85 text-fg-secondary border-border",
   };
   return (
@@ -89,10 +89,8 @@ export function SpiceMeter({ level }: { level: number }) {
       {[1, 2, 3, 4, 5].map((n) => (
         <span
           key={n}
-          className={`h-2 w-2 rounded-full transition-shadow ${
-            n <= clamped
-              ? "bg-gradient-to-t from-flame to-saffron shadow-[0_0_6px_rgba(255,81,38,0.65)]"
-              : "bg-surface-3"
+          className={`h-2 w-2 rounded-full ${
+            n <= clamped ? "bg-flame" : "bg-surface-3"
           }`}
         />
       ))}
@@ -210,9 +208,9 @@ export function DishCard({
             type="button"
             disabled={busy || adding}
             onClick={() => void handleAdd()}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold transition-all duration-150 active:scale-[0.96] disabled:opacity-50 ${
+            className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.98] disabled:opacity-50 ${
               justAdded
-                ? "bg-ok text-white shadow-[0_6px_18px_-6px_rgba(22,179,100,0.7)]"
+                ? "bg-ok text-white"
                 : "ember-btn text-white"
             }`}
           >
@@ -346,7 +344,7 @@ export function RouteTracker({
           <div className="relative flex items-center justify-between">
             <div className="absolute right-2 left-2 top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-bg-deep shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
             <div
-              className="absolute left-2 top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-gradient-to-r from-flame to-saffron shadow-[0_0_14px_rgba(255,81,38,0.75)] transition-[transform] duration-500"
+              className="absolute left-2 top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-flame transition-transform duration-300"
               style={{
                 width: "calc(100% - 16px)",
                 transformOrigin: "left center",
@@ -364,13 +362,13 @@ export function RouteTracker({
                   {isLast ? (
                     <MapPin
                       className={`h-4 w-4 ${reached ? "text-saffron" : "text-fg-muted"}`}
-                      strokeWidth={2}
+                      strokeWidth={1.75}
                     />
                   ) : (
                     <span
-                      className={`h-3 w-3 rounded-full border-2 transition-all ${
+                      className={`h-3 w-3 rounded-full border-2 transition-colors ${
                         reached
-                          ? "border-saffron bg-flame shadow-[0_0_10px_rgba(255,81,38,0.85)]"
+                          ? "border-saffron bg-flame"
                           : "border-border-strong bg-surface-2"
                       }`}
                     />

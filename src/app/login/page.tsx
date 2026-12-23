@@ -143,7 +143,7 @@ export default function LoginPage() {
               </p>
               <p className="mt-0.5 font-mono text-[11px] text-[#117c46]">Jain safe, allergen check passed</p>
             </div>
-            <h2 className="text-[40px] font-bold leading-[1.04] tracking-[-0.03em] text-fg drop-shadow-[0_6px_24px_rgba(0,0,0,0.65)]">
+            <h2 className="text-[40px] font-semibold leading-[1.06] tracking-[-0.03em] text-fg">
               Six cities, zero guardrail leaks.
             </h2>
             <p className="text-[16px] leading-relaxed text-fg-secondary">
@@ -166,7 +166,7 @@ export default function LoginPage() {
                 type="button"
                 aria-pressed={mode === "login"}
                 onClick={() => switchMode("login")}
-                className={`h-9 rounded-lg px-4 font-semibold transition-all ${
+                className={`h-9 rounded-lg px-4 font-semibold transition-colors ${
                   mode === "login"
                     ? "ember-btn text-white"
                     : "text-fg-secondary hover:text-fg"
@@ -178,7 +178,7 @@ export default function LoginPage() {
                 type="button"
                 aria-pressed={mode === "signup"}
                 onClick={() => switchMode("signup")}
-                className={`h-9 rounded-lg px-4 font-semibold transition-all ${
+                className={`h-9 rounded-lg px-4 font-semibold transition-colors ${
                   mode === "signup"
                     ? "ember-btn text-white"
                     : "text-fg-secondary hover:text-fg"
@@ -334,9 +334,9 @@ export default function LoginPage() {
                           type="button"
                           aria-pressed={active}
                           onClick={() => toggleAllergen(a)}
-                          className={`h-9 rounded-lg border px-3 font-mono text-[12px] font-semibold transition-all ${
+                          className={`h-9 rounded-lg border px-3 font-mono text-[12px] font-semibold transition-colors ${
                             active
-                              ? "border-danger bg-danger text-white shadow-[0_6px_16px_-6px_rgba(240,68,56,0.75)]"
+                              ? "border-danger bg-danger text-white"
                               : "border-border bg-bg/60 text-fg-secondary hover:border-border-strong hover:text-fg"
                           }`}
                         >

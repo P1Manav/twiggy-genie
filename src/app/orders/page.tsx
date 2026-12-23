@@ -345,7 +345,7 @@ export default function OrdersPage() {
                     type="button"
                     aria-pressed={pressed}
                     onClick={() => setFilter(item.id)}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3.5 text-[13px] font-semibold transition-all ${
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3.5 text-[13px] font-semibold transition-colors ${
                       pressed
                         ? "border-saffron/60 bg-surface-2 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.14)]"
                         : "border-border bg-surface/50 text-fg-secondary hover:border-border-strong hover:text-fg"
@@ -388,7 +388,7 @@ export default function OrdersPage() {
                         type="button"
                         aria-current={isSelected ? "true" : undefined}
                         onClick={() => selectOrder(o)}
-                        className={`w-full rounded-2xl p-4 text-left transition-all ${
+                        className={`w-full rounded-2xl p-4 text-left transition-colors ${
                           isSelected
                             ? "glass-panel border-flame/55 shadow-[0_18px_38px_-14px_rgba(255,81,38,0.36)]"
                             : "glass-card"

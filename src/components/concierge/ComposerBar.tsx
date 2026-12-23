@@ -66,7 +66,7 @@ export const ComposerBar = memo(function ComposerBar({
             onClick={onToggleVoice}
             aria-label={listening ? "Stop voice input" : "Start voice input"}
             aria-pressed={listening}
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all ${
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
               listening
                 ? "ember-btn text-white"
                 : "text-fg-secondary hover:bg-surface-2 hover:text-fg"

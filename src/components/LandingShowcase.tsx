@@ -10,15 +10,14 @@ import {
   ChevronRight,
   Copy,
   Lock,
+  MessageSquare,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Terminal,
 } from "lucide-react";
 import { AppHeader, BrandMark } from "./AppHeader";
 import {
-  EmberSparks,
   ScrollProgressRail,
   SpotlightPanel,
   TiltDeck,
@@ -255,25 +254,23 @@ export function LandingShowcase() {
       <AppHeader authed={false} />
 
       <main id="main-content">
-      {/* ─── 1. FULL-BLEED FEAST HERO WITH DRIFT, EMBERS & 3D TILT TICKET STACK ─── */}
+      {/* ─── 1. FULL-BLEED FEAST HERO WITH STATIC DEPTH & 3D TILT TICKET STACK ─── */}
       <section className="relative overflow-hidden bg-[#110b09]">
-        {/* Slow breathing cinematic Indian feast photography */}
+        {/* Indian feast photography */}
         <div
           className="hero-photo-drift absolute inset-0 bg-cover bg-right bg-no-repeat"
           style={{ backgroundImage: "url('/hero-feast.jpg')" }}
           aria-hidden="true"
         />
-        {/* Warm breathing ember & saffron rim halo */}
+        {/* Soft static ember rim light */}
         <div
           className="hero-ember-halo pointer-events-none absolute inset-0 mix-blend-screen"
           aria-hidden="true"
         />
-        {/* Delicate drifting golden ember sparks over the food */}
-        <EmberSparks />
 
-        {/* Rich roasted-clove directional scrims preserving luminous feast highlights */}
+        {/* Rich roasted-clove directional scrims preserving dish highlights */}
         <div
-          className="absolute inset-0 bg-gradient-to-r from-[#110b09] via-[#110b09]/86 via-40% to-[#110b09]/8"
+          className="absolute inset-0 bg-gradient-to-r from-[#110b09] via-[#110b09]/88 via-40% to-[#110b09]/10"
           aria-hidden="true"
         />
         <div
@@ -288,16 +285,16 @@ export function LandingShowcase() {
         <div className="relative mx-auto grid min-h-[calc(100vh-64px)] max-w-[1520px] items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:py-24">
           {/* Left headline + live rotating intent strip */}
           <div className="animate-rise min-w-0 space-y-6 sm:space-y-7 lg:col-span-7">
-            <h1 className="max-w-2xl text-balance text-[clamp(2.5rem,6.8vw,5.8rem)] font-bold leading-[0.95] tracking-[-0.04em] text-fg drop-shadow-[0_14px_38px_rgba(0,0,0,0.72)]">
+            <h1 className="max-w-2xl text-balance text-[clamp(2.5rem,6.6vw,5.6rem)] font-semibold leading-[0.98] tracking-[-0.035em] text-fg">
               Order food your AI cannot mess up.
             </h1>
 
-            <p className="max-w-xl text-[17px] leading-[1.6] text-fg-secondary drop-shadow-[0_4px_18px_rgba(0,0,0,0.6)] sm:text-[18px]">
+            <p className="max-w-xl text-[17px] leading-[1.6] text-fg-secondary sm:text-[18px]">
               Six Indian cities, 3,000 dishes, and hard diet, allergen, budget,
               and confirmation rules enforced directly inside server code.
             </p>
 
-            {/* Live rotating real-request preview pill with pause + manual controls */}
+            {/* Real-request preview strip with pause + manual controls */}
             <div
               onMouseEnter={() => setIntentPaused(true)}
               onMouseLeave={() => setIntentPaused(false)}
@@ -310,7 +307,7 @@ export function LandingShowcase() {
               className="glass-panel max-w-xl space-y-2.5 rounded-2xl px-4 py-3 text-[14px]"
             >
               <div className="flex items-center gap-3">
-                <Sparkles className="h-4 w-4 shrink-0 text-saffron" strokeWidth={2} />
+                <MessageSquare className="h-4 w-4 shrink-0 text-fg-muted" strokeWidth={1.6} />
                 <p
                   key={intentIdx}
                   className="animate-rise min-w-0 flex-1 font-medium leading-snug text-fg"
@@ -333,7 +330,7 @@ export function LandingShowcase() {
                       onClick={() => setIntentIdx(i)}
                       aria-label={`Sample prompt ${i + 1}`}
                       aria-pressed={intentIdx === i}
-                      className={`h-2 rounded-full transition-all ${
+                      className={`h-2 rounded-full transition-[width,background-color] ${
                         intentIdx === i
                           ? "w-5 bg-saffron"
                           : "w-2 bg-fg-muted/45 hover:bg-fg-secondary"
@@ -503,15 +500,17 @@ export function LandingShowcase() {
         </div>
       </section>
 
-      {/* ─── 2. DIMENSIONAL EMBER MARQUEE RIBBON ─── */}
-      <div className="ember-band relative z-20 overflow-hidden py-3.5 text-white">
-        <div className="animate-marquee items-center gap-8 font-mono text-[13px] font-semibold">
-          {[...marqueeItems, ...marqueeItems].map((item, i) => (
-            <span key={i} className="inline-flex items-center gap-8 whitespace-nowrap">
-              <span>{item}</span>
-              <span className="h-1.5 w-1.5 rounded-full bg-[#fff5e6]/55" />
+      {/* ─── 2. CALM STATIC CITY & METRIC BAR ─── */}
+      <div className="border-y border-border bg-surface py-3.5 text-fg-secondary">
+        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-center gap-x-8 gap-y-2 px-4 font-mono text-[12px] sm:justify-between sm:px-6 sm:text-[13px]">
+          {marqueeItems.slice(0, 6).map((city) => (
+            <span key={city} className="whitespace-nowrap font-medium text-fg">
+              {city}
             </span>
           ))}
+          <span className="hidden whitespace-nowrap text-fg-muted lg:inline">
+            120 restaurants, 3,000 dishes, 0 violations
+          </span>
         </div>
       </div>
 
@@ -519,8 +518,8 @@ export function LandingShowcase() {
       <section className="parchment-band relative z-10 text-chalk-ink">
         <div className="mx-auto grid max-w-[1520px] items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:py-28">
           <div className="reveal min-w-0 space-y-5 lg:col-span-5">
-            <h2 className="text-balance text-[clamp(2.3rem,4.5vw,3.7rem)] font-bold leading-[1.03] tracking-[-0.03em] text-chalk-ink">
-              Test our exact server rules live.
+            <h2 className="text-balance text-[clamp(2.2rem,4.4vw,3.5rem)] font-semibold leading-[1.06] tracking-[-0.03em] text-chalk-ink">
+              Test our exact server rules live
             </h2>
             <p className="text-[17px] leading-[1.6] text-chalk-muted">
               Flip a diet or allergen toggle to evaluate six real dishes straight
@@ -558,7 +557,7 @@ export function LandingShowcase() {
                       type="button"
                       aria-pressed={diet === d}
                       onClick={() => setDiet(d)}
-                      className={`h-9 rounded-lg px-3 font-mono text-[12px] font-semibold transition-all ${
+                      className={`h-9 rounded-lg px-3 font-mono text-[12px] font-semibold transition-colors ${
                         diet === d
                           ? "bg-fg text-bg shadow-[0_4px_14px_rgba(0,0,0,0.45)]"
                           : "recessed-well text-fg-secondary hover:text-fg"
@@ -581,9 +580,9 @@ export function LandingShowcase() {
                         type="button"
                         aria-pressed={active}
                         onClick={() => toggleAllergen(al)}
-                        className={`h-9 rounded-lg px-3 font-mono text-[12px] font-semibold transition-all ${
+                        className={`h-9 rounded-lg px-3 font-mono text-[12px] font-semibold transition-colors ${
                           active
-                            ? "border border-danger/60 bg-danger text-white shadow-[0_6px_16px_-6px_rgba(240,68,56,0.75)]"
+                            ? "border border-danger/60 bg-danger text-white"
                             : "recessed-well text-fg-secondary hover:text-fg"
                         }`}
                       >
@@ -687,8 +686,8 @@ export function LandingShowcase() {
 
         <div className="relative mx-auto max-w-[1520px] px-4 sm:px-6">
           <div className="reveal max-w-2xl space-y-4">
-            <h2 className="text-[clamp(2.3rem,4.5vw,3.7rem)] font-bold leading-[1.03] tracking-[-0.03em] text-fg drop-shadow-[0_10px_28px_rgba(0,0,0,0.65)]">
-              Prompts suggest. Code decides.
+            <h2 className="text-[clamp(2.2rem,4.4vw,3.5rem)] font-semibold leading-[1.06] tracking-[-0.03em] text-fg">
+              Prompts suggest, code decides
             </h2>
             <p className="text-[17px] leading-[1.6] text-fg-secondary">
               Every API route and MCP tool wraps one framework-free core layer
@@ -833,8 +832,8 @@ RETURNING *;`}
       <section id="connect" className="ember-band relative z-10 text-white">
         <div className="mx-auto grid max-w-[1520px] items-center gap-10 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:py-24">
           <div className="reveal min-w-0 space-y-5 lg:col-span-6">
-            <h2 className="text-balance text-[clamp(2.4rem,5vw,4rem)] font-bold leading-[1.02] tracking-[-0.03em] text-white drop-shadow-[0_6px_22px_rgba(90,14,8,0.45)]">
-              Plug into Claude, Cursor, or any MCP client.
+            <h2 className="text-balance text-[clamp(2.3rem,4.8vw,3.8rem)] font-semibold leading-[1.04] tracking-[-0.03em] text-white">
+              Plug into Claude, Cursor, or any MCP client
             </h2>
             <p className="max-w-lg text-[17px] leading-[1.6] text-white/90">
               Generate a scoped bearer token in one HTTP call. External MCP
@@ -843,7 +842,7 @@ RETURNING *;`}
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
                 href="/login"
-                className="inline-flex h-12 items-center rounded-xl bg-[#140d0b] px-6 text-[15px] font-semibold text-fg shadow-[0_14px_30px_-10px_rgba(0,0,0,0.65)] transition-all hover:bg-[#1f1410] active:scale-[0.97]"
+                className="inline-flex h-12 items-center rounded-xl bg-[#140d0b] px-6 text-[15px] font-semibold text-fg transition-colors hover:bg-[#1f1410] active:scale-[0.98]"
               >
                 Create free account
               </Link>

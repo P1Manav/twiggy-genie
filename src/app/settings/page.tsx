@@ -484,9 +484,9 @@ export default function SettingsPage() {
                                 : [...profile.allergens, a],
                             })
                           }
-                          className={`h-9 rounded-lg border px-3 font-mono text-[12px] font-semibold transition-all ${
+                          className={`h-9 rounded-lg border px-3 font-mono text-[12px] font-semibold transition-colors ${
                             active
-                              ? "border-danger bg-danger text-white shadow-[0_6px_16px_-6px_rgba(240,68,56,0.75)]"
+                              ? "border-danger bg-danger text-white"
                               : "border-border bg-bg/55 text-fg-secondary hover:border-border-strong hover:text-fg"
                           }`}
                         >

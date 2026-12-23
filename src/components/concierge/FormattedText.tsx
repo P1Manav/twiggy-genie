@@ -39,7 +39,7 @@ export const FormattedText = memo(function FormattedText({ text }: { text: strin
         if (isBullet) {
           return (
             <div key={li} className="flex gap-2.5 pl-1">
-              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-saffron shadow-[0_0_6px_rgba(245,184,65,0.8)]" />
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-saffron" />
               <p className="flex-1 leading-[1.6]">{nodes}</p>
             </div>
           );
