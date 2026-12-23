@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Check, Copy, SquarePen, Terminal } from "lucide-react";
+import { AlertTriangle, ArrowDown, Check, Copy, SquarePen, Terminal } from "lucide-react";
 import { AppHeader } from "./AppHeader";
 import { SpotlightPanel } from "./DepthEffects";
 import { LandingShowcase } from "./LandingShowcase";
@@ -60,9 +60,16 @@ export function GenieApp() {
   const [speechSupported, setSpeechSupported] = useState(false);
   const [quickPrompts, setQuickPrompts] = useState<QuickPromptItem[]>([]);
   const [cartError, setCartError] = useState<string | null>(null);
+  const [pendingSwitch, setPendingSwitch] = useState<{
+    dish: DishCardData;
+    currentRestaurant: string;
+  } | null>(null);
   const [rightTab, setRightTab] = useState<"bill" | "track" | "mcp">("bill");
   const [mobileView, setMobileView] = useState<"chat" | "bill" | "track" | "rules">("chat");
+  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
 
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
   const endRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<InstanceType<SpeechRecognitionCtor> | null>(null);
@@ -98,9 +105,31 @@ export function GenieApp() {
     };
   }, []);
 
+  const scrollToBottom = useCallback((force = false) => {
+    if (!force && !isNearBottomRef.current) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    endRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
+    if (force) {
+      isNearBottomRef.current = true;
+      setShowJumpToLatest(false);
+    }
+  }, []);
+
+  const handleChatScroll = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const near = distanceFromBottom <= 96;
+    isNearBottomRef.current = near;
+    setShowJumpToLatest((prev) => (prev === !near ? prev : !near));
+  }, []);
+
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, preview, activeOrder, statusLine]);
+    scrollToBottom(false);
+  }, [messages, preview, activeOrder, statusLine, scrollToBottom]);
 
   useEffect(() => {
     let active = true;
@@ -158,12 +187,15 @@ export function GenieApp() {
     setMessages([]);
     setPreview(null);
     setCartError(null);
+    setPendingSwitch(null);
     setStatusLine(null);
     setBusy(false);
     setStreamingId(null);
     setAgentState({ extra_allergens: [] });
     setSessionId(makeId());
     setMobileView("chat");
+    isNearBottomRef.current = true;
+    setShowJumpToLatest(false);
   }, []);
 
   const stopStream = useCallback(() => {
@@ -388,41 +420,50 @@ export function GenieApp() {
   );
 
   const addDishDirect = useCallback(
-    async (dish: DishCardData, replaceCart = false): Promise<void> => {
+    async (dish: DishCardData, replaceCart = false): Promise<boolean> => {
       setCartError(null);
+      if (replaceCart) setPendingSwitch(null);
       const existing = cartRef.current?.items.find((i) => i.dish_id === dish.id);
-      const nextQty = (existing?.quantity ?? 0) + 1;
-      const res = await fetch("/api/cart", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          dish_id: dish.id,
-          quantity: nextQty,
-          replace_cart: replaceCart,
-        }),
-      });
-      if (res.ok) {
-        const updated = (await res.json()) as CartData;
-        setCart(updated);
-        setPreview(null);
-        setRightTab("bill");
-        setAgentState((prev) => ({
-          ...prev,
-          last_dish_id: dish.id,
-          last_restaurant_id: dish.restaurant_id,
-          pending_confirmation: null,
-        }));
-        return;
+      const nextQty = replaceCart ? 1 : (existing?.quantity ?? 0) + 1;
+      try {
+        const res = await fetch("/api/cart", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            dish_id: dish.id,
+            quantity: nextQty,
+            replace_cart: replaceCart,
+          }),
+        });
+        if (res.ok) {
+          const updated = (await res.json()) as CartData;
+          setCart(updated);
+          setPreview(null);
+          setPendingSwitch(null);
+          setRightTab("bill");
+          setAgentState((prev) => ({
+            ...prev,
+            last_dish_id: dish.id,
+            last_restaurant_id: dish.restaurant_id,
+            pending_confirmation: null,
+          }));
+          return true;
+        }
+        const err = await res.json().catch(() => null);
+        if (err?.error?.code === "DIFFERENT_RESTAURANT" && !replaceCart) {
+          setPendingSwitch({
+            dish,
+            currentRestaurant:
+              cartRef.current?.restaurant?.name ?? "another restaurant",
+          });
+          return false;
+        }
+        setCartError(err?.error?.message ?? "Could not add dish.");
+        return false;
+      } catch {
+        setCartError("Network error while adding dish.");
+        return false;
       }
-      const err = await res.json().catch(() => null);
-      if (err?.error?.code === "DIFFERENT_RESTAURANT" && !replaceCart) {
-        const ok = window.confirm(
-          "Your cart holds dishes from another restaurant. Replace your cart and switch?",
-        );
-        if (ok) await addDishDirect(dish, true);
-        return;
-      }
-      setCartError(err?.error?.message ?? "Could not add dish.");
     },
     [],
   );
@@ -431,6 +472,15 @@ export function GenieApp() {
     (dish: DishCardData) => addDishDirect(dish),
     [addDishDirect],
   );
+
+  const handleConfirmSwitch = useCallback(() => {
+    if (!pendingSwitch) return;
+    void addDishDirect(pendingSwitch.dish, true);
+  }, [pendingSwitch, addDishDirect]);
+
+  const handleCancelSwitch = useCallback(() => {
+    setPendingSwitch(null);
+  }, []);
 
   const updateCartItem = useCallback(async (dishId: string, quantity: number) => {
     setCartError(null);
@@ -520,6 +570,53 @@ export function GenieApp() {
     if (view === "bill") setRightTab("bill");
     if (view === "track") setRightTab("track");
   }, []);
+
+  const cartQuantities = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const item of cart?.items ?? []) {
+      map[item.dish_id] = item.quantity;
+    }
+    return map;
+  }, [cart?.items]);
+
+  const conflictBanner = useMemo(() => {
+    if (!pendingSwitch) return null;
+    return (
+      <div
+        role="alert"
+        className="animate-rise rounded-2xl border border-warn/40 bg-warn-soft/85 p-3.5 text-[13px] text-fg shadow-lg"
+      >
+        <div className="flex items-start gap-2.5">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" strokeWidth={2} />
+          <div className="min-w-0 flex-1 space-y-2.5">
+            <p className="leading-snug text-fg">
+              Cart has items from{" "}
+              <strong className="font-semibold">{pendingSwitch.currentRestaurant}</strong>.
+              Replace cart and add{" "}
+              <strong className="font-semibold">{pendingSwitch.dish.name}</strong>?
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleConfirmSwitch}
+                className="ember-btn h-8 rounded-lg px-3 text-[12px] font-semibold text-white disabled:opacity-50"
+              >
+                Replace cart
+              </button>
+              <button
+                type="button"
+                onClick={handleCancelSwitch}
+                className="h-8 rounded-lg border border-border-strong bg-bg/70 px-3 text-[12px] font-medium text-fg-secondary hover:text-fg"
+              >
+                Keep current
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }, [pendingSwitch, busy, handleConfirmSwitch, handleCancelSwitch]);
 
   const mobileMcpCard = useMemo(
     () => (
@@ -680,8 +777,12 @@ export function GenieApp() {
               : "hidden lg:flex lg:min-h-0"
           }`}
         >
-          <div className="flex h-full min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-6 sm:px-6">
+          <div className="relative flex h-full min-h-0 flex-1 flex-col">
+            <div
+              ref={scrollContainerRef}
+              onScroll={handleChatScroll}
+              className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-6 sm:px-6"
+            >
               {messages.length === 0 && (
                 <div className="mx-auto flex max-w-2xl flex-col items-start justify-center py-4 sm:py-10">
                   <div className="dish-photo-frame relative mb-6 h-40 w-full overflow-hidden rounded-3xl border border-border-strong shadow-[0_24px_50px_-18px_rgba(0,0,0,0.8)] sm:mb-7 sm:h-44">
@@ -757,6 +858,7 @@ export function GenieApp() {
                   isStreaming={streamingId === m.id}
                   statusLine={streamingId === m.id ? statusLine : null}
                   busy={busy}
+                  cartQuantities={cartQuantities}
                   onRetry={handleSendPrompt}
                   onAddDish={handleAddDish}
                 />
@@ -780,12 +882,32 @@ export function GenieApp() {
                   total={activeOrder.total}
                   etaMinutes={activeOrder.eta_minutes}
                   timeline={activeOrder.timeline}
+                  cancelling={busy}
                   onCancel={() => handleCancelOrder(activeOrder.order_id)}
                 />
               )}
 
               <div ref={endRef} />
             </div>
+
+            {showJumpToLatest && messages.length > 0 && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-[106px] z-20 flex justify-center px-4">
+                <button
+                  type="button"
+                  onClick={() => scrollToBottom(true)}
+                  className="pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-full border border-border-strong bg-surface-2/95 px-3.5 text-[12px] font-semibold text-fg shadow-lg backdrop-blur-md transition-colors hover:border-saffron/60 hover:text-saffron"
+                >
+                  <ArrowDown className="h-3.5 w-3.5" strokeWidth={2} />
+                  Jump to latest
+                </button>
+              </div>
+            )}
+
+            {conflictBanner && (
+              <div className="border-t border-border bg-[#120c0a]/80 px-3 py-2.5 sm:px-4">
+                {conflictBanner}
+              </div>
+            )}
 
             <ComposerBar
               input={input}
@@ -823,6 +945,7 @@ export function GenieApp() {
           onManualPreview={manualPreview}
           onCancelOrder={handleCancelOrder}
           onCopyMcpUrl={copyMcpUrl}
+          conflictSlot={conflictBanner}
           mobilePreviewSlot={
             preview ? (
               <ConfirmationTicket

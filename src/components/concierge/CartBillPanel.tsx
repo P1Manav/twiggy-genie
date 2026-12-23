@@ -23,6 +23,7 @@ interface CartBillPanelProps {
   onCancelOrder: (orderId: string) => void;
   onCopyMcpUrl: () => void;
   mobilePreviewSlot?: React.ReactNode;
+  conflictSlot?: React.ReactNode;
   className?: string;
 }
 
@@ -43,6 +44,7 @@ export const CartBillPanel = memo(function CartBillPanel({
   onCancelOrder,
   onCopyMcpUrl,
   mobilePreviewSlot,
+  conflictSlot,
   className = "",
 }: CartBillPanelProps) {
   return (
@@ -74,6 +76,7 @@ export const CartBillPanel = memo(function CartBillPanel({
 
       {rightTab === "bill" && (
         <div className="flex flex-1 flex-col gap-4 lg:mt-4">
+          {conflictSlot}
           {mobilePreviewSlot ? (
             <div className="lg:hidden">{mobilePreviewSlot}</div>
           ) : null}
@@ -203,6 +206,7 @@ export const CartBillPanel = memo(function CartBillPanel({
               total={activeOrder.total}
               etaMinutes={activeOrder.eta_minutes}
               timeline={activeOrder.timeline}
+              cancelling={busy}
               onCancel={() => onCancelOrder(activeOrder.order_id)}
             />
           ) : (

@@ -102,13 +102,13 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                   strokeWidth={1.8}
                 />
               </summary>
-              <ul className="mt-3 space-y-2 border-t border-border pt-3">
+              <ul className="mt-3 min-w-0 space-y-2 border-t border-border pt-3">
                 {message.tools.map((t, i) => (
                   <li
                     key={i}
-                    className="min-w-0 rounded-xl border border-border bg-[#120c0a]/80 p-2.5 font-mono text-[11px]"
+                    className="min-w-0 overflow-hidden rounded-xl border border-border bg-[#120c0a]/80 p-2.5 font-mono text-[11px]"
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center justify-between gap-2">
                       <span className="truncate font-semibold text-fg">
                         {t.name}
                       </span>
@@ -125,7 +125,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                       </div>
                     </div>
                     {t.args && Object.keys(t.args).length > 0 && (
-                      <pre className="mt-1.5 max-w-full overflow-x-auto text-fg-muted">
+                      <pre className="mt-1.5 min-w-0 max-w-full overflow-x-auto text-fg-muted">
                         {JSON.stringify(t.args)}
                       </pre>
                     )}

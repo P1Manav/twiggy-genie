@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useEffect, useRef } from "react";
 import { ArrowUp, History, Mic, MicOff, ShieldCheck, Square } from "lucide-react";
 
 interface ComposerBarProps {
@@ -26,6 +26,15 @@ export const ComposerBar = memo(function ComposerBar({
   onToggleVoice,
   onRepeatUsual,
 }: ComposerBarProps) {
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  }, [input]);
+
   return (
     <form
       onSubmit={(e) => {
@@ -36,6 +45,7 @@ export const ComposerBar = memo(function ComposerBar({
     >
       <div className="recessed-well flex items-end gap-2 rounded-2xl p-2 focus-within:border-flame">
         <textarea
+          ref={textareaRef}
           rows={1}
           value={input}
           onChange={(e) => onInputChange(e.target.value)}
@@ -46,8 +56,9 @@ export const ComposerBar = memo(function ComposerBar({
             }
           }}
           disabled={busy}
+          aria-label="Message Twiggy Genie"
           placeholder="Ask Genie in English or Hinglish..."
-          className="max-h-32 flex-1 resize-none bg-transparent px-2.5 py-2 text-[15px] text-fg placeholder:text-fg-muted focus:outline-none disabled:opacity-60"
+          className="max-h-32 flex-1 resize-none overflow-y-auto bg-transparent px-2.5 py-2 text-[15px] text-fg placeholder:text-fg-muted focus:outline-none disabled:opacity-60"
         />
         {speechSupported && (
           <button
@@ -88,10 +99,19 @@ export const ComposerBar = memo(function ComposerBar({
           </button>
         )}
       </div>
-      <div className="mt-2 flex items-center justify-between px-1.5 text-[12px] text-fg-muted">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1.5 text-[12px] text-fg-muted">
         <span className="inline-flex items-center gap-1.5">
-          <ShieldCheck className="h-3.5 w-3.5 text-ok" strokeWidth={2} />
-          Guardrails enforced in server code
+          {listening ? (
+            <>
+              <span className="h-2 w-2 animate-pulse rounded-full bg-flame motion-reduce:animate-none" />
+              <span className="font-medium text-saffron">Listening for voice input...</span>
+            </>
+          ) : (
+            <>
+              <ShieldCheck className="h-3.5 w-3.5 text-ok" strokeWidth={2} />
+              <span>Guardrails enforced in server code</span>
+            </>
+          )}
         </span>
         <button
           type="button"
