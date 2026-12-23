@@ -111,11 +111,9 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="canvas-atmosphere relative grid min-h-screen text-fg lg:grid-cols-12">
-      <div className="depth-grid pointer-events-none absolute inset-0 opacity-45" aria-hidden="true" />
-
-      {/* Left moody visual split with warm ember halo and layered depth */}
-      <div className="relative hidden overflow-hidden lg:col-span-6 lg:block">
+    <div className="canvas-atmosphere relative grid min-h-dvh text-fg lg:grid-cols-12">
+      {/* Left moody visual split pinned to viewport height */}
+      <div className="relative hidden overflow-hidden lg:sticky lg:top-0 lg:col-span-6 lg:block lg:h-dvh">
         <div
           className="absolute inset-0 bg-cover bg-center"
           style={{ backgroundImage: "url('/hero-feast.jpg')" }}
@@ -150,13 +148,19 @@ export default function LoginPage() {
         </div>
       </div>
 
-      <main id="main-content" className="relative flex flex-col justify-center px-5 py-12 sm:px-10 lg:col-span-6">
+      <main
+        id="main-content"
+        className="relative flex min-h-dvh flex-col items-center justify-center px-5 py-8 sm:px-10 lg:col-span-6"
+      >
         <div className="mx-auto w-full max-w-md">
-          <div className="mb-6 flex items-center justify-between lg:mb-8 lg:justify-end">
-            <Link href="/" className="rounded-lg lg:hidden">
+          <div className="mb-5 flex justify-center lg:hidden">
+            <Link href="/" className="rounded-lg">
               <BrandMark />
             </Link>
-            <div className="recessed-well flex rounded-xl p-1 text-[13px]">
+          </div>
+
+          <div className="mb-5 flex justify-center">
+            <div className="recessed-well grid w-full grid-cols-2 rounded-xl p-1 text-[13px]">
               <button
                 type="button"
                 aria-pressed={mode === "login"}
@@ -185,8 +189,8 @@ export default function LoginPage() {
           </div>
 
           {/* Compact mobile value-prop strip */}
-          <div className="glass-card mb-5 flex items-start gap-3 rounded-2xl p-3.5 lg:hidden">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ok" strokeWidth={2} />
+          <div className="glass-card mb-4 flex items-start gap-3 rounded-xl p-3.5 lg:hidden">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ok" strokeWidth={1.75} />
             <div className="min-w-0">
               <p className="text-[13px] font-semibold text-fg">
                 Six Indian cities, zero guardrail leaks
@@ -199,7 +203,7 @@ export default function LoginPage() {
 
           <form
             onSubmit={onSubmit}
-            className="glass-panel animate-rise space-y-5 rounded-3xl p-6 sm:p-8"
+            className="glass-panel animate-rise space-y-4 rounded-2xl p-6 sm:p-7"
           >
             <div>
               <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.02em] text-fg">
@@ -261,7 +265,7 @@ export default function LoginPage() {
             {mode === "signup" && (
               <>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
+                  <div className="min-w-0 space-y-1.5">
                     <label className="block text-[13px] font-medium text-fg-secondary" htmlFor="city">
                       City
                     </label>
@@ -269,7 +273,7 @@ export default function LoginPage() {
                       id="city"
                       value={city}
                       onChange={(e) => setCity(e.target.value as (typeof CITIES)[number])}
-                      className="recessed-well h-11 w-full rounded-xl px-3 text-[15px] text-fg"
+                      className="recessed-well h-11 w-full min-w-0 rounded-xl px-3 text-[15px] text-fg"
                     >
                       {CITIES.map((c) => (
                         <option key={c} value={c} className="bg-surface">
@@ -278,7 +282,7 @@ export default function LoginPage() {
                       ))}
                     </select>
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="min-w-0 space-y-1.5">
                     <label className="block text-[13px] font-medium text-fg-secondary" htmlFor="diet">
                       Diet
                     </label>
@@ -286,7 +290,7 @@ export default function LoginPage() {
                       id="diet"
                       value={diet}
                       onChange={(e) => setDiet(e.target.value as (typeof DIETS)[number])}
-                      className="recessed-well h-11 w-full rounded-xl px-3 text-[15px] text-fg"
+                      className="recessed-well h-11 w-full min-w-0 rounded-xl px-3 text-[15px] text-fg"
                     >
                       {DIETS.map((d) => (
                         <option key={d} value={d} className="bg-surface">
