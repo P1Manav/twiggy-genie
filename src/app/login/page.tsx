@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertTriangle, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ChevronDown, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { BrandMark } from "@/components/AppHeader";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -150,16 +150,16 @@ export default function LoginPage() {
 
       <main
         id="main-content"
-        className="relative flex min-h-dvh flex-col items-center justify-center px-5 py-8 sm:px-10 lg:col-span-6"
+        className="relative flex min-h-dvh flex-col items-center justify-center px-5 py-6 sm:px-10 lg:col-span-6"
       >
-        <div className="mx-auto w-full max-w-md">
-          <div className="mb-5 flex justify-center lg:hidden">
+        <div className="mx-auto w-full max-w-[460px]">
+          <div className="mb-4 flex justify-center lg:hidden">
             <Link href="/" className="rounded-lg">
               <BrandMark />
             </Link>
           </div>
 
-          <div className="mb-5 flex justify-center">
+          <div className="mb-4 flex justify-center">
             <div className="recessed-well grid w-full grid-cols-2 rounded-xl p-1 text-[13px]">
               <button
                 type="button"
@@ -203,20 +203,20 @@ export default function LoginPage() {
 
           <form
             onSubmit={onSubmit}
-            className="glass-panel animate-rise space-y-4 rounded-2xl p-6 sm:p-7"
+            className="glass-panel animate-rise space-y-3.5 rounded-2xl p-5 sm:p-6"
           >
             <div>
-              <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.02em] text-fg">
+              <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-fg">
                 {mode === "login" ? "Sign in" : "Create account"}
               </h1>
-              <p className="mt-1 text-[14px] text-fg-secondary">
+              <p className="mt-1 text-[13px] text-fg-secondary">
                 {mode === "login"
                   ? "Access your Twiggy Genie concierge and MCP tokens."
                   : "Set your dietary safety rules once; they stay enforced everywhere."}
               </p>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label className="block text-[13px] font-medium text-fg-secondary" htmlFor="email">
                 Email
               </label>
@@ -227,11 +227,11 @@ export default function LoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="recessed-well h-11 w-full rounded-xl px-3.5 text-[15px] text-fg focus:border-flame focus:outline-none"
+                className="recessed-well h-10 w-full rounded-lg px-3.5 text-[14px] text-fg focus:border-flame focus:outline-none"
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label className="block text-[13px] font-medium text-fg-secondary" htmlFor="password">
                 Password
               </label>
@@ -244,19 +244,19 @@ export default function LoginPage() {
                   minLength={6}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="recessed-well h-11 w-full rounded-xl px-3.5 pr-11 text-[15px] text-fg focus:border-flame focus:outline-none"
+                  className="recessed-well h-10 w-full rounded-lg px-3.5 pr-11 text-[14px] text-fg focus:border-flame focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   aria-pressed={showPassword}
-                  className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-fg-muted transition-colors hover:text-fg"
+                  className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-fg-muted transition-colors hover:text-fg"
                 >
                   {showPassword ? (
-                    <EyeOff className="h-4 w-4" strokeWidth={1.8} />
+                    <EyeOff className="h-4 w-4" strokeWidth={1.6} />
                   ) : (
-                    <Eye className="h-4 w-4" strokeWidth={1.8} />
+                    <Eye className="h-4 w-4" strokeWidth={1.6} />
                   )}
                 </button>
               </div>
@@ -264,67 +264,78 @@ export default function LoginPage() {
 
             {mode === "signup" && (
               <>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="min-w-0 space-y-1.5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1.15fr_0.85fr]">
+                  <div className="min-w-0 space-y-1">
                     <label className="block text-[13px] font-medium text-fg-secondary" htmlFor="city">
                       City
                     </label>
-                    <select
-                      id="city"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value as (typeof CITIES)[number])}
-                      className="recessed-well h-11 w-full min-w-0 rounded-xl px-3 text-[15px] text-fg"
-                    >
-                      {CITIES.map((c) => (
-                        <option key={c} value={c} className="bg-surface">
-                          {c}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="relative">
+                      <select
+                        id="city"
+                        value={city}
+                        onChange={(e) => setCity(e.target.value as (typeof CITIES)[number])}
+                        className="recessed-well h-10 w-full min-w-0 appearance-none rounded-lg pl-3 pr-8 text-[14px] text-fg"
+                      >
+                        {CITIES.map((c) => (
+                          <option key={c} value={c} className="bg-surface">
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
+                        strokeWidth={1.6}
+                      />
+                    </div>
                   </div>
-                  <div className="min-w-0 space-y-1.5">
+                  <div className="min-w-0 space-y-1">
                     <label className="block text-[13px] font-medium text-fg-secondary" htmlFor="diet">
                       Diet
                     </label>
-                    <select
-                      id="diet"
-                      value={diet}
-                      onChange={(e) => setDiet(e.target.value as (typeof DIETS)[number])}
-                      className="recessed-well h-11 w-full min-w-0 rounded-xl px-3 text-[15px] text-fg"
-                    >
-                      {DIETS.map((d) => (
-                        <option key={d} value={d} className="bg-surface">
-                          {DIET_LABELS[d]}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="relative">
+                      <select
+                        id="diet"
+                        value={diet}
+                        onChange={(e) => setDiet(e.target.value as (typeof DIETS)[number])}
+                        className="recessed-well h-10 w-full min-w-0 appearance-none rounded-lg pl-3 pr-8 text-[14px] text-fg"
+                      >
+                        {DIETS.map((d) => (
+                          <option key={d} value={d} className="bg-surface">
+                            {DIET_LABELS[d]}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted"
+                        strokeWidth={1.6}
+                      />
+                    </div>
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <label className="block text-[13px] font-medium text-fg-secondary" htmlFor="budget">
+                      Budget (₹)
+                    </label>
+                    <input
+                      id="budget"
+                      type="number"
+                      min={50}
+                      max={100000}
+                      inputMode="numeric"
+                      value={budgetInput}
+                      onChange={(e) => setBudgetInput(e.target.value)}
+                      onBlur={() => {
+                        if (budgetInput.trim() === "") setBudgetInput("500");
+                      }}
+                      className="recessed-well h-10 w-full min-w-0 rounded-lg px-3 font-mono text-[14px] text-fg tabular-nums"
+                    />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[13px] font-medium text-fg-secondary" htmlFor="budget">
-                    Soft budget (₹)
-                  </label>
-                  <input
-                    id="budget"
-                    type="number"
-                    min={50}
-                    max={100000}
-                    inputMode="numeric"
-                    value={budgetInput}
-                    onChange={(e) => setBudgetInput(e.target.value)}
-                    onBlur={() => {
-                      if (budgetInput.trim() === "") setBudgetInput("500");
-                    }}
-                    className="recessed-well h-11 w-full rounded-xl px-3.5 font-mono text-[15px] text-fg tabular-nums"
-                  />
-                </div>
-
-                <div className="space-y-2">
                   <span className="block text-[13px] font-medium text-fg-secondary">
                     Allergens blocked in code
                   </span>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="grid grid-cols-4 gap-1.5">
                     {ALLERGEN_OPTIONS.map((a) => {
                       const active = allergens.includes(a);
                       return (
@@ -333,7 +344,7 @@ export default function LoginPage() {
                           type="button"
                           aria-pressed={active}
                           onClick={() => toggleAllergen(a)}
-                          className={`h-9 rounded-lg border px-3 font-mono text-[12px] font-semibold transition-colors ${
+                          className={`h-8 truncate rounded-lg border px-1.5 font-mono text-[11px] font-medium transition-colors ${
                             active
                               ? "border-danger bg-danger text-white"
                               : "border-border bg-bg/60 text-fg-secondary hover:border-border-strong hover:text-fg"
@@ -349,8 +360,8 @@ export default function LoginPage() {
             )}
 
             {error && (
-              <div className="flex items-start gap-2 rounded-xl border border-danger/35 bg-danger-soft px-3.5 py-2.5 text-[14px] text-danger">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
+              <div className="flex items-start gap-2 rounded-lg border border-danger/35 bg-danger-soft px-3 py-2 text-[13px] text-danger">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
                 <span>{error}</span>
               </div>
             )}
@@ -358,7 +369,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={busy}
-              className="ember-btn h-12 w-full rounded-xl px-5 text-[15px] font-semibold text-white disabled:opacity-50"
+              className="ember-btn mt-1 h-11 w-full rounded-lg px-5 text-[14px] font-semibold text-white disabled:opacity-50"
             >
               {busy ? "Working..." : mode === "login" ? "Sign in" : "Create account"}
             </button>
