@@ -48,7 +48,7 @@ export const CartBillPanel = memo(function CartBillPanel({
   className = "",
 }: CartBillPanelProps) {
   return (
-    <aside className={`glass-panel min-h-0 min-w-0 flex-col overflow-y-auto rounded-3xl p-4 ${className}`}>
+    <aside className={`glass-panel min-h-0 min-w-0 flex-col overflow-y-auto rounded-2xl p-4 ${className}`}>
       <div className="recessed-well hidden rounded-xl p-1 text-[13px] lg:flex" role="tablist" aria-label="Order and MCP panel">
         {(
           [

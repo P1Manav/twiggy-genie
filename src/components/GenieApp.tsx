@@ -708,14 +708,13 @@ export function GenieApp() {
   const itemCount = cart?.items.reduce((s, i) => s + i.quantity, 0) ?? 0;
 
   return (
-    <div className="canvas-atmosphere relative flex min-h-screen flex-col text-fg">
-      {/* Subtle culinary texture peeking behind frosted glass cockpit panes */}
+    <div className="canvas-atmosphere relative flex min-h-dvh flex-col text-fg lg:h-dvh lg:overflow-hidden">
+      {/* Subtle culinary texture peeking behind panels */}
       <div
-        className="pointer-events-none fixed inset-0 bg-cover bg-center opacity-[0.2]"
+        className="pointer-events-none fixed inset-0 bg-cover bg-center opacity-[0.14]"
         style={{ backgroundImage: "url('/spice-backdrop.jpg')" }}
         aria-hidden="true"
       />
-      <div className="depth-grid pointer-events-none fixed inset-0 opacity-35" aria-hidden="true" />
 
       <AppHeader
         authed={authed}
@@ -765,10 +764,10 @@ export function GenieApp() {
         </div>
       </div>
 
-      {/* Three-Panel Frosted Cockpit */}
+      {/* Three-Panel Cockpit — symmetric sidebars keep center panel dead-center */}
       <main
         id="main-content"
-        className="relative mx-auto grid w-full max-w-[1520px] flex-1 gap-4 p-3 sm:p-4 lg:h-[calc(100vh-64px)] lg:min-h-0 lg:grid-cols-[268px_1fr_348px] lg:overflow-hidden"
+        className="relative mx-auto grid w-full max-w-[1520px] flex-1 gap-4 p-3 sm:p-4 lg:min-h-0 lg:grid-cols-[296px_minmax(0,1fr)_296px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden"
       >
         <CockpitSidebar
           quickPrompts={quickPrompts}
@@ -787,24 +786,24 @@ export function GenieApp() {
         {/* CENTER PANEL: Streaming Chat */}
         <SpotlightPanel
           as="section"
-          className={`glass-panel min-w-0 flex-col rounded-3xl lg:h-full lg:min-h-0 ${
+          className={`glass-panel min-w-0 flex-col overflow-hidden rounded-2xl lg:h-full lg:min-h-0 ${
             mobileView === "chat"
               ? "flex min-h-[calc(100dvh-176px)] lg:flex lg:min-h-0"
               : "hidden lg:flex lg:min-h-0"
           }`}
         >
-          <div className="relative flex h-full min-h-0 flex-1 flex-col">
+          <div className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden">
             <div
               ref={scrollContainerRef}
               onScroll={handleChatScroll}
-              className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-6 sm:px-6"
+              className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-6 sm:px-8"
             >
               {messages.length > 0 ? (
                 <h1 className="sr-only">Twiggy Genie Concierge</h1>
               ) : null}
               {messages.length === 0 && (
-                <div className="mx-auto flex max-w-2xl flex-col items-start justify-center py-4 sm:py-10">
-                  <div className="dish-photo-frame relative mb-6 h-40 w-full overflow-hidden rounded-3xl border border-border-strong shadow-[0_24px_50px_-18px_rgba(0,0,0,0.8)] sm:mb-7 sm:h-44">
+                <div className="mx-auto my-auto flex w-full max-w-2xl flex-col items-start justify-center py-2">
+                  <div className="dish-photo-frame relative mb-6 h-40 w-full overflow-hidden rounded-xl border border-border-strong sm:h-44">
                     <Image
                       src="/hero-feast.jpg"
                       alt="Steaming Indian dishes served in copper and brass"
@@ -813,12 +812,12 @@ export function GenieApp() {
                       sizes="(max-width: 768px) 100vw, 672px"
                       className="object-cover object-[76%_50%]"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-r from-[#110b09]/92 via-[#110b09]/55 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#12100f]/92 via-[#12100f]/55 to-transparent" />
                     <div className="absolute inset-0 flex flex-col justify-end p-5 sm:p-6">
-                      <span className="w-fit rounded-full border border-saffron/35 bg-bg/75 px-3 py-1 font-mono text-[11px] font-semibold text-saffron backdrop-blur-sm">
+                      <span className="w-fit rounded-md border border-saffron/35 bg-bg/80 px-2.5 py-1 font-mono text-[11px] font-medium text-saffron">
                         English, Hinglish, or voice
                       </span>
-                      <h1 className="mt-3 text-[clamp(1.75rem,3.8vw,2.9rem)] font-semibold leading-[1.06] tracking-[-0.03em] text-fg">
+                      <h1 className="mt-3 text-[clamp(1.75rem,3.6vw,2.75rem)] font-semibold leading-[1.06] tracking-[-0.03em] text-fg">
                         What are you craving tonight?
                       </h1>
                     </div>

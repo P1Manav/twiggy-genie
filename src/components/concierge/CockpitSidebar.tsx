@@ -24,7 +24,7 @@ export const CockpitSidebar = memo(function CockpitSidebar({
   className = "hidden lg:flex",
 }: CockpitSidebarProps) {
   return (
-    <aside className={`glass-panel min-h-0 flex-col gap-5 overflow-y-auto rounded-3xl p-4 ${className}`}>
+    <aside className={`glass-panel min-h-0 flex-col gap-5 overflow-y-auto rounded-2xl p-4 ${className}`}>
       <div className="space-y-2.5">
         <p className="px-1 text-[12px] font-semibold text-fg-secondary">
           Quick orders
