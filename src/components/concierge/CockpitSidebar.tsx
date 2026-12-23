@@ -10,6 +10,7 @@ interface CockpitSidebarProps {
   onSendPrompt: (prompt: string) => void;
   profileSummary: string;
   agentState: SessionState;
+  mobileMcpSlot?: React.ReactNode;
   className?: string;
 }
 
@@ -19,10 +20,11 @@ export const CockpitSidebar = memo(function CockpitSidebar({
   onSendPrompt,
   profileSummary,
   agentState,
+  mobileMcpSlot,
   className = "hidden lg:flex",
 }: CockpitSidebarProps) {
   return (
-    <aside className={`glass-panel flex-col gap-5 rounded-3xl p-4 ${className}`}>
+    <aside className={`glass-panel min-h-0 flex-col gap-5 overflow-y-auto rounded-3xl p-4 ${className}`}>
       <div className="space-y-2.5">
         <p className="px-1 text-[12px] font-semibold text-fg-secondary">
           Quick orders
@@ -81,6 +83,10 @@ export const CockpitSidebar = memo(function CockpitSidebar({
           {agentState.max_total ? `, ≤₹${agentState.max_total}` : ""}
         </p>
       </div>
+
+      {mobileMcpSlot ? (
+        <div className="lg:hidden">{mobileMcpSlot}</div>
+      ) : null}
     </aside>
   );
 });

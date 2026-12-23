@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import Image from "next/image";
-import { SquarePen } from "lucide-react";
+import { Check, Copy, SquarePen, Terminal } from "lucide-react";
 import { AppHeader } from "./AppHeader";
 import { SpotlightPanel } from "./DepthEffects";
 import { LandingShowcase } from "./LandingShowcase";
@@ -14,6 +15,7 @@ import { ComposerBar } from "./concierge/ComposerBar";
 import { ConfirmationTicket } from "./concierge/ConfirmationTicket";
 import {
   getTimePrompts,
+  SAFETY_TRAP_DEMOS,
   type ActiveOrder,
   type CartData,
   type ChatMessage,
@@ -59,6 +61,7 @@ export function GenieApp() {
   const [quickPrompts, setQuickPrompts] = useState<QuickPromptItem[]>([]);
   const [cartError, setCartError] = useState<string | null>(null);
   const [rightTab, setRightTab] = useState<"bill" | "track" | "mcp">("bill");
+  const [mobileView, setMobileView] = useState<"chat" | "bill" | "track" | "rules">("chat");
 
   const endRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -160,6 +163,7 @@ export function GenieApp() {
     setStreamingId(null);
     setAgentState({ extra_allergens: [] });
     setSessionId(makeId());
+    setMobileView("chat");
   }, []);
 
   const stopStream = useCallback(() => {
@@ -305,6 +309,7 @@ export function GenieApp() {
               setActiveOrder(o);
               setPreview(null);
               setRightTab("track");
+              setMobileView("track");
               setAgentState((prev) => ({ ...prev, pending_confirmation: null }));
             } else if (ev.type === "meta") {
               const meta = ev.data as {
@@ -376,6 +381,7 @@ export function GenieApp() {
 
   const handleSendPrompt = useCallback(
     (prompt: string) => {
+      setMobileView("chat");
       void onSend(prompt);
     },
     [onSend],
@@ -509,6 +515,53 @@ export function GenieApp() {
     }
   }, []);
 
+  const handleMobileSwitch = useCallback((view: "chat" | "bill" | "track" | "rules") => {
+    setMobileView(view);
+    if (view === "bill") setRightTab("bill");
+    if (view === "track") setRightTab("track");
+  }, []);
+
+  const mobileMcpCard = useMemo(
+    () => (
+      <div className="space-y-3 rounded-2xl border border-border bg-[#150e0b]/60 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="inline-flex items-center gap-2 text-[14px] font-semibold text-fg">
+            <Terminal className="h-4 w-4 text-saffron" strokeWidth={1.9} />
+            Remote MCP
+          </h2>
+          <button
+            type="button"
+            onClick={copyMcpUrl}
+            className="recessed-well inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-medium text-fg hover:border-border-strong"
+          >
+            {copiedMcp ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-ok" strokeWidth={2} />
+                Copied
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" strokeWidth={1.8} />
+                Copy
+              </>
+            )}
+          </button>
+        </div>
+        <code className="recessed-well block break-all rounded-xl p-2.5 font-mono text-[11px] text-fg">
+          {MCP_URL}
+        </code>
+        <p className="text-[12px] leading-relaxed text-fg-secondary">
+          Create a bearer token in{" "}
+          <Link href="/settings" className="font-semibold text-saffron hover:underline">
+            Settings
+          </Link>{" "}
+          to connect Claude Desktop, Cursor, or MCP Inspector.
+        </p>
+      </div>
+    ),
+    [copiedMcp, copyMcpUrl],
+  );
+
   if (authed === false) {
     return <LandingShowcase />;
   }
@@ -566,10 +619,43 @@ export function GenieApp() {
         }
       />
 
+      {/* Mobile/tablet view switcher (< 1024px) */}
+      <div className="relative z-30 border-b border-border bg-[#120c0a]/88 px-3 py-2 backdrop-blur-xl lg:hidden">
+        <div
+          className="recessed-well mx-auto flex max-w-[1520px] gap-1 rounded-xl p-1 text-[12px]"
+          role="tablist"
+          aria-label="Workspace views"
+        >
+          {(
+            [
+              { id: "chat", label: "Chat" },
+              { id: "bill", label: itemCount ? `Bill (${itemCount})` : "Bill" },
+              { id: "track", label: activeOrder ? "Track (Live)" : "Track" },
+              { id: "rules", label: "Rules & MCP" },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={mobileView === tab.id}
+              onClick={() => handleMobileSwitch(tab.id)}
+              className={`min-h-[36px] flex-1 truncate rounded-lg px-2 font-semibold transition-all ${
+                mobileView === tab.id
+                  ? "border border-border-strong bg-surface-2 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.14)]"
+                  : "text-fg-muted hover:text-fg"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Three-Panel Frosted Cockpit */}
       <main
         id="main-content"
-        className="relative mx-auto grid w-full max-w-[1520px] flex-1 gap-4 p-3 sm:p-4 lg:grid-cols-[268px_1fr_348px]"
+        className="relative mx-auto grid w-full max-w-[1520px] flex-1 gap-4 p-3 sm:p-4 lg:h-[calc(100vh-64px)] lg:min-h-0 lg:grid-cols-[268px_1fr_348px] lg:overflow-hidden"
       >
         <CockpitSidebar
           quickPrompts={quickPrompts}
@@ -577,15 +663,28 @@ export function GenieApp() {
           onSendPrompt={handleSendPrompt}
           profileSummary={profileSummary}
           agentState={agentState}
+          mobileMcpSlot={mobileMcpCard}
+          className={
+            mobileView === "rules"
+              ? "flex lg:flex lg:h-full"
+              : "hidden lg:flex lg:h-full"
+          }
         />
 
         {/* CENTER PANEL: Streaming Chat */}
-        <SpotlightPanel as="section" className="glass-panel flex min-h-[calc(100vh-96px)] min-w-0 flex-col rounded-3xl">
-          <div className="flex flex-1 flex-col">
-            <div className="flex-1 space-y-6 overflow-y-auto px-4 py-6 sm:px-6">
+        <SpotlightPanel
+          as="section"
+          className={`glass-panel min-w-0 flex-col rounded-3xl lg:h-full lg:min-h-0 ${
+            mobileView === "chat"
+              ? "flex min-h-[calc(100dvh-176px)] lg:flex lg:min-h-0"
+              : "hidden lg:flex lg:min-h-0"
+          }`}
+        >
+          <div className="flex h-full min-h-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-6 sm:px-6">
               {messages.length === 0 && (
-                <div className="mx-auto flex max-w-2xl flex-col items-start justify-center py-8 sm:py-12">
-                  <div className="dish-photo-frame relative mb-7 h-44 w-full overflow-hidden rounded-3xl border border-border-strong shadow-[0_24px_50px_-18px_rgba(0,0,0,0.8)]">
+                <div className="mx-auto flex max-w-2xl flex-col items-start justify-center py-4 sm:py-10">
+                  <div className="dish-photo-frame relative mb-6 h-40 w-full overflow-hidden rounded-3xl border border-border-strong shadow-[0_24px_50px_-18px_rgba(0,0,0,0.8)] sm:mb-7 sm:h-44">
                     <Image
                       src="/hero-feast.jpg"
                       alt="Steaming Indian dishes served in copper and brass"
@@ -599,19 +698,39 @@ export function GenieApp() {
                       <span className="w-fit rounded-full border border-saffron/35 bg-bg/75 px-3 py-1 font-mono text-[11px] font-semibold text-saffron backdrop-blur-sm">
                         English, Hinglish, or voice
                       </span>
-                      <h1 className="mt-3 text-[clamp(1.9rem,3.8vw,2.9rem)] font-bold leading-[1.04] tracking-[-0.03em] text-fg drop-shadow-[0_6px_18px_rgba(0,0,0,0.7)]">
+                      <h1 className="mt-3 text-[clamp(1.75rem,3.8vw,2.9rem)] font-bold leading-[1.04] tracking-[-0.03em] text-fg drop-shadow-[0_6px_18px_rgba(0,0,0,0.7)]">
                         What are you craving tonight?
                       </h1>
                     </div>
                   </div>
 
-                  <p className="text-[16px] leading-[1.6] text-fg-secondary">
+                  <p className="text-[15px] leading-[1.6] text-fg-secondary sm:text-[16px]">
                     Tell Genie your budget, spice level, or allergies. It finds
                     safe dishes, builds your bill, and waits for your explicit yes
                     before placing any order.
                   </p>
 
-                  <div className="mt-8 grid w-full gap-3 sm:grid-cols-2">
+                  {/* Horizontal quick-action strip for mobile/tablet (< lg) */}
+                  <div className="mt-5 w-full space-y-2 lg:hidden">
+                    <p className="font-mono text-[11px] font-semibold text-fg-muted">
+                      Quick prompts & safety demos
+                    </p>
+                    <div className="flex gap-2 overflow-x-auto pb-2">
+                      {[...quickPrompts, ...SAFETY_TRAP_DEMOS].map((item) => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleSendPrompt(item.prompt)}
+                          className="glass-card shrink-0 rounded-xl px-3.5 py-2 text-[13px] font-semibold text-fg disabled:opacity-50"
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mt-7 hidden w-full gap-3 sm:grid-cols-2 lg:grid">
                     {quickPrompts.map((item) => (
                       <button
                         key={item.label}
@@ -683,7 +802,13 @@ export function GenieApp() {
         </SpotlightPanel>
 
         <CartBillPanel
-          rightTab={rightTab}
+          rightTab={
+            mobileView === "bill"
+              ? "bill"
+              : mobileView === "track"
+                ? "track"
+                : rightTab
+          }
           onTabChange={setRightTab}
           itemCount={itemCount}
           authed={authed}
@@ -698,6 +823,22 @@ export function GenieApp() {
           onManualPreview={manualPreview}
           onCancelOrder={handleCancelOrder}
           onCopyMcpUrl={copyMcpUrl}
+          mobilePreviewSlot={
+            preview ? (
+              <ConfirmationTicket
+                preview={preview}
+                busy={busy}
+                onAcknowledgeHighValue={handleAcknowledgeHighValue}
+                onConfirmOrder={handleConfirmOrder}
+                onEditCart={handleEditCart}
+              />
+            ) : undefined
+          }
+          className={
+            mobileView === "bill" || mobileView === "track"
+              ? "flex lg:flex lg:h-full"
+              : "hidden lg:flex lg:h-full"
+          }
         />
       </main>
     </div>

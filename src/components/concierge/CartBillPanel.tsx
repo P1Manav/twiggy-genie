@@ -22,6 +22,7 @@ interface CartBillPanelProps {
   onManualPreview: () => void;
   onCancelOrder: (orderId: string) => void;
   onCopyMcpUrl: () => void;
+  mobilePreviewSlot?: React.ReactNode;
   className?: string;
 }
 
@@ -41,11 +42,12 @@ export const CartBillPanel = memo(function CartBillPanel({
   onManualPreview,
   onCancelOrder,
   onCopyMcpUrl,
+  mobilePreviewSlot,
   className = "",
 }: CartBillPanelProps) {
   return (
-    <aside className={`glass-panel flex flex-col rounded-3xl p-4 ${className}`}>
-      <div className="recessed-well flex rounded-xl p-1 text-[13px]" role="tablist" aria-label="Order and MCP panel">
+    <aside className={`glass-panel min-h-0 flex-col overflow-y-auto rounded-3xl p-4 ${className}`}>
+      <div className="recessed-well hidden rounded-xl p-1 text-[13px] lg:flex" role="tablist" aria-label="Order and MCP panel">
         {(
           [
             { id: "bill", label: itemCount ? `Bill (${itemCount})` : "Bill" },
@@ -71,7 +73,11 @@ export const CartBillPanel = memo(function CartBillPanel({
       </div>
 
       {rightTab === "bill" && (
-        <div className="mt-4 flex-1 rounded-2xl border border-border bg-[#150e0b]/60 p-4">
+        <div className="flex flex-1 flex-col gap-4 lg:mt-4">
+          {mobilePreviewSlot ? (
+            <div className="lg:hidden">{mobilePreviewSlot}</div>
+          ) : null}
+          <div className="flex-1 rounded-2xl border border-border bg-[#150e0b]/60 p-4">
           <div className="flex items-center justify-between border-b border-border pb-3">
             <h2 className="inline-flex items-center gap-2 text-[15px] font-semibold text-fg">
               <ShoppingBag className="h-4 w-4 text-saffron" strokeWidth={1.9} />
@@ -183,11 +189,12 @@ export const CartBillPanel = memo(function CartBillPanel({
               </button>
             </div>
           )}
+          </div>
         </div>
       )}
 
       {rightTab === "track" && (
-        <div className="mt-4 space-y-3">
+        <div className="space-y-3 lg:mt-4">
           {activeOrder ? (
             <RouteTracker
               orderId={activeOrder.order_id}
@@ -215,7 +222,7 @@ export const CartBillPanel = memo(function CartBillPanel({
       )}
 
       {rightTab === "mcp" && (
-        <div className="mt-4 space-y-4 rounded-2xl border border-border bg-[#150e0b]/60 p-5">
+        <div className="space-y-4 rounded-2xl border border-border bg-[#150e0b]/60 p-5 lg:mt-4">
           <div className="flex items-center justify-between">
             <h2 className="inline-flex items-center gap-2 text-[15px] font-semibold text-fg">
               <Terminal className="h-4 w-4 text-saffron" strokeWidth={1.9} />
