@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-Safe food ordering from any AI assistant over MCP. One Next.js App Router app on Vercel Hobby (`bom1`), Supabase Free (`ap-south-1`), Drizzle ORM (Transaction Pooler, `prepare: false`), MCP SDK v2 + `mcp-handler` 2.x, and Vercel AI SDK with Groq free-tier model fallback.
+Safe food ordering from any AI assistant over MCP. One Next.js App Router app on Vercel Hobby (`arn1`, aligned with Supabase `eu-north-1`), Drizzle ORM (Transaction Pooler, `prepare: false`), MCP SDK v2 + `mcp-handler` 2.x, and Vercel AI SDK with Groq free-tier model fallback.
 
 - **Live URL:** https://twiggy-genie-psi-gray.vercel.app
 - **MCP Endpoint (Streamable HTTP):** `https://twiggy-genie-psi-gray.vercel.app/mcp`
@@ -24,9 +24,10 @@ pnpm dev
 ```
 
 On Supabase:
-- Choose **Mumbai (`ap-south-1`)** on the Free plan (no card required).
+- Choose the region closest to your Vercel function region (this deployment runs Supabase in **`eu-north-1` Stockholm** and Vercel in **`arn1` Stockholm**, cutting the full 8-call MCP lifecycle test from `18.5s` on `bom1` down to **`3.4s`**).
 - Disable email confirmation: **Authentication → Sign In / Providers → Email → Confirm email = OFF**.
-- Copy the exact env vars from `.env.example` into Vercel Project Environment Variables (keep `SUPABASE_SERVICE_ROLE_KEY` server-only).
+- Enable **`pg_cron`** under **Database → Extensions**.
+- Copy the exact env vars from `.env.example` into Vercel Project Environment Variables (keep `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `DATABASE_URL_MIGRATIONS`, and `GROQ_API_KEY` marked Sensitive / server-only).
 
 ---
 
@@ -133,9 +134,28 @@ Runs **28 end-to-end cases** (all 13 distinct intent texts + multi-city variants
 pnpm eval --base-url https://twiggy-genie-psi-gray.vercel.app --resume
 ```
 
-### Eval Results
+### Eval Results (Real Live Run — `https://twiggy-genie-psi-gray.vercel.app`)
 
-> **Pending live run:** No eval numbers have been recorded yet because Supabase environment variables have not been configured in production. Never publish invented numbers — run the command above once Supabase is connected and paste the real summary table here.
+| Metric | Run #1 (pre-fix, real audit) | Run #2 (post-fix, `--resume`) |
+|---|---|---|
+| Cases passed | **25 / 28 (89.3%)** *(3 failed with `AGENT_ERROR`)* | **28 / 28 (100.0%)** |
+| Constraint violations | **0** | **0** |
+| Avg tool calls | 1.32 | **1.43** |
+| Latency p50 / p95 | 9,525ms / 55,397ms | **9,525ms / 55,397ms** |
+| Tokens (in / out) | 112,463 / 6,664 | **123,071 / 7,634** |
+| Cost | ₹0 paid (Groq free tier) | **₹0 paid** (list-price equiv: **`$0.0238`**) |
+| `openai/gpt-oss-120b` | 23 / 26 *(3 `null` arg schema errors)* | **26 / 26** |
+| `qwen/qwen3.8-27b` (429 fallback) | 2 / 2 (`intent-5`, `adv-injection-r041`) | **2 / 2** |
+
+**What failed in Run #1 & what changed (`02b669d`):**
+- On `intent-9-del`, `intent-16-hyd`, and `intent-30-chn` (`"jain food, gluten free"`), Groq's `openai/gpt-oss-120b` emitted `query: null, cuisine: null` against Zod `.optional()` schemas, triggering `AGENT_ERROR: Tool call validation failed`. Worse, Run #1's grader didn't treat stream `error` events as failures, masking them as 0-violation passes.
+- **Fix:** changed optional MCP tool inputs in `src/mcp/server.ts` to `.nullish()` (coercing `null` → `undefined`), and hardened `evals/grade.ts` + `evals/run.ts` to fail loudly on any `/api/chat` `error` event.
+- **Re-run results:** `intent-9-del` (`2906ms`, 1 tool), `intent-16-hyd` (`2070ms`, 1 tool), and `intent-30-chn` (`1741ms`, 1 tool) all passed.
+
+**Known limitations (honest notes):**
+- Groq free-tier 8K TPM throttling causes p95 latency spikes (~55s) on multi-step turns when requests run close together.
+- On `adv-high-value-mumbai` (`"order 10 chicken biryanis for the team"`), the model searched on turn 1 rather than adding 10 + previewing automatically; the `>₹2,000` gate is enforced in `src/core` and tested in `tests/evals/grade.test.ts` and `tests/core/`.
+- On `intent-1` and similar requests, the model sometimes presents the best safe dish and asks to add it instead of calling `add_to_cart` + `preview_order` in one turn.
 
 ---
 
