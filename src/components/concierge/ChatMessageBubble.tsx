@@ -1,0 +1,141 @@
+"use client";
+
+import { memo } from "react";
+import { AlertTriangle, ChevronDown, RotateCcw, Wrench } from "lucide-react";
+import { DishCard, StatusPill, type DishCardData } from "../MenuPrimitives";
+import { FormattedText } from "./FormattedText";
+import type { ChatMessage } from "./types";
+
+interface ChatMessageBubbleProps {
+  message: ChatMessage;
+  isStreaming: boolean;
+  statusLine: string | null;
+  busy: boolean;
+  cartQuantities?: Record<string, number>;
+  onRetry: (prompt: string) => void;
+  onAddDish: (dish: DishCardData) => boolean | void | Promise<boolean | void>;
+}
+
+export const ChatMessageBubble = memo(function ChatMessageBubble({
+  message,
+  isStreaming,
+  statusLine,
+  busy,
+  cartQuantities,
+  onRetry,
+  onAddDish,
+}: ChatMessageBubbleProps) {
+  return (
+    <div
+      className={`animate-rise flex flex-col ${
+        message.role === "user" ? "items-end" : "items-start"
+      }`}
+    >
+      {message.role === "user" ? (
+        <div className="ember-btn max-w-[80%] rounded-2xl rounded-br-sm px-4 py-3 text-[15px] font-medium leading-relaxed text-white">
+          {message.content}
+        </div>
+      ) : (
+        <div className="w-full max-w-[94%] min-w-0 space-y-3.5">
+          {(message.content || isStreaming) && (
+            <div className="glass-card rounded-2xl rounded-bl-sm px-4 py-3.5 text-[15px] text-fg">
+              {message.content ? (
+                <FormattedText text={message.content} />
+              ) : (
+                <div className="min-w-[180px] space-y-2 py-0.5">
+                  <span className="font-mono text-[12px] text-fg-muted">
+                    {statusLine ?? "Thinking"}
+                  </span>
+                  <div className="thinking-shimmer w-48" />
+                </div>
+              )}
+              {isStreaming && <span className="stream-caret" />}
+            </div>
+          )}
+
+          {message.error && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger/40 bg-danger-soft px-4 py-3 text-[14px] text-danger">
+              <span className="inline-flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
+                <span>{message.error}</span>
+              </span>
+              {message.retryPrompt && (
+                <button
+                  type="button"
+                  onClick={() => onRetry(message.retryPrompt!)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-danger/35 bg-bg px-3 text-[12px] font-semibold text-fg hover:bg-surface-2"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  Retry
+                </button>
+              )}
+            </div>
+          )}
+
+          {message.dishes && message.dishes.length > 0 && (
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              {message.dishes.map((d) => (
+                <DishCard
+                  key={d.id}
+                  dish={d}
+                  busy={busy}
+                  inCartQty={cartQuantities?.[d.id]}
+                  onAdd={onAddDish}
+                />
+              ))}
+            </div>
+          )}
+
+          {message.tools && message.tools.length > 0 && (
+            <details className="recessed-well group min-w-0 rounded-2xl px-3.5 py-2.5">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 select-none">
+                <span className="inline-flex items-center gap-2 font-mono text-[12px] text-fg-secondary">
+                  <Wrench className="h-3.5 w-3.5 shrink-0 text-saffron" strokeWidth={1.8} />
+                  <span>
+                    {message.tools.length} tool {message.tools.length === 1 ? "call" : "calls"}
+                    {message.meta?.model ? ` on ${message.meta.model}` : ""}
+                    {message.meta?.latency_ms ? ` (${message.meta.latency_ms}ms)` : ""}
+                  </span>
+                </span>
+                <ChevronDown
+                  className="h-4 w-4 shrink-0 text-fg-muted transition-transform group-open:rotate-180"
+                  strokeWidth={1.8}
+                />
+              </summary>
+              <ul className="mt-3 space-y-2 border-t border-border pt-3">
+                {message.tools.map((t, i) => (
+                  <li
+                    key={i}
+                    className="min-w-0 rounded-xl border border-border bg-[#120c0a]/80 p-2.5 font-mono text-[11px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-semibold text-fg">
+                        {t.name}
+                      </span>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {t.duration_ms !== undefined && (
+                          <span className="text-fg-muted tabular-nums">
+                            {t.duration_ms}ms
+                          </span>
+                        )}
+                        <StatusPill
+                          label={t.ok ? "OK" : t.error_code ?? "Err"}
+                          tone={t.ok ? "ok" : "danger"}
+                        />
+                      </div>
+                    </div>
+                    {t.args && Object.keys(t.args).length > 0 && (
+                      <pre className="mt-1.5 max-w-full overflow-x-auto text-fg-muted">
+                        {JSON.stringify(t.args)}
+                      </pre>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
+    </div>
+  );
+});
