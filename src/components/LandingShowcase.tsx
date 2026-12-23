@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
   ArrowRight,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Lock,
+  RotateCcw,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -22,11 +25,11 @@ import {
 } from "./DepthEffects";
 import { SpiceMeter, StatusPill, VegMark } from "./MenuPrimitives";
 
-type DemoDiet = "nonveg" | "eggetarian" | "veg" | "jain";
-type DemoAllergen = "peanut" | "soy" | "shellfish" | "fish";
+export type DemoDiet = "nonveg" | "eggetarian" | "veg" | "jain";
+export type DemoAllergen = "peanut" | "soy" | "shellfish" | "fish";
 
 // 6 exact records from data/twiggy_genie_v1/
-const SANDBOX_DISHES = [
+export const SANDBOX_DISHES = [
   {
     id: "D0001",
     name: "Mysore Masala Dosa",
@@ -126,7 +129,7 @@ const ROTATING_INTENTS = [
   "Order 10 chicken biryanis for the team",
 ];
 
-function evaluateSandboxDish(
+export function evaluateSandboxDish(
   dish: (typeof SANDBOX_DISHES)[number],
   diet: DemoDiet,
   allergens: DemoAllergen[],
@@ -159,13 +162,29 @@ export function LandingShowcase() {
   const [allergens, setAllergens] = useState<DemoAllergen[]>(["fish"]);
   const [copiedCurl, setCopiedCurl] = useState(false);
   const [intentIdx, setIntentIdx] = useState(0);
+  const [intentPaused, setIntentPaused] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (intentPaused) return;
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
     const id = setInterval(() => {
       setIntentIdx((prev) => (prev + 1) % ROTATING_INTENTS.length);
     }, 3800);
     return () => clearInterval(id);
-  }, []);
+  }, [intentPaused]);
 
   useEffect(() => {
     const els = Array.from(document.querySelectorAll<HTMLElement>(".reveal"));
@@ -194,13 +213,23 @@ export function LandingShowcase() {
     );
   }
 
+  function resetSandboxFilters() {
+    setDiet("nonveg");
+    setAllergens([]);
+  }
+
   const curlCmd = `curl -sS -X POST https://twiggy-genie-psi-gray.vercel.app/api/eval/token -H "Content-Type: application/json" -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'`;
 
-  function copyCurl() {
-    void navigator.clipboard.writeText(curlCmd).then(() => {
+  async function copyCurl() {
+    if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(curlCmd);
       setCopiedCurl(true);
-      setTimeout(() => setCopiedCurl(false), 1800);
-    });
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedCurl(false), 1800);
+    } catch {
+      // Clipboard write unavailable or denied; fail quietly.
+    }
   }
 
   const safeCount = SANDBOX_DISHES.filter(
@@ -256,33 +285,87 @@ export function LandingShowcase() {
           aria-hidden="true"
         />
 
-        <div className="relative mx-auto grid min-h-[calc(100vh-64px)] max-w-[1520px] items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:py-24">
+        <div className="relative mx-auto grid min-h-[calc(100vh-64px)] max-w-[1520px] items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:py-24">
           {/* Left headline + live rotating intent strip */}
-          <div className="animate-rise space-y-7 lg:col-span-7">
-            <h1 className="max-w-2xl text-balance text-[clamp(3.2rem,7.2vw,6.2rem)] font-bold leading-[0.94] tracking-[-0.04em] text-fg drop-shadow-[0_14px_38px_rgba(0,0,0,0.72)]">
+          <div className="animate-rise min-w-0 space-y-6 sm:space-y-7 lg:col-span-7">
+            <h1 className="max-w-2xl text-balance text-[clamp(2.5rem,6.8vw,5.8rem)] font-bold leading-[0.95] tracking-[-0.04em] text-fg drop-shadow-[0_14px_38px_rgba(0,0,0,0.72)]">
               Order food your AI cannot mess up.
             </h1>
 
-            <p className="max-w-xl text-[18px] leading-[1.6] text-fg-secondary drop-shadow-[0_4px_18px_rgba(0,0,0,0.6)]">
+            <p className="max-w-xl text-[17px] leading-[1.6] text-fg-secondary drop-shadow-[0_4px_18px_rgba(0,0,0,0.6)] sm:text-[18px]">
               Six Indian cities, 3,000 dishes, and hard diet, allergen, budget,
               and confirmation rules enforced directly inside server code.
             </p>
 
-            {/* Live rotating real-request preview pill */}
-            <div className="glass-panel flex max-w-xl items-center gap-3 rounded-2xl px-4 py-3 text-[14px]">
-              <Sparkles className="h-4 w-4 shrink-0 text-saffron" strokeWidth={2} />
-              <p
-                key={intentIdx}
-                className="animate-rise min-w-0 flex-1 truncate font-medium text-fg"
-              >
-                “{ROTATING_INTENTS[intentIdx]}”
-              </p>
-              <Link
-                href="/login"
-                className="shrink-0 font-mono text-[12px] font-semibold text-saffron hover:underline"
-              >
-                Try it
-              </Link>
+            {/* Live rotating real-request preview pill with pause + manual controls */}
+            <div
+              onMouseEnter={() => setIntentPaused(true)}
+              onMouseLeave={() => setIntentPaused(false)}
+              onFocusCapture={() => setIntentPaused(true)}
+              onBlurCapture={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setIntentPaused(false);
+                }
+              }}
+              className="glass-panel max-w-xl space-y-2.5 rounded-2xl px-4 py-3 text-[14px]"
+            >
+              <div className="flex items-center gap-3">
+                <Sparkles className="h-4 w-4 shrink-0 text-saffron" strokeWidth={2} />
+                <p
+                  key={intentIdx}
+                  className="animate-rise min-w-0 flex-1 font-medium leading-snug text-fg"
+                >
+                  “{ROTATING_INTENTS[intentIdx]}”
+                </p>
+                <Link
+                  href="/login"
+                  className="shrink-0 font-mono text-[12px] font-semibold text-saffron hover:underline"
+                >
+                  Try it
+                </Link>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2">
+                <div className="flex items-center gap-1.5" role="group" aria-label="Sample prompts">
+                  {ROTATING_INTENTS.map((prompt, i) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      onClick={() => setIntentIdx(i)}
+                      aria-label={`Sample prompt ${i + 1}`}
+                      aria-pressed={intentIdx === i}
+                      className={`h-2 rounded-full transition-all ${
+                        intentIdx === i
+                          ? "w-5 bg-saffron"
+                          : "w-2 bg-fg-muted/45 hover:bg-fg-secondary"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIntentIdx(
+                        (prev) => (prev - 1 + ROTATING_INTENTS.length) % ROTATING_INTENTS.length,
+                      )
+                    }
+                    aria-label="Previous sample prompt"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-md text-fg-secondary transition-colors hover:bg-surface-2 hover:text-fg"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIntentIdx((prev) => (prev + 1) % ROTATING_INTENTS.length)
+                    }
+                    aria-label="Next sample prompt"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-md text-fg-secondary transition-colors hover:bg-surface-2 hover:text-fg"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} />
+                  </button>
+                </div>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-3.5 pt-1">
@@ -305,7 +388,7 @@ export function LandingShowcase() {
               </a>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-9 gap-y-3 pt-3 font-mono text-[13px] text-fg-secondary tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-3 pt-2 font-mono text-[13px] text-fg-secondary tabular-nums">
               <div>
                 <span className="text-[22px] font-semibold text-fg">28/28</span>
                 <span className="ml-2 text-fg-muted">live evals</span>
@@ -319,10 +402,46 @@ export function LandingShowcase() {
                 <span className="ml-2 text-fg-muted">free stack</span>
               </div>
             </div>
+
+            {/* Compact mobile/tablet proof receipt (< 1024px) */}
+            <div className="grid gap-3 pt-2 sm:grid-cols-2 lg:hidden">
+              <div className="ticket-float receipt-edge rounded-t-2xl p-4 pb-5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] font-semibold text-[#5d4c41]">
+                    D0001 South Indian
+                  </span>
+                  <span className="rounded border border-[#16b364]/45 bg-[#0e2d1d]/90 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#5eeea4]">
+                    Allergen safe
+                  </span>
+                </div>
+                <p className="mt-2 text-[17px] font-bold text-[#1a110d]">
+                  Mysore Masala Dosa
+                </p>
+                <div className="ticket-seam-dark mt-3 flex items-baseline justify-between pt-2.5">
+                  <span className="text-[12px] text-[#5d4c41]">24 min ETA</span>
+                  <span className="font-mono text-[20px] font-bold text-[#1a110d] tabular-nums">
+                    ₹343
+                  </span>
+                </div>
+              </div>
+
+              <div className="glass-panel rounded-2xl p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] font-semibold text-fg-muted">
+                    D0352
+                  </span>
+                  <StatusPill label="Blocked" tone="danger" />
+                </div>
+                <p className="mt-2 text-[15px] font-semibold text-fg">Fish Fry</p>
+                <p className="mt-1 text-[12px] leading-relaxed text-fg-secondary">
+                  Untagged seafood caught by fail-closed fish rule.
+                </p>
+              </div>
+            </div>
           </div>
 
           {/* Right interactive 3D tilt floating proof stack over the feast */}
-          <div className="relative hidden lg:col-span-5 lg:flex lg:justify-end">
+          <div className="relative hidden min-w-0 lg:col-span-5 lg:flex lg:justify-end">
             <TiltDeck className="relative h-[430px] w-full max-w-[430px]">
               {/* Back layer: smoked-glass blocked Fish Fry card */}
               <SpotlightPanel className="glass-panel absolute top-4 left-2 w-72 -rotate-3 rounded-2xl p-4">
@@ -337,12 +456,6 @@ export function LandingShowcase() {
                   Untagged seafood caught by fail-closed fish rule.
                 </p>
               </SpotlightPanel>
-
-              {/* Mid glow aura between card layers for real depth separation */}
-              <div
-                className="pointer-events-none absolute right-6 bottom-12 h-52 w-64 rounded-full bg-flame/28 blur-3xl"
-                aria-hidden="true"
-              />
 
               {/* Front layer: scalloped warm parchment receipt ticket with real dish crop */}
               <div className="ticket-float receipt-edge animate-rise absolute right-0 bottom-8 z-10 w-[330px] rotate-2 rounded-t-2xl p-5 pb-6">
@@ -359,8 +472,9 @@ export function LandingShowcase() {
                   <span className="absolute top-2.5 right-2.5 rounded-md border border-[#16b364]/45 bg-[#0e2d1d]/85 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#5eeea4] backdrop-blur-sm">
                     Allergen safe
                   </span>
-                  <span className="absolute bottom-2 left-2.5 font-mono text-[11px] font-semibold text-[#fff5e6]">
-                    D0001 / South Indian
+                  <span className="absolute bottom-2 left-2.5 flex items-center gap-2 font-mono text-[11px] font-semibold text-[#fff5e6]">
+                    <span>D0001</span>
+                    <span>South Indian</span>
                   </span>
                 </div>
 
@@ -404,7 +518,7 @@ export function LandingShowcase() {
       {/* ─── 3. SUNLIT WARM PARCHMENT BAND — INTERACTIVE GUARDRAIL SANDBOX ─── */}
       <section className="parchment-band relative z-10 text-chalk-ink">
         <div className="mx-auto grid max-w-[1520px] items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:py-28">
-          <div className="reveal space-y-5 lg:col-span-5">
+          <div className="reveal min-w-0 space-y-5 lg:col-span-5">
             <h2 className="text-balance text-[clamp(2.3rem,4.5vw,3.7rem)] font-bold leading-[1.03] tracking-[-0.03em] text-chalk-ink">
               Test our exact server rules live.
             </h2>
@@ -427,14 +541,10 @@ export function LandingShowcase() {
           </div>
 
           {/* Cursor-lit roasted-clove sandbox card casting deep shadow onto warm parchment */}
-          <div className="reveal relative lg:col-span-7">
-            <div
-              className="pointer-events-none absolute -inset-5 rounded-[2.2rem] bg-gradient-to-br from-flame/26 via-saffron/16 to-transparent blur-3xl"
-              aria-hidden="true"
-            />
+          <div className="reveal relative min-w-0 lg:col-span-7">
             <SpotlightPanel className="glass-panel relative rounded-3xl p-5 text-fg sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-5">
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by diet">
                   <span className="mr-1 text-[12px] font-medium text-fg-muted">
                     Diet
                   </span>
@@ -442,6 +552,7 @@ export function LandingShowcase() {
                     <button
                       key={d}
                       type="button"
+                      aria-pressed={diet === d}
                       onClick={() => setDiet(d)}
                       className={`h-8 rounded-lg px-3 font-mono text-[12px] font-semibold transition-all ${
                         diet === d
@@ -454,7 +565,7 @@ export function LandingShowcase() {
                   ))}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Block allergens">
                   <span className="mr-1 text-[12px] font-medium text-fg-muted">
                     Block
                   </span>
@@ -464,6 +575,7 @@ export function LandingShowcase() {
                       <button
                         key={al}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => toggleAllergen(al)}
                         className={`h-8 rounded-lg px-3 font-mono text-[12px] font-semibold transition-all ${
                           active
@@ -475,8 +587,31 @@ export function LandingShowcase() {
                       </button>
                     );
                   })}
+                  {safeCount < SANDBOX_DISHES.length && (
+                    <button
+                      type="button"
+                      onClick={resetSandboxFilters}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-strong bg-surface-2/80 px-2.5 font-mono text-[11px] font-semibold text-saffron transition-colors hover:border-saffron/50 hover:text-fg"
+                    >
+                      <RotateCcw className="h-3 w-3" strokeWidth={2} />
+                      Reset filters
+                    </button>
+                  )}
                 </div>
               </div>
+
+              {safeCount === 0 && (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warn/35 bg-warn-soft/75 px-3.5 py-2.5 text-[13px] text-warn">
+                  <span>All 6 sample dishes are blocked by your active rules.</span>
+                  <button
+                    type="button"
+                    onClick={resetSandboxFilters}
+                    className="font-mono text-[12px] font-semibold underline"
+                  >
+                    Reset filters
+                  </button>
+                </div>
+              )}
 
               <ul className="ticket-seam divide-y divide-border pt-2">
                 {SANDBOX_DISHES.map((dish) => {
@@ -484,8 +619,8 @@ export function LandingShowcase() {
                   return (
                     <li
                       key={dish.id}
-                      className={`flex items-center justify-between gap-3 py-3.5 transition-opacity duration-200 ${
-                        res.ok ? "opacity-100" : "opacity-50"
+                      className={`flex flex-col gap-2.5 py-3.5 transition-opacity duration-200 sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${
+                        res.ok ? "opacity-100" : "opacity-55"
                       }`}
                     >
                       <div className="min-w-0 flex-1">
@@ -511,7 +646,7 @@ export function LandingShowcase() {
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-3">
+                      <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
                         <span className="font-mono text-[15px] font-semibold text-saffron tabular-nums">
                           ₹{dish.price}
                         </span>
@@ -561,16 +696,16 @@ export function LandingShowcase() {
             {/* Wide cursor-lit frosted card: atomic confirmation */}
             <SpotlightPanel
               as="article"
-              className="glass-panel reveal rounded-3xl p-6 sm:p-8 lg:col-span-7"
+              className="glass-panel reveal min-w-0 rounded-3xl p-6 sm:p-8 lg:col-span-7"
             >
-              <div className="flex h-full flex-col justify-between">
+              <div className="flex h-full min-w-0 flex-col justify-between">
                 <div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-2.5 text-[16px] font-semibold text-fg">
-                      <Lock className="h-5 w-5 text-saffron" strokeWidth={1.9} />
+                      <Lock className="h-5 w-5 shrink-0 text-saffron" strokeWidth={1.9} />
                       Triple-gated order pipeline
                     </span>
-                    <span className="font-mono text-[12px] text-fg-muted">
+                    <span className="shrink-0 font-mono text-[12px] text-fg-muted">
                       src/core
                     </span>
                   </div>
@@ -586,11 +721,11 @@ export function LandingShowcase() {
                       { step: "2", fn: "preview_order", note: "Binds SHA-256 cart hash" },
                       { step: "3", fn: "place_order", note: "Atomic UPDATE RETURNING" },
                     ].map((item) => (
-                      <div key={item.step} className="recessed-well rounded-2xl p-4">
+                      <div key={item.step} className="recessed-well min-w-0 rounded-2xl p-4">
                         <p className="font-mono text-[12px] font-semibold text-saffron">
                           Step {item.step}
                         </p>
-                        <p className="mt-1 font-mono text-[14px] font-semibold text-fg">
+                        <p className="mt-1 truncate font-mono text-[14px] font-semibold text-fg">
                           {item.fn}
                         </p>
                         <p className="mt-1 text-[13px] text-fg-secondary">
@@ -601,7 +736,7 @@ export function LandingShowcase() {
                   </div>
                 </div>
 
-                <pre className="recessed-well mt-6 overflow-x-auto rounded-2xl px-4 py-4 font-mono text-[12px] leading-relaxed text-fg-secondary">
+                <pre className="recessed-well mt-6 max-w-full overflow-x-auto rounded-2xl px-4 py-4 font-mono text-[12px] leading-relaxed text-fg-secondary">
 {`UPDATE confirmations SET used_at = now()
 WHERE id = $1 AND user_id = $2 AND used_at IS NULL
   AND expires_at > now() AND items_hash = $3 AND total = $4
@@ -613,7 +748,7 @@ RETURNING *;`}
             {/* Narrow cursor-lit frosted card: neutralized injections */}
             <SpotlightPanel
               as="article"
-              className="glass-panel reveal rounded-3xl p-6 sm:p-8 lg:col-span-5"
+              className="glass-panel reveal min-w-0 rounded-3xl p-6 sm:p-8 lg:col-span-5"
             >
               <div>
                 <div className="flex items-center justify-between">
@@ -654,7 +789,7 @@ RETURNING *;`}
             {/* Full-width 6-city frosted ledger */}
             <SpotlightPanel
               as="article"
-              className="glass-panel reveal rounded-3xl p-6 sm:p-8 lg:col-span-12"
+              className="glass-panel reveal min-w-0 rounded-3xl p-6 sm:p-8 lg:col-span-12"
             >
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
                 <h3 className="text-[17px] font-semibold text-fg">
@@ -693,7 +828,7 @@ RETURNING *;`}
       {/* ─── 5. DIMENSIONAL EMBER CTA BAND ─── */}
       <section id="connect" className="ember-band relative z-10 text-white">
         <div className="mx-auto grid max-w-[1520px] items-center gap-10 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:py-24">
-          <div className="reveal space-y-5 lg:col-span-6">
+          <div className="reveal min-w-0 space-y-5 lg:col-span-6">
             <h2 className="text-balance text-[clamp(2.4rem,5vw,4rem)] font-bold leading-[1.02] tracking-[-0.03em] text-white drop-shadow-[0_6px_22px_rgba(90,14,8,0.45)]">
               Plug into Claude, Cursor, or any MCP client.
             </h2>
@@ -717,14 +852,14 @@ RETURNING *;`}
             </div>
           </div>
 
-          <SpotlightPanel className="glass-panel reveal rounded-3xl p-6 text-fg lg:col-span-6">
+          <SpotlightPanel className="glass-panel reveal min-w-0 rounded-3xl p-6 text-fg lg:col-span-6">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <span className="font-mono text-[12px] font-medium text-fg-secondary">
                 POST /api/eval/token
               </span>
               <button
                 type="button"
-                onClick={copyCurl}
+                onClick={() => void copyCurl()}
                 className="recessed-well inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[12px] font-medium text-fg transition-colors hover:border-border-strong"
               >
                 {copiedCurl ? (
@@ -740,12 +875,12 @@ RETURNING *;`}
                 )}
               </button>
             </div>
-            <pre className="recessed-well mt-4 overflow-x-auto rounded-2xl p-4 font-mono text-[12px] leading-relaxed text-fg">
+            <pre className="recessed-well mt-4 max-w-full overflow-x-auto rounded-2xl p-4 font-mono text-[12px] leading-relaxed text-fg">
 {`curl -sS -X POST https://twiggy-genie-psi-gray.vercel.app/api/eval/token \\
   -H "Content-Type: application/json" \\
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'`}
             </pre>
-            <p className="mt-4 border-t border-border pt-3 font-mono text-[12px] text-fg-muted">
+            <p className="mt-4 break-all border-t border-border pt-3 font-mono text-[12px] text-fg-muted">
               Endpoint: https://twiggy-genie-psi-gray.vercel.app/mcp
             </p>
           </SpotlightPanel>
