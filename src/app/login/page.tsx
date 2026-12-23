@@ -3,12 +3,18 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { BrandMark } from "@/components/AppHeader";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"] as const;
 const DIETS = ["veg", "jain", "eggetarian", "nonveg"] as const;
+const DIET_LABELS: Record<(typeof DIETS)[number], string> = {
+  veg: "Vegetarian",
+  jain: "Jain (no root veg / onion / garlic)",
+  eggetarian: "Eggetarian",
+  nonveg: "Non-vegetarian",
+};
 const ALLERGEN_OPTIONS = [
   "peanut",
   "tree_nut",
@@ -25,12 +31,18 @@ export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [city, setCity] = useState<(typeof CITIES)[number]>("Bengaluru");
   const [diet, setDiet] = useState<(typeof DIETS)[number]>("veg");
   const [allergens, setAllergens] = useState<string[]>([]);
-  const [budget, setBudget] = useState(500);
+  const [budgetInput, setBudgetInput] = useState("500");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function switchMode(nextMode: "login" | "signup") {
+    setMode(nextMode);
+    setError(null);
+  }
 
   function toggleAllergen(item: string) {
     setAllergens((prev) =>
@@ -40,8 +52,23 @@ export default function LoginPage() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError(null);
+
+    const parsedBudget = Number(budgetInput);
+    if (
+      mode === "signup" &&
+      (!Number.isFinite(parsedBudget) || parsedBudget < 50 || parsedBudget > 100000)
+    ) {
+      setError("Soft budget must be between ₹50 and ₹1,00,000.");
+      return;
+    }
+
+    const safeBudget =
+      Number.isFinite(parsedBudget) && parsedBudget >= 50 && parsedBudget <= 100000
+        ? Math.round(parsedBudget)
+        : 500;
+
+    setBusy(true);
 
     try {
       const supabase = createSupabaseBrowserClient();
@@ -66,7 +93,7 @@ export default function LoginPage() {
           city,
           diet,
           allergens,
-          default_budget: budget,
+          default_budget: safeBudget,
         }),
       });
       if (!res.ok) {
@@ -106,8 +133,14 @@ export default function LoginPage() {
           </Link>
           <div className="max-w-md space-y-4">
             <div className="ticket-float w-fit -rotate-1 rounded-xl px-4 py-3 text-[13px]">
-              <p className="font-mono text-[11px] font-semibold text-[#7a6452]">D0005 · Bengaluru</p>
-              <p className="mt-0.5 font-semibold text-[#1a110d]">Idli Sambar — ₹286</p>
+              <p className="flex items-center gap-2 font-mono text-[11px] font-semibold text-[#7a6452]">
+                <span>D0005</span>
+                <span>Bengaluru</span>
+              </p>
+              <p className="mt-0.5 flex items-baseline justify-between gap-4 font-semibold text-[#1a110d]">
+                <span>Idli Sambar</span>
+                <span className="font-mono tabular-nums">₹286</span>
+              </p>
               <p className="mt-0.5 font-mono text-[11px] text-[#117c46]">Jain safe, allergen check passed</p>
             </div>
             <h2 className="text-[40px] font-bold leading-[1.04] tracking-[-0.03em] text-fg drop-shadow-[0_6px_24px_rgba(0,0,0,0.65)]">
@@ -124,14 +157,15 @@ export default function LoginPage() {
       {/* Right frosted glass form column */}
       <main id="main-content" className="relative flex flex-col justify-center px-5 py-12 sm:px-10 lg:col-span-6">
         <div className="mx-auto w-full max-w-md">
-          <div className="mb-8 flex items-center justify-between lg:justify-end">
-            <Link href="/" className="lg:hidden">
+          <div className="mb-6 flex items-center justify-between lg:mb-8 lg:justify-end">
+            <Link href="/" className="rounded-lg lg:hidden">
               <BrandMark />
             </Link>
             <div className="recessed-well flex rounded-xl p-1 text-[13px]">
               <button
                 type="button"
-                onClick={() => setMode("login")}
+                aria-pressed={mode === "login"}
+                onClick={() => switchMode("login")}
                 className={`h-8 rounded-lg px-4 font-semibold transition-all ${
                   mode === "login"
                     ? "ember-btn text-white"
@@ -142,7 +176,8 @@ export default function LoginPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setMode("signup")}
+                aria-pressed={mode === "signup"}
+                onClick={() => switchMode("signup")}
                 className={`h-8 rounded-lg px-4 font-semibold transition-all ${
                   mode === "signup"
                     ? "ember-btn text-white"
@@ -154,9 +189,22 @@ export default function LoginPage() {
             </div>
           </div>
 
+          {/* Compact mobile value-prop strip */}
+          <div className="glass-card mb-5 flex items-start gap-3 rounded-2xl p-3.5 lg:hidden">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ok" strokeWidth={2} />
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold text-fg">
+                Six Indian cities, zero guardrail leaks
+              </p>
+              <p className="mt-0.5 text-[12px] text-fg-secondary">
+                Diet, allergen, open hours, and explicit order confirmation stay enforced in Postgres.
+              </p>
+            </div>
+          </div>
+
           <form
             onSubmit={onSubmit}
-            className="glass-panel animate-rise space-y-5 rounded-3xl p-7 sm:p-8"
+            className="glass-panel animate-rise space-y-5 rounded-3xl p-6 sm:p-8"
           >
             <div>
               <h1 className="text-[30px] font-bold leading-tight tracking-[-0.025em] text-fg">
@@ -165,7 +213,7 @@ export default function LoginPage() {
               <p className="mt-1 text-[14px] text-fg-secondary">
                 {mode === "login"
                   ? "Access your Twiggy Genie concierge and MCP tokens."
-                  : "Set your dietary safety rules once — enforced everywhere."}
+                  : "Set your dietary safety rules once; they stay enforced everywhere."}
               </p>
             </div>
 
@@ -176,6 +224,7 @@ export default function LoginPage() {
               <input
                 id="email"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -187,20 +236,36 @@ export default function LoginPage() {
               <label className="block text-[13px] font-medium text-fg-secondary" htmlFor="password">
                 Password
               </label>
-              <input
-                id="password"
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="recessed-well h-11 w-full rounded-xl px-3.5 text-[15px] text-fg focus:border-flame focus:outline-none"
-              />
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="recessed-well h-11 w-full rounded-xl px-3.5 pr-11 text-[15px] text-fg focus:border-flame focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-fg-muted transition-colors hover:text-fg"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" strokeWidth={1.8} />
+                  ) : (
+                    <Eye className="h-4 w-4" strokeWidth={1.8} />
+                  )}
+                </button>
+              </div>
             </div>
 
             {mode === "signup" && (
               <>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <label className="block text-[13px] font-medium text-fg-secondary" htmlFor="city">
                       City
@@ -230,7 +295,7 @@ export default function LoginPage() {
                     >
                       {DIETS.map((d) => (
                         <option key={d} value={d} className="bg-surface">
-                          {d}
+                          {DIET_LABELS[d]}
                         </option>
                       ))}
                     </select>
@@ -246,8 +311,12 @@ export default function LoginPage() {
                     type="number"
                     min={50}
                     max={100000}
-                    value={budget}
-                    onChange={(e) => setBudget(Number(e.target.value) || 500)}
+                    inputMode="numeric"
+                    value={budgetInput}
+                    onChange={(e) => setBudgetInput(e.target.value)}
+                    onBlur={() => {
+                      if (budgetInput.trim() === "") setBudgetInput("500");
+                    }}
                     className="recessed-well h-11 w-full rounded-xl px-3.5 font-mono text-[15px] text-fg tabular-nums"
                   />
                 </div>
@@ -263,6 +332,7 @@ export default function LoginPage() {
                         <button
                           key={a}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => toggleAllergen(a)}
                           className={`h-8 rounded-lg border px-3 font-mono text-[12px] font-semibold transition-all ${
                             active
