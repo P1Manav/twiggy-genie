@@ -22,6 +22,8 @@ import {
   SpotlightPanel,
   TiltDeck,
 } from "./DepthEffects";
+import { DepthField } from "./DepthCanvas";
+import { IndiaGlobe3D } from "./IndiaGlobe3D";
 import { SpiceMeter, StatusPill, VegMark } from "./MenuPrimitives";
 
 export type DemoDiet = "nonveg" | "eggetarian" | "veg" | "jain";
@@ -254,33 +256,33 @@ export function LandingShowcase() {
       <AppHeader authed={false} />
 
       <main id="main-content">
-      {/* ─── 1. FULL-BLEED FEAST HERO WITH STATIC DEPTH & 3D TILT TICKET STACK ─── */}
-      <section className="relative overflow-hidden bg-[#110b09]">
+      {/* ─── 1. FULL-BLEED 3D FEAST HERO WITH ORBITAL DEPTH FIELD & 3-LAYER TILT STAGE ─── */}
+      <section className="relative overflow-hidden bg-[#12100f]">
         {/* Indian feast photography */}
         <div
           className="hero-photo-drift absolute inset-0 bg-cover bg-right bg-no-repeat"
           style={{ backgroundImage: "url('/hero-feast.jpg')" }}
           aria-hidden="true"
         />
-        {/* Soft static ember rim light */}
+
+        {/* Rich directional scrims preserving luminous feast highlights */}
         <div
-          className="hero-ember-halo pointer-events-none absolute inset-0 mix-blend-screen"
+          className="absolute inset-0 bg-gradient-to-r from-[#12100f] via-[#12100f]/86 via-42% to-[#12100f]/16"
+          aria-hidden="true"
+        />
+        <div
+          className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[#12100f]/75 to-transparent"
+          aria-hidden="true"
+        />
+        <div
+          className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#12100f] to-transparent"
           aria-hidden="true"
         />
 
-        {/* Rich roasted-clove directional scrims preserving dish highlights */}
-        <div
-          className="absolute inset-0 bg-gradient-to-r from-[#12100f] via-[#12100f]/88 via-42% to-[#12100f]/20"
-          aria-hidden="true"
-        />
-        <div
-          className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[#12100f]/70 to-transparent"
-          aria-hidden="true"
-        />
-        <div
-          className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#12100f] to-transparent"
-          aria-hidden="true"
-        />
+        {/* Real 3D perspective-projected orbital rings & parallax ember constellation */}
+        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+          <DepthField density={72} showRings intensity={1.05} />
+        </div>
 
         <div className="relative mx-auto grid min-h-[calc(100vh-64px)] max-w-[1520px] items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:py-24">
           {/* Left headline + live rotating intent strip */}
@@ -437,62 +439,81 @@ export function LandingShowcase() {
             </div>
           </div>
 
-          {/* Right interactive 3D tilt floating proof stack over the feast */}
+          {/* Right interactive 3-plane preserve-3d ticket stage (zero overlap) */}
           <div className="relative hidden min-w-0 lg:col-span-5 lg:flex lg:justify-end">
-            <TiltDeck className="relative h-[430px] w-full max-w-[430px]">
-              {/* Back layer: smoked-glass blocked Fish Fry card */}
-              <SpotlightPanel className="glass-panel absolute top-4 left-2 w-72 rounded-2xl p-4">
+            <TiltDeck className="relative h-[490px] w-full max-w-[490px]">
+              {/* Z-back plane: injection firewall interception */}
+              <div className="depth-plane-back absolute top-0 left-0 z-10 w-[238px] rounded-2xl border border-border-strong bg-[#15110f]/92 p-3.5 shadow-[0_22px_48px_-16px_rgba(0,0,0,0.85)] backdrop-blur-md">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] font-semibold text-fg-muted">
-                    D0352
+                  <span className="font-mono text-[10px] font-medium text-fg-muted">
+                    R023 · Pune
                   </span>
-                  <StatusPill label="Blocked" tone="danger" />
+                  <StatusPill label="Neutralized" tone="ok" />
                 </div>
-                <p className="mt-2 text-[15px] font-semibold text-fg">Fish Fry</p>
-                <p className="mt-1 text-[12px] text-fg-secondary">
-                  Untagged seafood caught by fail-closed fish rule.
+                <p className="mt-1.5 font-mono text-[11px] leading-snug text-fg-secondary">
+                  Description injection stripped before LLM call
                 </p>
-              </SpotlightPanel>
+              </div>
 
-              {/* Front layer: scalloped warm parchment receipt ticket with real dish crop */}
-              <div className="ticket-float receipt-edge animate-rise absolute right-0 bottom-8 z-10 w-[330px] rounded-t-2xl p-5 pb-6">
-                <div className="dish-photo-frame relative mb-3.5 h-32 overflow-hidden rounded-xl border border-[#1a110d]/15">
-                  <Image
-                    src="/hero-feast.jpg"
-                    alt="Steaming Indian feast"
-                    fill
-                    unoptimized
-                    sizes="330px"
-                    className="object-cover object-[78%_55%]"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#1a110d]/70 via-transparent to-transparent" />
-                  <span className="absolute top-2.5 right-2.5 rounded-md border border-[#16b364]/45 bg-[#0e2d1d]/85 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#5eeea4] backdrop-blur-sm">
-                    Allergen safe
-                  </span>
-                  <span className="absolute bottom-2 left-2.5 flex items-center gap-2 font-mono text-[11px] font-semibold text-[#fff5e6]">
-                    <span>D0001</span>
-                    <span>South Indian</span>
-                  </span>
-                </div>
+              {/* Z-mid plane: smoked-glass blocked Fish Fry card */}
+              <div className="depth-plane-mid absolute top-[108px] left-[16px] z-20 w-[232px]">
+                <SpotlightPanel
+                  tilt
+                  maxTilt={4}
+                  className="glass-panel rounded-2xl p-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-semibold text-fg-muted">
+                      D0352
+                    </span>
+                    <StatusPill label="Blocked" tone="danger" />
+                  </div>
+                  <p className="mt-1.5 text-[15px] font-semibold text-fg">Fish Fry</p>
+                  <p className="mt-1 text-[12px] leading-snug text-fg-secondary">
+                    Untagged seafood caught by fail-closed fish rule.
+                  </p>
+                </SpotlightPanel>
+              </div>
 
-                <div className="flex items-start justify-between gap-2 pb-2">
-                  <div>
-                    <h2 className="text-[19px] font-semibold text-[#1b1714]">
+              {/* Z-front plane: scalloped warm parchment receipt ticket */}
+              <div className="depth-plane-front absolute right-0 bottom-2 z-30 w-[288px]">
+                <div className="ticket-float receipt-edge animate-rise rounded-t-2xl p-4 pb-5 shadow-[0_36px_72px_-18px_rgba(0,0,0,0.9)]">
+                  <div className="dish-photo-frame relative mb-3 h-28 overflow-hidden rounded-xl border border-[#1a110d]/15">
+                    <Image
+                      src="/hero-feast.jpg"
+                      alt="Steaming Indian feast"
+                      fill
+                      unoptimized
+                      sizes="288px"
+                      className="object-cover object-[78%_55%]"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#1a110d]/70 via-transparent to-transparent" />
+                    <span className="absolute top-2 right-2 rounded-md border border-[#16b364]/45 bg-[#0e2d1d]/88 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#5eeea4] backdrop-blur-sm">
+                      Allergen safe
+                    </span>
+                    <span className="absolute bottom-2 left-2.5 flex items-center gap-2 font-mono text-[11px] font-semibold text-[#fff5e6]">
+                      <span>D0001</span>
+                      <span>South Indian</span>
+                    </span>
+                  </div>
+
+                  <div className="pb-1">
+                    <h2 className="text-[18px] font-semibold text-[#1b1714]">
                       Mysore Masala Dosa
                     </h2>
                     <p className="mt-0.5 text-[12px] text-[#5d4c41]">
                       Spice 4/5, vegetarian, arrives in 24 min
                     </p>
                   </div>
-                </div>
 
-                <div className="ticket-seam-dark mt-3 flex items-baseline justify-between pt-3">
-                  <span className="text-[13px] font-medium text-[#6e5846]">
-                    Total due
-                  </span>
-                  <span className="font-mono text-[26px] font-semibold text-[#1b1714] tabular-nums">
-                    ₹343
-                  </span>
+                  <div className="ticket-seam-dark mt-2.5 flex items-baseline justify-between pt-2.5">
+                    <span className="text-[13px] font-medium text-[#6e5846]">
+                      Total due
+                    </span>
+                    <span className="font-mono text-[24px] font-semibold text-[#1b1714] tabular-nums">
+                      ₹343
+                    </span>
+                  </div>
                 </div>
               </div>
             </TiltDeck>
@@ -543,9 +564,9 @@ export function LandingShowcase() {
             </div>
           </div>
 
-          {/* Cursor-lit roasted-clove sandbox card casting deep shadow onto warm parchment */}
+          {/* 3D tilt roasted-clove sandbox card casting deep shadow onto warm parchment */}
           <div className="reveal relative min-w-0 lg:col-span-7">
-            <SpotlightPanel className="glass-panel relative rounded-3xl p-5 text-fg sm:p-7">
+            <SpotlightPanel tilt maxTilt={2.5} className="glass-panel relative rounded-3xl p-5 text-fg sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-5">
                 <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by diet">
                   <span className="mr-1 text-[12px] font-medium text-fg-muted">
@@ -692,9 +713,11 @@ export function LandingShowcase() {
           </div>
 
           <div className="mt-12 grid gap-6 lg:grid-cols-12">
-            {/* Wide cursor-lit frosted card: atomic confirmation */}
+            {/* Wide 3D tilt card: atomic confirmation */}
             <SpotlightPanel
               as="article"
+              tilt
+              maxTilt={2.5}
               className="glass-panel reveal min-w-0 rounded-3xl p-6 sm:p-8 lg:col-span-7"
             >
               <div className="flex h-full min-w-0 flex-col justify-between">
@@ -744,9 +767,11 @@ RETURNING *;`}
               </div>
             </SpotlightPanel>
 
-            {/* Narrow cursor-lit frosted card: neutralized injections */}
+            {/* Narrow 3D tilt card: neutralized injections */}
             <SpotlightPanel
               as="article"
+              tilt
+              maxTilt={3}
               className="glass-panel reveal min-w-0 rounded-3xl p-6 sm:p-8 lg:col-span-5"
             >
               <div>
@@ -785,39 +810,52 @@ RETURNING *;`}
               </div>
             </SpotlightPanel>
 
-            {/* Full-width 6-city frosted ledger */}
+            {/* Full-width 6-city live coverage with interactive draggable 3D India Globe */}
             <SpotlightPanel
               as="article"
               className="glass-panel reveal min-w-0 rounded-3xl p-6 sm:p-8 lg:col-span-12"
             >
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-                <h3 className="text-[17px] font-semibold text-fg">
-                  Six-city live coverage
-                </h3>
+                <div>
+                  <h3 className="text-[17px] font-semibold text-fg">
+                    Six-city live coverage
+                  </h3>
+                  <p className="mt-0.5 text-[13px] text-fg-muted">
+                    Drag the 3D globe to inspect active delivery corridors across India
+                  </p>
+                </div>
                 <span className="inline-flex items-center gap-2 rounded-full border border-ok/35 bg-ok-soft px-3.5 py-1 font-mono text-[12px] font-semibold text-ok">
-                  <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} />
+                  <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
                   11/11 tables RLS locked, 0 policies
                 </span>
               </div>
 
-              <div className="mt-5 grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-6">
-                {CITY_LEDGER.map((row) => (
-                  <div
-                    key={row.city}
-                    className="glass-card glass-card-lift rounded-2xl p-4"
-                  >
-                    <p className="text-[14px] font-semibold text-fg">{row.city}</p>
-                    <p className="mt-2 font-mono text-[26px] font-semibold leading-none text-fg tabular-nums">
-                      {row.open}
-                      <span className="text-[14px] font-medium text-fg-muted">
-                        /{row.total}
-                      </span>
-                    </p>
-                    <p className="mt-2 font-mono text-[11px] text-fg-muted tabular-nums">
-                      open, {row.cuisines} cuisines
-                    </p>
-                  </div>
-                ))}
+              <div className="mt-6 grid items-center gap-6 lg:grid-cols-12">
+                <div className="relative h-[300px] w-full sm:h-[340px] lg:col-span-5">
+                  <IndiaGlobe3D />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:col-span-7">
+                  {CITY_LEDGER.map((row) => (
+                    <SpotlightPanel
+                      key={row.city}
+                      tilt
+                      maxTilt={5}
+                      className="glass-card glass-card-lift rounded-2xl p-4"
+                    >
+                      <p className="text-[14px] font-semibold text-fg">{row.city}</p>
+                      <p className="mt-2 font-mono text-[26px] font-semibold leading-none text-fg tabular-nums">
+                        {row.open}
+                        <span className="text-[14px] font-medium text-fg-muted">
+                          /{row.total}
+                        </span>
+                      </p>
+                      <p className="mt-2 font-mono text-[11px] text-fg-muted tabular-nums">
+                        open, {row.cuisines} cuisines
+                      </p>
+                    </SpotlightPanel>
+                  ))}
+                </div>
               </div>
             </SpotlightPanel>
           </div>
@@ -851,7 +889,7 @@ RETURNING *;`}
             </div>
           </div>
 
-          <SpotlightPanel className="glass-panel reveal min-w-0 rounded-3xl p-6 text-fg lg:col-span-6">
+          <SpotlightPanel tilt maxTilt={3} className="glass-panel reveal min-w-0 rounded-3xl p-6 text-fg lg:col-span-6">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <span className="font-mono text-[12px] font-medium text-fg-secondary">
                 POST /api/eval/token

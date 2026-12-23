@@ -58,9 +58,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Calm solid neutral canvas — depth comes from surface steps, hairlines, and real photography */
+/* Deep cinematic atmospheric canvas providing spatial separation for 3D layers */
 .canvas-atmosphere {
   background-color: var(--color-bg);
+  background-image:
+    radial-gradient(ellipse 75% 55% at 20% 0%, rgba(204, 59, 22, 0.14), transparent 60%),
+    radial-gradient(ellipse 65% 50% at 88% 12%, rgba(223, 168, 70, 0.09), transparent 58%),
+    radial-gradient(ellipse 60% 55% at 80% 95%, rgba(122, 32, 42, 0.14), transparent 62%),
+    radial-gradient(ellipse 55% 48% at 10% 90%, rgba(34, 42, 68, 0.2), transparent 60%);
 }
 
 /* Legacy utility hooks kept quiet and flat */
@@ -72,28 +77,50 @@ body {
   display: none;
 }
 
-/* ─── Surface elevation system (solid neutral steps + quiet hairlines) ─── */
+/* ─── Surface elevation system (layered depth + specular top rim) ─── */
 .glass-panel {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
-  box-shadow: 0 12px 28px -16px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(
+    165deg,
+    rgba(30, 24, 21, 0.84) 0%,
+    rgba(20, 16, 14, 0.9) 100%
+  );
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  border: 1px solid rgba(245, 239, 230, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 220, 0.14),
+    0 24px 54px -20px rgba(0, 0, 0, 0.72),
+    0 4px 12px -4px rgba(0, 0, 0, 0.45);
 }
 
 .glass-card {
-  background-color: var(--color-surface-2);
-  border: 1px solid var(--color-border);
+  background: linear-gradient(
+    160deg,
+    rgba(38, 31, 27, 0.82) 0%,
+    rgba(26, 21, 18, 0.9) 100%
+  );
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(245, 239, 230, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 220, 0.09),
+    0 10px 24px -14px rgba(0, 0, 0, 0.65);
   transition:
-    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .glass-card:hover {
-  border-color: var(--color-border-strong);
-  background-color: #25211d;
+  border-color: rgba(223, 168, 70, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 220, 0.16),
+    0 18px 34px -14px rgba(0, 0, 0, 0.78),
+    0 0 22px -12px rgba(223, 168, 70, 0.25);
 }
 
 .glass-card-lift:hover {
-  border-color: var(--color-border-strong);
+  border-color: rgba(223, 168, 70, 0.35);
 }
 
 /* Recessed well for inputs, code blocks, and tab rails */
@@ -142,17 +169,91 @@ body {
   transform: scale(0.98);
 }
 
-/* Static hooks preserving component contracts without radial glow overlays */
-.spotlight-surface {
+/* Futuristic 3D specular spotlight & edge refraction */
+.spotlight-3d {
+  overflow: hidden;
+}
+
+.spotlight-3d:not(.absolute):not(.fixed) {
   position: relative;
 }
 
-.spotlight-rim {
+.spotlight-3d::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 260ms ease;
+  background: radial-gradient(
+    380px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(245, 184, 65, 0.14),
+    rgba(204, 59, 22, 0.06) 38%,
+    transparent 70%
+  );
+  z-index: 1;
+}
+
+.spotlight-3d:hover::before {
+  opacity: 1;
+}
+
+.spotlight-3d::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 260ms ease;
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(245, 184, 65, 0.58),
+    rgba(255, 92, 46, 0.25) 40%,
+    transparent 70%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  z-index: 2;
+}
+
+.spotlight-3d:hover::after {
+  opacity: 1;
+}
+
+.spotlight-3d > * {
   position: relative;
+  z-index: 3;
+}
+
+.tilt-3d {
+  transform-style: preserve-3d;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+  will-change: transform;
+}
+
+/* True Z-depth planes inside hero TiltDeck */
+.depth-plane-back {
+  transform: translate3d(0, 0, -56px);
+}
+
+.depth-plane-mid {
+  transform: translate3d(0, 0, 4px);
+}
+
+.depth-plane-front {
+  transform: translate3d(0, 0, 62px);
 }
 
 /* Signature detail: perforated scalloped tear edge on parchment kitchen receipts */
-.receipt-edge {
+.receipt-edge:not(.absolute):not(.fixed) {
   position: relative;
 }
 
@@ -259,17 +360,19 @@ body {
   animation: rise-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* 3D perspective scroll reveal */
 .reveal {
   opacity: 0;
-  transform: translateY(12px);
+  transform: perspective(1200px) translate3d(0, 26px, -36px) rotateX(9deg);
+  transform-origin: center bottom;
   transition:
-    opacity 360ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .reveal-visible {
   opacity: 1;
-  transform: translateY(0);
+  transform: perspective(1200px) translate3d(0, 0, 0) rotateX(0deg);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -280,6 +383,15 @@ body {
     opacity: 1;
     transform: none;
   }
+  .depth-plane-back,
+  .depth-plane-mid,
+  .depth-plane-front {
+    transform: none;
+  }
+  .spotlight-3d::before,
+  .spotlight-3d::after,
+  .tilt-3d,
+  .tilt-stage,
   .glass-card,
   .ember-btn,
   .dish-photo-frame img,
@@ -290,6 +402,10 @@ body {
   [role="progressbar"] > * {
     transition: none;
     transform: none;
+  }
+  .spotlight-3d::before,
+  .spotlight-3d::after {
+    display: none;
   }
 }
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { AlertTriangle, ArrowDown, Check, Copy, SquarePen, Terminal } from "lucide-react";
 import { AppHeader } from "./AppHeader";
+import { DepthField } from "./DepthCanvas";
 import { SpotlightPanel } from "./DepthEffects";
 import { LandingShowcase } from "./LandingShowcase";
 import { RouteTracker, type DishCardData } from "./MenuPrimitives";
@@ -709,12 +710,15 @@ export function GenieApp() {
 
   return (
     <div className="canvas-atmosphere relative flex min-h-dvh flex-col text-fg lg:h-dvh lg:overflow-hidden">
-      {/* Subtle culinary texture peeking behind panels */}
+      {/* Subtle culinary texture & calm 3D ambient node field behind panels */}
       <div
         className="pointer-events-none fixed inset-0 bg-cover bg-center opacity-[0.14]"
         style={{ backgroundImage: "url('/spice-backdrop.jpg')" }}
         aria-hidden="true"
       />
+      <div className="pointer-events-none fixed inset-0" aria-hidden="true">
+        <DepthField density={34} showRings={false} intensity={0.45} />
+      </div>
 
       <AppHeader
         authed={authed}

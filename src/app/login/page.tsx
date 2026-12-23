@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AlertTriangle, ChevronDown, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { BrandMark } from "@/components/AppHeader";
+import { DepthField } from "@/components/DepthCanvas";
+import { SpotlightPanel } from "@/components/DepthEffects";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"] as const;
@@ -112,6 +114,11 @@ export default function LoginPage() {
 
   return (
     <div className="canvas-atmosphere relative grid min-h-dvh text-fg lg:grid-cols-12">
+      {/* Subtle 3D orbital depth field behind auth column */}
+      <div className="pointer-events-none fixed inset-0" aria-hidden="true">
+        <DepthField density={38} showRings={false} intensity={0.55} />
+      </div>
+
       {/* Left moody visual split pinned to viewport height */}
       <div className="relative hidden overflow-hidden lg:sticky lg:top-0 lg:col-span-6 lg:block lg:h-dvh">
         <div
@@ -126,7 +133,11 @@ export default function LoginPage() {
             <BrandMark />
           </Link>
           <div className="max-w-md space-y-4">
-            <div className="ticket-float w-fit rounded-xl px-4 py-3 text-[13px]">
+            <SpotlightPanel
+              tilt
+              maxTilt={5}
+              className="ticket-float w-fit rounded-xl px-4 py-3 text-[13px]"
+            >
               <p className="flex items-center gap-2 font-mono text-[11px] font-semibold text-[#7a6452]">
                 <span>D0005</span>
                 <span>Bengaluru</span>
@@ -136,7 +147,7 @@ export default function LoginPage() {
                 <span className="font-mono tabular-nums">₹286</span>
               </p>
               <p className="mt-0.5 font-mono text-[11px] text-[#117c46]">Jain safe, allergen check passed</p>
-            </div>
+            </SpotlightPanel>
             <h2 className="text-[40px] font-semibold leading-[1.06] tracking-[-0.03em] text-fg">
               Six cities, zero guardrail leaks.
             </h2>
