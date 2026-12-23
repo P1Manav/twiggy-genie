@@ -117,22 +117,18 @@ export default function LoginPage() {
       {/* Left moody visual split with warm ember halo and layered depth */}
       <div className="relative hidden overflow-hidden lg:col-span-6 lg:block">
         <div
-          className="absolute inset-0 scale-105 bg-cover bg-center"
+          className="absolute inset-0 bg-cover bg-center"
           style={{ backgroundImage: "url('/hero-feast.jpg')" }}
           aria-hidden="true"
         />
-        <div
-          className="hero-ember-halo absolute inset-0 mix-blend-screen"
-          aria-hidden="true"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#110b09] via-[#110b09]/40 to-[#110b09]/45" />
-        <div className="absolute inset-y-0 right-0 w-28 bg-gradient-to-l from-[#110b09] to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#12100f] via-[#12100f]/45 to-[#12100f]/45" />
+        <div className="absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-[#12100f] to-transparent" />
         <div className="relative flex h-full flex-col justify-between p-10">
           <Link href="/">
             <BrandMark />
           </Link>
           <div className="max-w-md space-y-4">
-            <div className="ticket-float w-fit -rotate-1 rounded-xl px-4 py-3 text-[13px]">
+            <div className="ticket-float w-fit rounded-xl px-4 py-3 text-[13px]">
               <p className="flex items-center gap-2 font-mono text-[11px] font-semibold text-[#7a6452]">
                 <span>D0005</span>
                 <span>Bengaluru</span>
@@ -154,7 +150,6 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* Right frosted glass form column */}
       <main id="main-content" className="relative flex flex-col justify-center px-5 py-12 sm:px-10 lg:col-span-6">
         <div className="mx-auto w-full max-w-md">
           <div className="mb-6 flex items-center justify-between lg:mb-8 lg:justify-end">
@@ -207,7 +202,7 @@ export default function LoginPage() {
             className="glass-panel animate-rise space-y-5 rounded-3xl p-6 sm:p-8"
           >
             <div>
-              <h1 className="text-[30px] font-bold leading-tight tracking-[-0.025em] text-fg">
+              <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.02em] text-fg">
                 {mode === "login" ? "Sign in" : "Create account"}
               </h1>
               <p className="mt-1 text-[14px] text-fg-secondary">

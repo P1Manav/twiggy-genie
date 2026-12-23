@@ -68,7 +68,7 @@ export function AppHeader({ profileSummary, authed, rightSlot }: AppHeaderProps)
                     aria-current={active ? "page" : undefined}
                     className={`flex h-9 items-center gap-2 rounded-lg px-3.5 text-[14px] font-medium transition-colors ${
                       active
-                        ? "border border-border-strong bg-surface-2/85 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.12)]"
+                        ? "border border-border-strong bg-surface-2 text-fg"
                         : "text-fg-secondary hover:bg-surface/65 hover:text-fg"
                     }`}
                   >
@@ -126,7 +126,7 @@ export function AppHeader({ profileSummary, authed, rightSlot }: AppHeaderProps)
                   aria-current={active ? "page" : undefined}
                   className={`flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors ${
                     active
-                      ? "border border-border-strong bg-surface-2/85 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.12)]"
+                      ? "border border-border-strong bg-surface-2 text-fg"
                       : "text-fg-secondary hover:bg-surface/65 hover:text-fg"
                   }`}
                 >

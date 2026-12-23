@@ -755,7 +755,7 @@ export function GenieApp() {
               onClick={() => handleMobileSwitch(tab.id)}
               className={`min-h-[36px] flex-1 truncate rounded-lg px-2 font-semibold transition-colors ${
                 mobileView === tab.id
-                  ? "border border-border-strong bg-surface-2 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.14)]"
+                  ? "border border-border-strong bg-surface-2 text-fg"
                   : "text-fg-muted hover:text-fg"
               }`}
             >

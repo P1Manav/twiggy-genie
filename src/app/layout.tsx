@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#110b09",
+  themeColor: "#12100f",
 };
 
 export default function RootLayout({
@@ -43,8 +43,6 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
-        {/* Global subtle tactile film grain overlay for physical material depth */}
-        <div className="grain-overlay" aria-hidden="true" />
         {children}
       </body>
     </html>

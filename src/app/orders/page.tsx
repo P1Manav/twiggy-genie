@@ -226,7 +226,7 @@ export default function OrdersPage() {
       <main id="main-content" className="relative mx-auto max-w-[1200px] space-y-8 px-4 py-10 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-[clamp(2rem,4vw,3rem)] font-bold leading-tight tracking-[-0.03em] text-fg">
+            <h1 className="text-[clamp(2rem,4vw,3rem)] font-semibold leading-tight tracking-[-0.025em] text-fg">
               Orders
             </h1>
             <p className="mt-1.5 text-[16px] text-fg-secondary">
@@ -298,7 +298,7 @@ export default function OrdersPage() {
         ) : authed === false ? (
           <div className="glass-panel flex flex-col items-start justify-between gap-4 rounded-2xl p-7 sm:flex-row sm:items-center sm:p-8">
             <div className="space-y-1">
-              <h2 className="text-[18px] font-bold text-fg">Sign in to view your orders</h2>
+              <h2 className="text-[18px] font-semibold text-fg">Sign in to view your orders</h2>
               <p className="text-[14px] text-fg-secondary">
                 Your live order timeline and receipts are scoped to your authenticated account.
               </p>
@@ -347,7 +347,7 @@ export default function OrdersPage() {
                     onClick={() => setFilter(item.id)}
                     className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3.5 text-[13px] font-semibold transition-colors ${
                       pressed
-                        ? "border-saffron/60 bg-surface-2 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.14)]"
+                        ? "border-saffron/60 bg-surface-2 text-fg"
                         : "border-border bg-surface/50 text-fg-secondary hover:border-border-strong hover:text-fg"
                     }`}
                   >
@@ -390,7 +390,7 @@ export default function OrdersPage() {
                         onClick={() => selectOrder(o)}
                         className={`w-full rounded-2xl p-4 text-left transition-colors ${
                           isSelected
-                            ? "glass-panel border-flame/55 shadow-[0_18px_38px_-14px_rgba(255,81,38,0.36)]"
+                            ? "glass-panel border-flame/60 bg-surface-2"
                             : "glass-card"
                         }`}
                       >
@@ -445,7 +445,7 @@ export default function OrdersPage() {
 
                     <section className="ticket-float receipt-edge rounded-t-2xl p-6 pb-8 text-[14px]">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="text-[16px] font-bold text-[#1a110d]">Order summary</h2>
+                        <h2 className="text-[16px] font-semibold text-[#1b1714]">Order summary</h2>
                         <button
                           type="button"
                           onClick={() => void copyOrderId(selected.order_id)}
@@ -482,7 +482,7 @@ export default function OrdersPage() {
                             </span>
                           </li>
                         ))}
-                        <li className="ticket-seam-dark flex justify-between pt-3 text-[16px] font-bold text-[#1a110d]">
+                        <li className="ticket-seam-dark flex justify-between pt-3 text-[16px] font-semibold text-[#1b1714]">
                           <span>Total</span>
                           <span className="font-mono tabular-nums">₹{selected.total}</span>
                         </li>

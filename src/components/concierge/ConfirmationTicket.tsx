@@ -22,7 +22,7 @@ export const ConfirmationTicket = memo(function ConfirmationTicket({
     <div className="ticket-float receipt-edge animate-rise rounded-t-2xl p-5 pb-7 sm:p-6 sm:pb-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-[17px] font-bold text-[#1a110d]">
+          <h3 className="text-[17px] font-semibold text-[#1b1714]">
             {preview.status === "needs_high_value_confirmation"
               ? `High-value check above ₹${preview.threshold ?? 2000}`
               : "Confirm your order"}
@@ -53,7 +53,7 @@ export const ConfirmationTicket = memo(function ConfirmationTicket({
             </span>
           </li>
         ))}
-        <li className="flex justify-between border-t border-[#1a110d]/15 pt-2.5 text-[16px] font-bold text-[#1a110d]">
+        <li className="flex justify-between border-t border-[#1b1714]/15 pt-2.5 text-[16px] font-semibold text-[#1b1714]">
           <span>Total</span>
           <span className="font-mono tabular-nums">₹{preview.total}</span>
         </li>

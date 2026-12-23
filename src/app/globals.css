@@ -4,39 +4,39 @@
   --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 
-  /* Warm Culinary Depth Palette: Roasted Clove, Smoked Mahogany, Kashmiri Ember & Saffron Gold */
-  --color-bg: #110b09;
-  --color-bg-deep: #0b0706;
-  --color-surface: #1b120e;
-  --color-surface-2: #251913;
-  --color-surface-3: #302119;
-  --color-fg: #fbf5ec;
-  --color-fg-secondary: #cbbca9;
-  --color-fg-muted: #988675;
-  --color-border: rgba(255, 224, 186, 0.1);
-  --color-border-strong: rgba(255, 224, 186, 0.19);
+  /* Warm dark neutral ramp — low saturation, tinted toward roasted clove & parchment */
+  --color-bg: #12100f;
+  --color-bg-deep: #0e0c0b;
+  --color-surface: #181513;
+  --color-surface-2: #211d1a;
+  --color-surface-3: #2b2622;
+  --color-fg: #f5efe6;
+  --color-fg-secondary: #b8afa3;
+  --color-fg-muted: #8f8579;
+  --color-border: rgba(245, 239, 230, 0.08);
+  --color-border-strong: rgba(245, 239, 230, 0.15);
 
-  /* Sunlit Warm Parchment Band Tokens */
-  --color-chalk: #f7efe2;
-  --color-chalk-2: #ece0cd;
-  --color-chalk-ink: #1a110d;
-  --color-chalk-muted: #5d4c41;
-  --color-chalk-border: rgba(26, 17, 13, 0.12);
+  /* Light parchment band tokens */
+  --color-chalk: #f5efe6;
+  --color-chalk-2: #ebe2d5;
+  --color-chalk-ink: #1b1714;
+  --color-chalk-muted: #5c5249;
+  --color-chalk-border: rgba(27, 23, 20, 0.12);
 
-  /* Heat & Brass Accents */
-  --color-flame: #ff5126;
-  --color-flame-hover: #ea4219;
-  --color-flame-soft: rgba(255, 81, 38, 0.16);
-  --color-saffron: #f5b841;
-  --color-saffron-soft: rgba(245, 184, 65, 0.14);
+  /* Single accent (WCAG AA 5.1:1 with white text) + quiet brass highlight */
+  --color-flame: #cc3b16;
+  --color-flame-hover: #b63412;
+  --color-flame-soft: rgba(204, 59, 22, 0.14);
+  --color-saffron: #dfa846;
+  --color-saffron-soft: rgba(223, 168, 70, 0.12);
 
-  /* Semantic Safety Colors */
-  --color-ok: #16b364;
-  --color-ok-soft: rgba(22, 179, 100, 0.16);
-  --color-warn: #f59e0b;
-  --color-warn-soft: rgba(245, 158, 11, 0.16);
-  --color-danger: #f04438;
-  --color-danger-soft: rgba(240, 68, 56, 0.16);
+  /* Semantic safety colors, toned into the palette */
+  --color-ok: #3ea875;
+  --color-ok-soft: rgba(62, 168, 117, 0.14);
+  --color-warn: #d9962b;
+  --color-warn-soft: rgba(217, 150, 43, 0.14);
+  --color-danger: #d94a42;
+  --color-danger-soft: rgba(217, 74, 66, 0.14);
 }
 
 :root {
@@ -58,97 +58,53 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* ─── GLOBAL TACTILE FILM GRAIN (prevents gradient banding & adds print-stock depth) ─── */
-.grain-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  pointer-events: none;
-  opacity: 0.045;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-repeat: repeat;
-  background-size: 220px 220px;
-}
-
-/* ─── MULTI-POINT ATMOSPHERIC LIGHTING CANVAS (warm ember vs cool indigo-plum shadow) ─── */
+/* Calm solid neutral canvas — depth comes from surface steps, hairlines, and real photography */
 .canvas-atmosphere {
-  background-color: #110b09;
-  background-image:
-    radial-gradient(ellipse 68% 52% at 14% -4%, rgba(255, 81, 38, 0.2), transparent 62%),
-    radial-gradient(ellipse 56% 46% at 88% 8%, rgba(245, 184, 65, 0.13), transparent 60%),
-    radial-gradient(ellipse 64% 58% at 82% 88%, rgba(145, 36, 52, 0.18), transparent 64%),
-    radial-gradient(ellipse 52% 48% at 8% 84%, rgba(36, 44, 72, 0.28), transparent 62%),
-    radial-gradient(circle at 50% 45%, rgba(255, 130, 62, 0.055), transparent 55%),
-    linear-gradient(180deg, #130c0a 0%, #0e0908 55%, #120b09 100%);
+  background-color: var(--color-bg);
 }
 
-/* Architectural dot horizon overlaid subtly on dark sections */
+/* Legacy utility hooks kept quiet and flat */
 .depth-grid {
-  background-image:
-    radial-gradient(rgba(255, 224, 186, 0.14) 1px, transparent 1px);
-  background-size: 28px 28px;
-  mask-image: radial-gradient(ellipse 78% 72% at 50% 38%, #000 30%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 38%, #000 30%, transparent 100%);
+  display: none;
 }
 
-/* ─── PHYSICAL ELEVATION & SMOKED GLASS SYSTEM ─── */
+.grain-overlay {
+  display: none;
+}
+
+/* ─── Surface elevation system (solid neutral steps + quiet hairlines) ─── */
 .glass-panel {
-  background: linear-gradient(
-    165deg,
-    rgba(39, 25, 19, 0.72) 0%,
-    rgba(22, 14, 11, 0.82) 100%
-  );
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  border: 1px solid rgba(255, 224, 186, 0.13);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 232, 204, 0.16),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
-    0 24px 60px -20px rgba(0, 0, 0, 0.82),
-    0 6px 18px -6px rgba(0, 0, 0, 0.55);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  box-shadow: 0 12px 28px -16px rgba(0, 0, 0, 0.55);
 }
 
 .glass-card {
-  background: linear-gradient(
-    160deg,
-    rgba(40, 26, 20, 0.72) 0%,
-    rgba(24, 16, 12, 0.82) 100%
-  );
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 224, 186, 0.1);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 234, 208, 0.1),
-    0 8px 20px -12px rgba(0, 0, 0, 0.65);
+  background-color: var(--color-surface-2);
+  border: 1px solid var(--color-border);
   transition:
-    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .glass-card:hover {
-  border-color: rgba(255, 224, 186, 0.24);
+  border-color: var(--color-border-strong);
+  background-color: #25211d;
 }
 
 .glass-card-lift:hover {
-  border-color: rgba(255, 224, 186, 0.26);
+  border-color: var(--color-border-strong);
 }
 
-/* Carved-in recessed wells for inputs, code blocks, tab tracks */
+/* Recessed well for inputs, code blocks, and tab rails */
 .recessed-well {
-  background: rgba(11, 7, 6, 0.68);
-  border: 1px solid rgba(255, 224, 186, 0.09);
-  box-shadow:
-    inset 0 2px 6px rgba(0, 0, 0, 0.62),
-    0 1px 0 rgba(255, 230, 198, 0.06);
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+  background-color: var(--color-bg-deep);
+  border: 1px solid var(--color-border);
+  transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .recessed-well:focus-within {
-  border-color: rgba(245, 184, 65, 0.55);
-  box-shadow:
-    inset 0 2px 6px rgba(0, 0, 0, 0.62),
-    0 0 0 2px rgba(245, 184, 65, 0.25),
-    0 1px 0 rgba(255, 230, 198, 0.08);
+  border-color: var(--color-border-strong);
 }
 
 @layer base {
@@ -159,7 +115,7 @@ body {
 
   .parchment-band :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
   .ticket-float :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline-color: var(--color-flame-hover);
+    outline-color: var(--color-flame);
   }
 }
 
@@ -168,16 +124,13 @@ body {
   outline-offset: 2px;
 }
 
-/* Crisp ember primary CTA button without neon blur */
+/* Primary accent button — flat solid Kashmiri chili, AA contrast, subtle top hairline */
 .ember-btn {
   background-color: var(--color-flame);
-  border: 1px solid rgba(255, 224, 186, 0.18);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 235, 215, 0.26),
-    0 2px 6px rgba(0, 0, 0, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
   transition:
     background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -189,65 +142,16 @@ body {
   transform: scale(0.98);
 }
 
-/* Cursor-reactive glass specular spotlight (GPU-friendly radial mask via --mx/--my) */
+/* Static hooks preserving component contracts without radial glow overlays */
 .spotlight-surface {
   position: relative;
-  overflow: hidden;
 }
 
-.spotlight-surface::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 280ms ease;
-  background: radial-gradient(
-    420px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(255, 184, 92, 0.14),
-    rgba(255, 81, 38, 0.06) 38%,
-    transparent 70%
-  );
-  z-index: 1;
-}
-
-.spotlight-surface:hover::before {
-  opacity: 1;
-}
-
-/* Subtle interactive sheen edge on cards */
 .spotlight-rim {
   position: relative;
 }
 
-.spotlight-rim::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 280ms ease;
-  background: radial-gradient(
-    320px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(245, 184, 65, 0.65),
-    rgba(255, 81, 38, 0.35) 35%,
-    transparent 65%
-  );
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  z-index: 2;
-}
-
-.spotlight-rim:hover::after {
-  opacity: 1;
-}
-
-/* Perforated scalloped bottom tear edge for warm parchment kitchen receipts */
+/* Signature detail: perforated scalloped tear edge on parchment kitchen receipts */
 .receipt-edge {
   position: relative;
 }
@@ -260,132 +164,70 @@ body {
   bottom: -9px;
   height: 10px;
   pointer-events: none;
-  background-image: radial-gradient(circle at 8px 10px, transparent 5px, #f1e5d3 5.5px);
+  background-image: radial-gradient(circle at 8px 10px, transparent 5px, #f5efe6 5.5px);
   background-size: 16px 10px;
   background-repeat: repeat-x;
-  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.38));
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.22));
 }
 
-/* Delicate rising golden ember dust over hero feast photography */
-@keyframes spark-rise {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.7);
-  }
-  18% {
-    opacity: 0.9;
-  }
-  75% {
-    opacity: 0.55;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(var(--drift, 18px), -140px, 0) scale(0.35);
-  }
-}
-
-.ember-spark {
-  position: absolute;
-  border-radius: 9999px;
-  background: radial-gradient(circle, #ffe4a3 0%, #ff8a3d 48%, transparent 72%);
-  box-shadow: 0 0 10px rgba(255, 130, 50, 0.75);
-  animation: spark-rise var(--dur, 7s) ease-in-out var(--delay, 0s) infinite;
-  pointer-events: none;
-}
-
-/* Luminous thinking shimmer sweep in chat before first token */
-@keyframes shimmer-sweep {
-  0% { background-position: -220% 0; }
-  100% { background-position: 220% 0; }
-}
-
+/* Calm hairline indicator while awaiting streamed tokens */
 .thinking-shimmer {
-  height: 6px;
+  height: 2px;
   border-radius: 9999px;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 224, 186, 0.08) 0%,
-    rgba(255, 81, 38, 0.65) 35%,
-    rgba(245, 184, 65, 0.85) 50%,
-    rgba(255, 81, 38, 0.65) 65%,
-    rgba(255, 224, 186, 0.08) 100%
-  );
-  background-size: 220% 100%;
-  animation: shimmer-sweep 1.8s linear infinite;
+  background-color: var(--color-border-strong);
 }
 
+/* Static crisp framing for hero photo */
 .hero-photo-drift {
-  transform: scale(1.02);
+  transform: none;
 }
 
-/* Top scroll progress hairline */
+.hero-ember-halo {
+  display: none;
+}
+
+/* Crisp 2px scroll progress hairline */
 .scroll-rail {
   background-color: var(--color-flame);
 }
 
-/* Subtle photo zoom on hover for editorial dish cards */
 .dish-photo-frame img {
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dish-photo-frame:hover img {
   transform: scale(1.02);
 }
 
-/* Sunlit warm parchment band floating above dark bands */
+/* Solid warm parchment band with quiet neutral hairline edges */
 .parchment-band {
-  background-color: #f6ede0;
-  background-image:
-    radial-gradient(ellipse 70% 60% at 15% 18%, rgba(255, 255, 255, 0.78), transparent 65%),
-    radial-gradient(ellipse 65% 55% at 88% 82%, rgba(245, 184, 65, 0.14), transparent 65%),
-    radial-gradient(ellipse 55% 45% at 82% 12%, rgba(255, 81, 38, 0.08), transparent 60%);
-  box-shadow:
-    0 -30px 70px -24px rgba(0, 0, 0, 0.78),
-    0 34px 80px -24px rgba(0, 0, 0, 0.84),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -1px 0 rgba(120, 82, 50, 0.15);
+  background-color: var(--color-chalk);
+  border-top: 1px solid var(--color-chalk-border);
+  border-bottom: 1px solid var(--color-chalk-border);
 }
 
-/* Tactile floating kitchen ticket card */
+/* Floating parchment kitchen receipt ticket with soft neutral shadow */
 .ticket-float {
-  background: linear-gradient(170deg, #fffaf2 0%, #f1e5d3 100%);
-  color: #1a110d;
-  border: 1px solid rgba(110, 74, 42, 0.18);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 32px 64px -18px rgba(0, 0, 0, 0.85),
-    0 12px 24px -10px rgba(0, 0, 0, 0.55);
+  background-color: #f5efe6;
+  color: #1b1714;
+  border: 1px solid rgba(27, 23, 20, 0.14);
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.55);
 }
 
-/* Rich multi-stop ember CTA band with diagonal warm spotlight */
+/* Solid deep Kashmiri chili CTA band */
 .ember-band {
-  background-color: #e94318;
-  background-image:
-    radial-gradient(ellipse 62% 80% at 18% 20%, rgba(255, 174, 72, 0.55), transparent 60%),
-    radial-gradient(ellipse 58% 72% at 85% 88%, rgba(122, 18, 28, 0.62), transparent 62%),
-    linear-gradient(125deg, #ff5d2e 0%, #e13d16 52%, #a82218 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 224, 188, 0.32),
-    0 -26px 70px -20px rgba(255, 81, 38, 0.32),
-    0 26px 70px -20px rgba(0, 0, 0, 0.78);
+  background-color: #9e2d12;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.3);
 }
 
 /* Perforated ticket seam */
 .ticket-seam {
-  border-top: 1px dashed rgba(255, 224, 186, 0.22);
+  border-top: 1px dashed rgba(245, 239, 230, 0.16);
 }
 
 .ticket-seam-dark {
-  border-top: 1px dashed rgba(26, 17, 13, 0.22);
-}
-
-.hero-ember-halo {
-  background: radial-gradient(
-    ellipse 58% 54% at 72% 48%,
-    rgba(255, 96, 38, 0.16) 0%,
-    rgba(245, 184, 65, 0.08) 38%,
-    transparent 72%
-  );
+  border-top: 1px dashed rgba(27, 23, 20, 0.2);
 }
 
 /* Streaming text cursor */
@@ -404,30 +246,25 @@ body {
   animation: caret-blink 900ms step-end infinite;
 }
 
-@keyframes stamp-pop {
-  0% { opacity: 0; transform: scale(1.16); }
-  100% { opacity: 1; transform: scale(1); }
-}
-
-.animate-stamp {
-  animation: stamp-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 @keyframes rise-in {
-  from { opacity: 0; transform: translateY(14px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
+.animate-stamp {
+  animation: rise-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .animate-rise {
-  animation: rise-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: rise-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .reveal {
   opacity: 0;
-  transform: translateY(20px);
+  transform: translateY(12px);
   transition:
-    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 540ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .reveal-visible {
@@ -435,49 +272,28 @@ body {
   transform: translateY(0);
 }
 
-/* Infinite marquee on ember strip */
-@keyframes marquee-scroll {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-
-.animate-marquee {
-  display: flex;
-  width: max-content;
-  animation: marquee-scroll 28s linear infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .animate-rise, .animate-stamp, .animate-marquee, .stream-caret, .hero-ember-halo, .hero-photo-drift, .ember-spark, .thinking-shimmer, .reveal {
+  .animate-rise, .animate-stamp, .stream-caret, .reveal {
     animation: none;
     transition: none;
     opacity: 1;
     transform: none;
   }
   .glass-card,
-  .glass-card-lift,
-  .glass-card-lift:hover,
   .ember-btn,
-  .ember-btn:active,
   .dish-photo-frame img,
   .dish-photo-frame:hover img,
   .recessed-well,
-  .spotlight-surface::before,
-  .spotlight-rim::after,
-  .tilt-deck,
   .scroll-rail,
   [role="progressbar"],
   [role="progressbar"] > * {
     transition: none;
     transform: none;
   }
-  .ember-spark {
-    display: none;
-  }
 }
 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: rgba(255, 224, 186, 0.16); border-radius: 8px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(255, 224, 186, 0.28); }
+::-webkit-scrollbar-thumb { background: rgba(245, 239, 230, 0.14); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(245, 239, 230, 0.24); }
 ::-webkit-scrollbar-track { background: transparent; }

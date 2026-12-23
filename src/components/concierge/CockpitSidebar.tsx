@@ -69,9 +69,9 @@ export const CockpitSidebar = memo(function CockpitSidebar({
         </div>
       </div>
 
-      <div className="mt-auto rounded-2xl border border-ok/30 bg-ok-soft p-3.5 text-[12px] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+      <div className="mt-auto rounded-xl border border-ok/25 bg-ok-soft p-3.5 text-[12px]">
         <div className="flex items-center gap-2 font-semibold text-ok">
-          <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+          <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
           Rules locked in code
         </div>
         <p className="mt-1.5 font-mono text-[11px] leading-relaxed text-fg-secondary">

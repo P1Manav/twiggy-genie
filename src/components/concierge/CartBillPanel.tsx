@@ -65,7 +65,7 @@ export const CartBillPanel = memo(function CartBillPanel({
             onClick={() => onTabChange(tab.id)}
             className={`flex-1 rounded-lg py-1.5 font-semibold transition-colors ${
               rightTab === tab.id
-                ? "border border-border-strong bg-surface-2 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.14)]"
+                ? "border border-border-strong bg-surface-2 text-fg"
                 : "text-fg-muted hover:text-fg"
             }`}
           >
@@ -80,10 +80,10 @@ export const CartBillPanel = memo(function CartBillPanel({
           {mobilePreviewSlot ? (
             <div className="lg:hidden">{mobilePreviewSlot}</div>
           ) : null}
-          <div className="flex-1 rounded-2xl border border-border bg-[#150e0b]/60 p-4">
+          <div className="flex-1 rounded-2xl border border-border bg-bg-deep/60 p-4">
           <div className="flex items-center justify-between border-b border-border pb-3">
             <h2 className="inline-flex items-center gap-2 text-[15px] font-semibold text-fg">
-              <ShoppingBag className="h-4 w-4 text-saffron" strokeWidth={1.9} />
+              <ShoppingBag className="h-4 w-4 text-fg-secondary" strokeWidth={1.6} />
               Your bill
             </h2>
             {authed && (
@@ -163,7 +163,7 @@ export const CartBillPanel = memo(function CartBillPanel({
               <div className="ticket-seam space-y-1 pt-4">
                 <div className="flex items-baseline justify-between">
                   <span className="text-[14px] text-fg-secondary">Total</span>
-                  <span className="font-mono text-[26px] font-bold text-saffron tabular-nums">
+                  <span className="font-mono text-[24px] font-semibold text-fg tabular-nums">
                     ₹{cart.total}
                   </span>
                 </div>
@@ -227,10 +227,10 @@ export const CartBillPanel = memo(function CartBillPanel({
       )}
 
       {rightTab === "mcp" && (
-        <div className="space-y-4 rounded-2xl border border-border bg-[#150e0b]/60 p-5 lg:mt-4">
+        <div className="space-y-4 rounded-2xl border border-border bg-bg-deep/60 p-5 lg:mt-4">
           <div className="flex items-center justify-between">
             <h2 className="inline-flex items-center gap-2 text-[15px] font-semibold text-fg">
-              <Terminal className="h-4 w-4 text-saffron" strokeWidth={1.9} />
+              <Terminal className="h-4 w-4 text-fg-secondary" strokeWidth={1.6} />
               Remote MCP
             </h2>
             <button

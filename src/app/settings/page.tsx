@@ -330,7 +330,7 @@ export default function SettingsPage() {
 
       <main id="main-content" className="relative mx-auto max-w-[1200px] space-y-8 px-4 py-10 sm:px-6">
         <div>
-          <h1 className="text-[clamp(2rem,4vw,3rem)] font-bold leading-tight tracking-[-0.03em] text-fg">
+          <h1 className="text-[clamp(2rem,4vw,3rem)] font-semibold leading-tight tracking-[-0.025em] text-fg">
             Settings
           </h1>
           <p className="mt-1.5 text-[16px] text-fg-secondary">
@@ -379,7 +379,7 @@ export default function SettingsPage() {
         ) : authed === false ? (
           <div className="glass-panel flex flex-col items-start justify-between gap-4 rounded-2xl p-7 sm:flex-row sm:items-center sm:p-8">
             <div className="space-y-1">
-              <h2 className="text-[18px] font-bold text-fg">
+              <h2 className="text-[18px] font-semibold text-fg">
                 Sign in to manage profile and MCP tokens
               </h2>
               <p className="text-[14px] text-fg-secondary">
@@ -397,7 +397,7 @@ export default function SettingsPage() {
           <div className="grid gap-6 lg:grid-cols-12">
             <section className="glass-panel min-w-0 rounded-3xl p-6 sm:p-7 lg:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[18px] font-bold text-fg">
+                <h2 className="text-[18px] font-semibold text-fg">
                   Dietary profile & delivery address
                 </h2>
                 {dirty && (
@@ -557,7 +557,7 @@ export default function SettingsPage() {
 
             <section className="glass-panel min-w-0 space-y-5 rounded-3xl p-6 sm:p-7 lg:col-span-5">
               <div>
-                <h2 className="inline-flex items-center gap-2 text-[18px] font-bold text-fg">
+                <h2 className="inline-flex items-center gap-2 text-[18px] font-semibold text-fg">
                   <KeyRound className="h-4 w-4 text-saffron" strokeWidth={2} />
                   MCP bearer tokens
                 </h2>

@@ -270,15 +270,15 @@ export function LandingShowcase() {
 
         {/* Rich roasted-clove directional scrims preserving dish highlights */}
         <div
-          className="absolute inset-0 bg-gradient-to-r from-[#110b09] via-[#110b09]/88 via-40% to-[#110b09]/10"
+          className="absolute inset-0 bg-gradient-to-r from-[#12100f] via-[#12100f]/88 via-42% to-[#12100f]/20"
           aria-hidden="true"
         />
         <div
-          className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#110b09]/72 to-transparent"
+          className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[#12100f]/70 to-transparent"
           aria-hidden="true"
         />
         <div
-          className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#110b09] via-[#110b09]/65 to-transparent"
+          className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#12100f] to-transparent"
           aria-hidden="true"
         />
 
@@ -411,12 +411,12 @@ export function LandingShowcase() {
                     Allergen safe
                   </span>
                 </div>
-                <p className="mt-2 text-[17px] font-bold text-[#1a110d]">
+                <p className="mt-2 text-[17px] font-semibold text-[#1b1714]">
                   Mysore Masala Dosa
                 </p>
                 <div className="ticket-seam-dark mt-3 flex items-baseline justify-between pt-2.5">
                   <span className="text-[12px] text-[#5d4c41]">24 min ETA</span>
-                  <span className="font-mono text-[20px] font-bold text-[#1a110d] tabular-nums">
+                  <span className="font-mono text-[20px] font-semibold text-[#1b1714] tabular-nums">
                     ₹343
                   </span>
                 </div>
@@ -441,7 +441,7 @@ export function LandingShowcase() {
           <div className="relative hidden min-w-0 lg:col-span-5 lg:flex lg:justify-end">
             <TiltDeck className="relative h-[430px] w-full max-w-[430px]">
               {/* Back layer: smoked-glass blocked Fish Fry card */}
-              <SpotlightPanel className="glass-panel absolute top-4 left-2 w-72 -rotate-3 rounded-2xl p-4">
+              <SpotlightPanel className="glass-panel absolute top-4 left-2 w-72 rounded-2xl p-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[11px] font-semibold text-fg-muted">
                     D0352
@@ -455,7 +455,7 @@ export function LandingShowcase() {
               </SpotlightPanel>
 
               {/* Front layer: scalloped warm parchment receipt ticket with real dish crop */}
-              <div className="ticket-float receipt-edge animate-rise absolute right-0 bottom-8 z-10 w-[330px] rotate-2 rounded-t-2xl p-5 pb-6">
+              <div className="ticket-float receipt-edge animate-rise absolute right-0 bottom-8 z-10 w-[330px] rounded-t-2xl p-5 pb-6">
                 <div className="dish-photo-frame relative mb-3.5 h-32 overflow-hidden rounded-xl border border-[#1a110d]/15">
                   <Image
                     src="/hero-feast.jpg"
@@ -477,7 +477,7 @@ export function LandingShowcase() {
 
                 <div className="flex items-start justify-between gap-2 pb-2">
                   <div>
-                    <h2 className="text-[19px] font-bold text-[#1a110d]">
+                    <h2 className="text-[19px] font-semibold text-[#1b1714]">
                       Mysore Masala Dosa
                     </h2>
                     <p className="mt-0.5 text-[12px] text-[#5d4c41]">
@@ -490,7 +490,7 @@ export function LandingShowcase() {
                   <span className="text-[13px] font-medium text-[#6e5846]">
                     Total due
                   </span>
-                  <span className="font-mono text-[26px] font-bold text-[#1a110d] tabular-nums">
+                  <span className="font-mono text-[26px] font-semibold text-[#1b1714] tabular-nums">
                     ₹343
                   </span>
                 </div>
@@ -676,11 +676,7 @@ export function LandingShowcase() {
           aria-hidden="true"
         />
         <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            backgroundImage:
-              "radial-gradient(ellipse 64% 50% at 22% 28%, rgba(255, 81, 38, 0.24), transparent 65%), radial-gradient(ellipse 58% 48% at 84% 72%, rgba(145, 36, 52, 0.28), transparent 65%), radial-gradient(ellipse 78% 72% at 50% 50%, rgba(17, 11, 9, 0.56), rgba(17, 11, 9, 0.88))",
-          }}
+          className="pointer-events-none absolute inset-0 bg-[#12100f]/76"
           aria-hidden="true"
         />
 
@@ -811,7 +807,7 @@ RETURNING *;`}
                     className="glass-card glass-card-lift rounded-2xl p-4"
                   >
                     <p className="text-[14px] font-semibold text-fg">{row.city}</p>
-                    <p className="mt-2 font-mono text-[26px] font-bold leading-none text-fg tabular-nums">
+                    <p className="mt-2 font-mono text-[26px] font-semibold leading-none text-fg tabular-nums">
                       {row.open}
                       <span className="text-[14px] font-medium text-fg-muted">
                         /{row.total}
@@ -937,7 +933,7 @@ RETURNING *;`}
           <div className="border-t border-border pt-6">
             <p
               aria-hidden="true"
-              className="select-none text-[clamp(3.6rem,17vw,15rem)] font-bold leading-[0.82] tracking-[-0.05em] text-[#ffebd6]/[0.07]"
+              className="select-none text-[clamp(3.6rem,17vw,15rem)] font-semibold leading-[0.82] tracking-[-0.04em] text-[#f5efe6]/[0.06]"
             >
               Twiggy<span className="text-saffron/45">.</span>
             </p>

@@ -57,7 +57,7 @@ export const ComposerBar = memo(function ComposerBar({
           }}
           disabled={busy}
           aria-label="Message Twiggy Genie"
-          placeholder="Ask Genie in English or Hinglish..."
+          placeholder="Ask in English or Hinglish"
           className="max-h-32 flex-1 resize-none overflow-y-auto bg-transparent px-2.5 py-2 text-[15px] text-fg placeholder:text-fg-muted focus:outline-none disabled:opacity-60"
         />
         {speechSupported && (
@@ -103,7 +103,7 @@ export const ComposerBar = memo(function ComposerBar({
         <span className="inline-flex items-center gap-1.5" role={listening ? "status" : undefined} aria-live={listening ? "polite" : undefined}>
           {listening ? (
             <>
-              <span className="h-2 w-2 animate-pulse rounded-full bg-flame motion-reduce:animate-none" />
+              <span className="h-2 w-2 rounded-full bg-flame" />
               <span className="font-medium text-saffron">Listening for voice input...</span>
             </>
           ) : (
