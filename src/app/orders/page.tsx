@@ -203,7 +203,7 @@ export default function OrdersPage() {
                   onCancel={() => void cancel(active.order_id)}
                 />
 
-                <section className="ticket-float rounded-2xl p-6 text-[14px]">
+                <section className="ticket-float receipt-edge rounded-t-2xl p-6 pb-8 text-[14px]">
                   <h2 className="text-[16px] font-bold text-[#1a110d]">Order summary</h2>
                   <ul className="mt-4 space-y-2.5 border-t border-[#1a110d]/15 pt-4">
                     {active.items.map((item) => (

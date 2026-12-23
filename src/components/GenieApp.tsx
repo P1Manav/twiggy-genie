@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   AlertTriangle,
   ArrowUp,
@@ -24,6 +25,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { AppHeader } from "./AppHeader";
+import { SpotlightPanel } from "./DepthEffects";
 import { LandingShowcase } from "./LandingShowcase";
 import {
   DishCard,
@@ -696,17 +698,33 @@ export function GenieApp() {
         </aside>
 
         {/* CENTER PANEL: Streaming Chat */}
-        <section className="glass-panel flex min-h-[calc(100vh-96px)] flex-col overflow-hidden rounded-3xl">
+        <SpotlightPanel as="section" className="glass-panel flex min-h-[calc(100vh-96px)] flex-col rounded-3xl">
+          <div className="flex flex-1 flex-col">
           <div className="flex-1 space-y-6 overflow-y-auto px-4 py-6 sm:px-6">
             {messages.length === 0 && (
-              <div className="mx-auto flex max-w-2xl flex-col items-start justify-center py-10 sm:py-16">
-                <span className="recessed-well rounded-full px-3 py-1 font-mono text-[12px] text-saffron">
-                  English, Hinglish, or voice
-                </span>
-                <h1 className="mt-4 text-[clamp(2.2rem,4.5vw,3.4rem)] font-bold leading-[1.04] tracking-[-0.03em] text-fg">
-                  What are you craving tonight?
-                </h1>
-                <p className="mt-3 text-[16px] leading-[1.6] text-fg-secondary">
+              <div className="mx-auto flex max-w-2xl flex-col items-start justify-center py-8 sm:py-12">
+                {/* Rich culinary hero banner card inside empty concierge */}
+                <div className="dish-photo-frame relative mb-7 h-44 w-full overflow-hidden rounded-3xl border border-border-strong shadow-[0_24px_50px_-18px_rgba(0,0,0,0.8)]">
+                  <Image
+                    src="/hero-feast.jpg"
+                    alt="Steaming Indian dishes served in copper and brass"
+                    fill
+                    unoptimized
+                    sizes="(max-width: 768px) 100vw, 672px"
+                    className="object-cover object-[76%_50%]"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-r from-[#110b09]/92 via-[#110b09]/55 to-transparent" />
+                  <div className="absolute inset-0 flex flex-col justify-end p-5 sm:p-6">
+                    <span className="w-fit rounded-full border border-saffron/35 bg-bg/75 px-3 py-1 font-mono text-[11px] font-semibold text-saffron backdrop-blur-sm">
+                      English, Hinglish, or voice
+                    </span>
+                    <h1 className="mt-3 text-[clamp(1.9rem,3.8vw,2.9rem)] font-bold leading-[1.04] tracking-[-0.03em] text-fg drop-shadow-[0_6px_18px_rgba(0,0,0,0.7)]">
+                      What are you craving tonight?
+                    </h1>
+                  </div>
+                </div>
+
+                <p className="text-[16px] leading-[1.6] text-fg-secondary">
                   Tell Genie your budget, spice level, or allergies. It finds
                   safe dishes, builds your bill, and waits for your explicit yes
                   before placing any order.
@@ -750,9 +768,12 @@ export function GenieApp() {
                         {m.content ? (
                           <FormattedText text={m.content} />
                         ) : (
-                          <span className="font-mono text-[13px] text-fg-muted">
-                            {statusLine ?? "Thinking"}
-                          </span>
+                          <div className="min-w-[180px] space-y-2 py-0.5">
+                            <span className="font-mono text-[12px] text-fg-muted">
+                              {statusLine ?? "Thinking"}
+                            </span>
+                            <div className="thinking-shimmer w-48" />
+                          </div>
                         )}
                         {streamingId === m.id && <span className="stream-caret" />}
                       </div>
@@ -843,9 +864,9 @@ export function GenieApp() {
               </div>
             ))}
 
-            {/* Inline Tactile Warm Parchment Confirmation Ticket */}
+            {/* Inline Tactile Warm Parchment Confirmation Ticket with scalloped tear edge */}
             {preview && (
-              <div className="ticket-float animate-rise rounded-2xl p-5 sm:p-6">
+              <div className="ticket-float receipt-edge animate-rise rounded-t-2xl p-5 pb-7 sm:p-6 sm:pb-8">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h3 className="text-[17px] font-bold text-[#1a110d]">
@@ -1028,7 +1049,8 @@ export function GenieApp() {
               </button>
             </div>
           </form>
-        </section>
+          </div>
+        </SpotlightPanel>
 
         {/* RIGHT CONTEXT PANEL: Tabs (Bill / Track / MCP) */}
         <aside className="glass-panel flex flex-col rounded-3xl p-4">

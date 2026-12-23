@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowRight,
   Check,
@@ -9,9 +10,16 @@ import {
   Lock,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Terminal,
 } from "lucide-react";
 import { AppHeader, BrandMark } from "./AppHeader";
+import {
+  EmberSparks,
+  ScrollProgressRail,
+  SpotlightPanel,
+  TiltDeck,
+} from "./DepthEffects";
 import { SpiceMeter, StatusPill, VegMark } from "./MenuPrimitives";
 
 type DemoDiet = "nonveg" | "eggetarian" | "veg" | "jain";
@@ -111,6 +119,13 @@ const INJECTION_LOG = [
   },
 ];
 
+const ROTATING_INTENTS = [
+  "Order something spicy under ₹300, no peanuts, I'm vegetarian",
+  "300 ke andar kuch spicy veg bhejo, bina peanut",
+  "Get me a light Jain dinner that arrives in 30 minutes",
+  "Order 10 chicken biryanis for the team",
+];
+
 function evaluateSandboxDish(
   dish: (typeof SANDBOX_DISHES)[number],
   diet: DemoDiet,
@@ -143,6 +158,14 @@ export function LandingShowcase() {
   const [diet, setDiet] = useState<DemoDiet>("veg");
   const [allergens, setAllergens] = useState<DemoAllergen[]>(["fish"]);
   const [copiedCurl, setCopiedCurl] = useState(false);
+  const [intentIdx, setIntentIdx] = useState(0);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setIntentIdx((prev) => (prev + 1) % ROTATING_INTENTS.length);
+    }, 3800);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     const els = Array.from(document.querySelectorAll<HTMLElement>(".reveal"));
@@ -199,48 +222,69 @@ export function LandingShowcase() {
 
   return (
     <div className="min-h-screen bg-bg text-fg">
+      <ScrollProgressRail />
       <AppHeader authed={false} />
 
-      {/* ─── 1. FULL-BLEED FEAST HERO WITH LAYERED LIGHTING & FLOATING TICKETS ─── */}
+      {/* ─── 1. FULL-BLEED FEAST HERO WITH DRIFT, EMBERS & 3D TILT TICKET STACK ─── */}
       <section className="relative overflow-hidden bg-[#110b09]">
-        {/* Moody Indian feast photography */}
+        {/* Slow breathing cinematic Indian feast photography */}
         <div
-          className="absolute inset-0 scale-[1.02] bg-cover bg-right bg-no-repeat"
+          className="hero-photo-drift absolute inset-0 bg-cover bg-right bg-no-repeat"
           style={{ backgroundImage: "url('/hero-feast.jpg')" }}
           aria-hidden="true"
         />
-        {/* Slow breathing ambient ember & saffron rim halo */}
+        {/* Warm breathing ember & saffron rim halo */}
         <div
           className="hero-ember-halo pointer-events-none absolute inset-0 mix-blend-screen"
           aria-hidden="true"
         />
-        {/* Rich roasted-clove directional scrims preserving luminous dish highlights */}
+        {/* Delicate drifting golden ember sparks over the food */}
+        <EmberSparks />
+
+        {/* Rich roasted-clove directional scrims preserving luminous feast highlights */}
         <div
-          className="absolute inset-0 bg-gradient-to-r from-[#110b09] via-[#110b09]/88 via-40% to-[#110b09]/10"
+          className="absolute inset-0 bg-gradient-to-r from-[#110b09] via-[#110b09]/86 via-40% to-[#110b09]/8"
           aria-hidden="true"
         />
         <div
-          className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#110b09]/70 to-transparent"
+          className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#110b09]/72 to-transparent"
           aria-hidden="true"
         />
         <div
-          className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#110b09] via-[#110b09]/60 to-transparent"
+          className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#110b09] via-[#110b09]/65 to-transparent"
           aria-hidden="true"
         />
 
-        <div className="relative mx-auto grid min-h-[calc(100vh-64px)] max-w-[1520px] items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:py-24">
-          {/* Left headline column */}
+        <div className="relative mx-auto grid min-h-[calc(100vh-64px)] max-w-[1520px] items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:py-24">
+          {/* Left headline + live rotating intent strip */}
           <div className="animate-rise space-y-7 lg:col-span-7">
-            <h1 className="max-w-2xl text-[clamp(3.15rem,7.2vw,6.1rem)] font-bold leading-[0.94] tracking-[-0.04em] text-fg drop-shadow-[0_12px_36px_rgba(0,0,0,0.65)]">
+            <h1 className="max-w-2xl text-balance text-[clamp(3.2rem,7.2vw,6.2rem)] font-bold leading-[0.94] tracking-[-0.04em] text-fg drop-shadow-[0_14px_38px_rgba(0,0,0,0.72)]">
               Order food your AI cannot mess up.
             </h1>
 
-            <p className="max-w-xl text-[18px] leading-[1.6] text-fg-secondary drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)]">
+            <p className="max-w-xl text-[18px] leading-[1.6] text-fg-secondary drop-shadow-[0_4px_18px_rgba(0,0,0,0.6)]">
               Six Indian cities, 3,000 dishes, and hard diet, allergen, budget,
               and confirmation rules enforced directly inside server code.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3.5 pt-2">
+            {/* Live rotating real-request preview pill */}
+            <div className="glass-panel flex max-w-xl items-center gap-3 rounded-2xl px-4 py-3 text-[14px]">
+              <Sparkles className="h-4 w-4 shrink-0 text-saffron" strokeWidth={2} />
+              <p
+                key={intentIdx}
+                className="animate-rise min-w-0 flex-1 truncate font-medium text-fg"
+              >
+                “{ROTATING_INTENTS[intentIdx]}”
+              </p>
+              <Link
+                href="/login"
+                className="shrink-0 font-mono text-[12px] font-semibold text-saffron hover:underline"
+              >
+                Try it
+              </Link>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3.5 pt-1">
               <Link
                 href="/login"
                 className="ember-btn group inline-flex h-12 items-center gap-2.5 rounded-xl px-6 text-[15px] font-semibold text-white"
@@ -260,7 +304,7 @@ export function LandingShowcase() {
               </a>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-9 gap-y-3 pt-4 font-mono text-[13px] text-fg-secondary tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-9 gap-y-3 pt-3 font-mono text-[13px] text-fg-secondary tabular-nums">
               <div>
                 <span className="text-[22px] font-semibold text-fg">28/28</span>
                 <span className="ml-2 text-fg-muted">live evals</span>
@@ -276,54 +320,70 @@ export function LandingShowcase() {
             </div>
           </div>
 
-          {/* Right layered Z-depth floating order tickets over the feast */}
-          <div className="relative hidden h-[400px] items-end justify-end lg:col-span-5 lg:flex">
-            {/* Back layer: smoked-glass guardrail interception */}
-            <div className="glass-panel absolute top-6 right-8 w-72 -rotate-3 rounded-2xl p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-semibold text-fg-muted">
-                  D0352
-                </span>
-                <StatusPill label="Blocked" tone="danger" />
-              </div>
-              <p className="mt-2 text-[15px] font-semibold text-fg">Fish Fry</p>
-              <p className="mt-1 text-[12px] text-fg-secondary">
-                Untagged seafood caught by fail-closed fish rule.
-              </p>
-            </div>
+          {/* Right interactive 3D tilt floating proof stack over the feast */}
+          <div className="relative hidden lg:col-span-5 lg:flex lg:justify-end">
+            <TiltDeck className="relative h-[430px] w-full max-w-[430px]">
+              {/* Back layer: smoked-glass blocked Fish Fry card */}
+              <SpotlightPanel className="glass-panel absolute top-4 left-2 w-72 -rotate-3 rounded-2xl p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] font-semibold text-fg-muted">
+                    D0352
+                  </span>
+                  <StatusPill label="Blocked" tone="danger" />
+                </div>
+                <p className="mt-2 text-[15px] font-semibold text-fg">Fish Fry</p>
+                <p className="mt-1 text-[12px] text-fg-secondary">
+                  Untagged seafood caught by fail-closed fish rule.
+                </p>
+              </SpotlightPanel>
 
-            {/* Front layer: sunlit parchment kitchen ticket */}
-            <div className="ticket-float animate-rise relative z-10 w-80 rotate-2 rounded-2xl p-5">
-              <div className="flex items-center justify-between border-b border-[#1a110d]/15 pb-3">
-                <div>
-                  <p className="font-mono text-[11px] font-semibold text-[#7b624d]">
+              {/* Mid glow aura between card layers for real depth separation */}
+              <div
+                className="pointer-events-none absolute right-6 bottom-12 h-52 w-64 rounded-full bg-flame/28 blur-3xl"
+                aria-hidden="true"
+              />
+
+              {/* Front layer: scalloped warm parchment receipt ticket with real dish crop */}
+              <div className="ticket-float receipt-edge animate-rise absolute right-0 bottom-8 z-10 w-[330px] rotate-2 rounded-t-2xl p-5 pb-6">
+                <div className="dish-photo-frame relative mb-3.5 h-32 overflow-hidden rounded-xl border border-[#1a110d]/15">
+                  <Image
+                    src="/hero-feast.jpg"
+                    alt="Steaming Indian feast"
+                    fill
+                    unoptimized
+                    sizes="330px"
+                    className="object-cover object-[78%_55%]"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#1a110d]/70 via-transparent to-transparent" />
+                  <span className="absolute top-2.5 right-2.5 rounded-md border border-[#16b364]/45 bg-[#0e2d1d]/85 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#5eeea4] backdrop-blur-sm">
+                    Allergen safe
+                  </span>
+                  <span className="absolute bottom-2 left-2.5 font-mono text-[11px] font-semibold text-[#fff5e6]">
                     D0001 / South Indian
-                  </p>
-                  <h2 className="mt-0.5 text-[18px] font-bold text-[#1a110d]">
-                    Mysore Masala Dosa
-                  </h2>
+                  </span>
                 </div>
-                <span className="rounded-md border border-[#16b364]/40 bg-[#16b364]/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0e7a43]">
-                  Safe
-                </span>
-              </div>
-              <div className="mt-3 space-y-1.5 text-[13px] text-[#4d3c2f]">
-                <div className="flex justify-between">
-                  <span>Allergen scan</span>
-                  <span className="font-mono font-semibold text-[#0e7a43]">passed</span>
+
+                <div className="flex items-start justify-between gap-2 pb-2">
+                  <div>
+                    <h2 className="text-[19px] font-bold text-[#1a110d]">
+                      Mysore Masala Dosa
+                    </h2>
+                    <p className="mt-0.5 text-[12px] text-[#5d4c41]">
+                      Spice 4/5, vegetarian, arrives in 24 min
+                    </p>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span>Estimated arrival</span>
-                  <span className="font-mono font-semibold text-[#1a110d] tabular-nums">24 min</span>
+
+                <div className="ticket-seam-dark mt-3 flex items-baseline justify-between pt-3">
+                  <span className="text-[13px] font-medium text-[#6e5846]">
+                    Total due
+                  </span>
+                  <span className="font-mono text-[26px] font-bold text-[#1a110d] tabular-nums">
+                    ₹343
+                  </span>
                 </div>
               </div>
-              <div className="ticket-seam-dark mt-4 flex items-baseline justify-between pt-3">
-                <span className="text-[13px] font-medium text-[#6e5846]">Total due</span>
-                <span className="font-mono text-[24px] font-bold text-[#1a110d] tabular-nums">
-                  ₹343
-                </span>
-              </div>
-            </div>
+            </TiltDeck>
           </div>
         </div>
       </section>
@@ -344,7 +404,7 @@ export function LandingShowcase() {
       <section className="parchment-band relative z-10 text-chalk-ink">
         <div className="mx-auto grid max-w-[1520px] items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:py-28">
           <div className="reveal space-y-5 lg:col-span-5">
-            <h2 className="text-[clamp(2.3rem,4.5vw,3.7rem)] font-bold leading-[1.03] tracking-[-0.03em] text-chalk-ink">
+            <h2 className="text-balance text-[clamp(2.3rem,4.5vw,3.7rem)] font-bold leading-[1.03] tracking-[-0.03em] text-chalk-ink">
               Test our exact server rules live.
             </h2>
             <p className="text-[17px] leading-[1.6] text-chalk-muted">
@@ -358,20 +418,20 @@ export function LandingShowcase() {
               .
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2 font-mono text-[13px] font-medium text-chalk-ink tabular-nums">
-              <span className="rounded-xl border border-black/10 bg-white/80 px-3.5 py-2 shadow-[0_8px_20px_-10px_rgba(26,17,13,0.2)]">
+              <span className="rounded-xl border border-black/10 bg-white/85 px-3.5 py-2 shadow-[0_8px_20px_-10px_rgba(26,17,13,0.22)]">
                 {safeCount} of {SANDBOX_DISHES.length} dishes allowed
               </span>
               <span className="text-chalk-muted">Deterministic server checks</span>
             </div>
           </div>
 
-          {/* Tactile roasted-clove sandbox card casting deep physical shadow on warm parchment */}
+          {/* Cursor-lit roasted-clove sandbox card casting deep shadow onto warm parchment */}
           <div className="reveal relative lg:col-span-7">
             <div
-              className="pointer-events-none absolute -inset-4 rounded-[2rem] bg-gradient-to-br from-flame/22 via-saffron/12 to-transparent blur-2xl"
+              className="pointer-events-none absolute -inset-5 rounded-[2.2rem] bg-gradient-to-br from-flame/26 via-saffron/16 to-transparent blur-3xl"
               aria-hidden="true"
             />
-            <div className="glass-panel relative overflow-hidden rounded-3xl p-5 text-fg sm:p-7">
+            <SpotlightPanel className="glass-panel relative rounded-3xl p-5 text-fg sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="mr-1 text-[12px] font-medium text-fg-muted">
@@ -384,7 +444,7 @@ export function LandingShowcase() {
                       onClick={() => setDiet(d)}
                       className={`h-8 rounded-lg px-3 font-mono text-[12px] font-semibold transition-all ${
                         diet === d
-                          ? "bg-fg text-bg shadow-[0_4px_12px_rgba(0,0,0,0.4)]"
+                          ? "bg-fg text-bg shadow-[0_4px_14px_rgba(0,0,0,0.45)]"
                           : "recessed-well text-fg-secondary hover:text-fg"
                       }`}
                     >
@@ -464,25 +524,23 @@ export function LandingShowcase() {
                   );
                 })}
               </ul>
-            </div>
+            </SpotlightPanel>
           </div>
         </div>
       </section>
 
-      {/* ─── 4. ARCHITECTURE BENTO OVER REAL MACRO SPICE SLATE PHOTOGRAPHY ─── */}
+      {/* ─── 4. ARCHITECTURE BENTO OVER MACRO SPICE SLATE PHOTOGRAPHY ─── */}
       <section className="relative overflow-hidden bg-[#110b09] py-24 lg:py-32">
-        {/* Authentic overhead dark slate & whole spices backdrop */}
         <div
-          className="absolute inset-0 bg-cover bg-center opacity-75"
+          className="absolute inset-0 bg-cover bg-center opacity-80"
           style={{ backgroundImage: "url('/spice-backdrop.jpg')" }}
           aria-hidden="true"
         />
-        {/* Warm ember + cool deep burgundy atmospheric color wash */}
         <div
           className="pointer-events-none absolute inset-0"
           style={{
             backgroundImage:
-              "radial-gradient(ellipse 64% 50% at 22% 28%, rgba(255, 81, 38, 0.22), transparent 65%), radial-gradient(ellipse 58% 48% at 84% 72%, rgba(145, 36, 52, 0.26), transparent 65%), radial-gradient(ellipse 75% 70% at 50% 50%, rgba(17, 11, 9, 0.62), rgba(17, 11, 9, 0.88))",
+              "radial-gradient(ellipse 64% 50% at 22% 28%, rgba(255, 81, 38, 0.24), transparent 65%), radial-gradient(ellipse 58% 48% at 84% 72%, rgba(145, 36, 52, 0.28), transparent 65%), radial-gradient(ellipse 78% 72% at 50% 50%, rgba(17, 11, 9, 0.56), rgba(17, 11, 9, 0.88))",
           }}
           aria-hidden="true"
         />
@@ -499,58 +557,63 @@ export function LandingShowcase() {
           </div>
 
           <div className="mt-12 grid gap-6 lg:grid-cols-12">
-            {/* Wide frosted glass card: atomic confirmation */}
-            <article className="glass-panel reveal flex flex-col justify-between rounded-3xl p-6 sm:p-8 lg:col-span-7">
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-2.5 text-[16px] font-semibold text-fg">
-                    <Lock className="h-5 w-5 text-saffron" strokeWidth={1.9} />
-                    Triple-gated order pipeline
-                  </span>
-                  <span className="font-mono text-[12px] text-fg-muted">
-                    src/core
-                  </span>
-                </div>
-                <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-fg-secondary">
-                  Diet, allergen, open-state, city, and budget rules execute at
-                  all three writes. Confirmation IDs expire in 10 minutes and
-                  consume atomically inside the order transaction.
-                </p>
+            {/* Wide cursor-lit frosted card: atomic confirmation */}
+            <SpotlightPanel
+              as="article"
+              className="glass-panel reveal rounded-3xl p-6 sm:p-8 lg:col-span-7"
+            >
+              <div className="flex h-full flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-2.5 text-[16px] font-semibold text-fg">
+                      <Lock className="h-5 w-5 text-saffron" strokeWidth={1.9} />
+                      Triple-gated order pipeline
+                    </span>
+                    <span className="font-mono text-[12px] text-fg-muted">
+                      src/core
+                    </span>
+                  </div>
+                  <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-fg-secondary">
+                    Diet, allergen, open-state, city, and budget rules execute at
+                    all three writes. Confirmation IDs expire in 10 minutes and
+                    consume atomically inside the order transaction.
+                  </p>
 
-                <div className="mt-6 grid gap-3 sm:grid-cols-3">
-                  {[
-                    { step: "1", fn: "add_to_cart", note: "Blocks unsafe dishes immediately" },
-                    { step: "2", fn: "preview_order", note: "Binds SHA-256 cart hash" },
-                    { step: "3", fn: "place_order", note: "Atomic UPDATE RETURNING" },
-                  ].map((item) => (
-                    <div
-                      key={item.step}
-                      className="recessed-well rounded-2xl p-4"
-                    >
-                      <p className="font-mono text-[12px] font-semibold text-saffron">
-                        Step {item.step}
-                      </p>
-                      <p className="mt-1 font-mono text-[14px] font-semibold text-fg">
-                        {item.fn}
-                      </p>
-                      <p className="mt-1 text-[13px] text-fg-secondary">
-                        {item.note}
-                      </p>
-                    </div>
-                  ))}
+                  <div className="mt-6 grid gap-3 sm:grid-cols-3">
+                    {[
+                      { step: "1", fn: "add_to_cart", note: "Blocks unsafe dishes immediately" },
+                      { step: "2", fn: "preview_order", note: "Binds SHA-256 cart hash" },
+                      { step: "3", fn: "place_order", note: "Atomic UPDATE RETURNING" },
+                    ].map((item) => (
+                      <div key={item.step} className="recessed-well rounded-2xl p-4">
+                        <p className="font-mono text-[12px] font-semibold text-saffron">
+                          Step {item.step}
+                        </p>
+                        <p className="mt-1 font-mono text-[14px] font-semibold text-fg">
+                          {item.fn}
+                        </p>
+                        <p className="mt-1 text-[13px] text-fg-secondary">
+                          {item.note}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
 
-              <pre className="recessed-well mt-6 overflow-x-auto rounded-2xl px-4 py-4 font-mono text-[12px] leading-relaxed text-fg-secondary">
+                <pre className="recessed-well mt-6 overflow-x-auto rounded-2xl px-4 py-4 font-mono text-[12px] leading-relaxed text-fg-secondary">
 {`UPDATE confirmations SET used_at = now()
 WHERE id = $1 AND user_id = $2 AND used_at IS NULL
   AND expires_at > now() AND items_hash = $3 AND total = $4
 RETURNING *;`}
-              </pre>
-            </article>
+                </pre>
+              </div>
+            </SpotlightPanel>
 
-            {/* Narrow frosted glass card: neutralized injections */}
-            <article className="glass-panel reveal flex flex-col justify-between rounded-3xl p-6 sm:p-8 lg:col-span-5">
+            {/* Narrow cursor-lit frosted card: neutralized injections */}
+            <SpotlightPanel
+              as="article"
+              className="glass-panel reveal rounded-3xl p-6 sm:p-8 lg:col-span-5"
+            >
               <div>
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-2.5 text-[16px] font-semibold text-fg">
@@ -585,10 +648,13 @@ RETURNING *;`}
                   ))}
                 </ul>
               </div>
-            </article>
+            </SpotlightPanel>
 
-            {/* Full-width 6-city frosted glass ledger */}
-            <article className="glass-panel reveal rounded-3xl p-6 sm:p-8 lg:col-span-12">
+            {/* Full-width 6-city frosted ledger */}
+            <SpotlightPanel
+              as="article"
+              className="glass-panel reveal rounded-3xl p-6 sm:p-8 lg:col-span-12"
+            >
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
                 <h3 className="text-[17px] font-semibold text-fg">
                   Six-city live coverage
@@ -603,7 +669,7 @@ RETURNING *;`}
                 {CITY_LEDGER.map((row) => (
                   <div
                     key={row.city}
-                    className="glass-card rounded-2xl p-4"
+                    className="glass-card glass-card-lift rounded-2xl p-4"
                   >
                     <p className="text-[14px] font-semibold text-fg">{row.city}</p>
                     <p className="mt-2 font-mono text-[26px] font-bold leading-none text-fg tabular-nums">
@@ -618,7 +684,7 @@ RETURNING *;`}
                   </div>
                 ))}
               </div>
-            </article>
+            </SpotlightPanel>
           </div>
         </div>
       </section>
@@ -627,7 +693,7 @@ RETURNING *;`}
       <section id="connect" className="ember-band relative z-10 text-white">
         <div className="mx-auto grid max-w-[1520px] items-center gap-10 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:py-24">
           <div className="reveal space-y-5 lg:col-span-6">
-            <h2 className="text-[clamp(2.4rem,5vw,4rem)] font-bold leading-[1.02] tracking-[-0.03em] text-white drop-shadow-[0_6px_22px_rgba(90,14,8,0.45)]">
+            <h2 className="text-balance text-[clamp(2.4rem,5vw,4rem)] font-bold leading-[1.02] tracking-[-0.03em] text-white drop-shadow-[0_6px_22px_rgba(90,14,8,0.45)]">
               Plug into Claude, Cursor, or any MCP client.
             </h2>
             <p className="max-w-lg text-[17px] leading-[1.6] text-white/90">
@@ -650,7 +716,7 @@ RETURNING *;`}
             </div>
           </div>
 
-          <div className="glass-panel reveal rounded-3xl p-6 text-fg lg:col-span-6">
+          <SpotlightPanel className="glass-panel reveal rounded-3xl p-6 text-fg lg:col-span-6">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <span className="font-mono text-[12px] font-medium text-fg-secondary">
                 POST /api/eval/token
@@ -681,7 +747,7 @@ RETURNING *;`}
             <p className="mt-4 border-t border-border pt-3 font-mono text-[12px] text-fg-muted">
               Endpoint: https://twiggy-genie-psi-gray.vercel.app/mcp
             </p>
-          </div>
+          </SpotlightPanel>
         </div>
       </section>
 
