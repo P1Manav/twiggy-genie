@@ -112,10 +112,11 @@ export default function OrdersPage() {
   const active = orders.find((o) => o.order_id === selectedId) ?? null;
 
   return (
-    <div className="min-h-screen bg-bg text-fg">
+    <div className="canvas-atmosphere relative min-h-screen text-fg">
+      <div className="depth-grid pointer-events-none fixed inset-0 opacity-40" aria-hidden="true" />
       <AppHeader authed={error !== "Sign in to view your orders."} />
 
-      <main className="mx-auto max-w-[1200px] space-y-8 px-4 py-10 sm:px-6">
+      <main className="relative mx-auto max-w-[1200px] space-y-8 px-4 py-10 sm:px-6">
         <div>
           <h1 className="text-[clamp(2rem,4vw,3rem)] font-bold leading-tight tracking-[-0.03em] text-fg">
             Orders
@@ -126,7 +127,7 @@ export default function OrdersPage() {
         </div>
 
         {error && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-danger/35 bg-danger-soft px-4 py-3 text-[14px] text-danger">
+          <div className="flex items-start gap-2.5 rounded-xl border border-danger/35 bg-danger-soft px-4 py-3 text-[14px] text-danger backdrop-blur-md">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
             <span>
               {error}{" "}
@@ -140,16 +141,16 @@ export default function OrdersPage() {
         {loading ? (
           <p className="text-[15px] text-fg-muted">Loading orders...</p>
         ) : orders.length === 0 ? (
-          <div className="rounded-2xl border border-border bg-surface p-12 text-center text-[15px] text-fg-secondary">
+          <div className="glass-panel rounded-2xl p-12 text-center text-[15px] text-fg-secondary">
             No orders yet. Start in{" "}
-            <Link href="/" className="font-semibold text-flame hover:underline">
+            <Link href="/" className="font-semibold text-saffron hover:underline">
               Concierge
             </Link>
             .
           </div>
         ) : (
           <div className="grid gap-6 md:grid-cols-12">
-            <div className="space-y-2.5 md:col-span-5">
+            <div className="space-y-3 md:col-span-5">
               {orders.map((o) => {
                 const selected = o.order_id === selectedId;
                 const displayStatus = selected && liveStatus ? liveStatus : o.status;
@@ -161,10 +162,10 @@ export default function OrdersPage() {
                       setSelectedId(o.order_id);
                       setLiveStatus(o.status);
                     }}
-                    className={`w-full rounded-xl border p-4 text-left transition-colors ${
+                    className={`w-full rounded-2xl p-4 text-left transition-all ${
                       selected
-                        ? "border-flame bg-surface-2"
-                        : "border-border bg-surface hover:border-border-strong"
+                        ? "glass-panel border-flame/55 shadow-[0_18px_38px_-14px_rgba(255,81,38,0.36)]"
+                        : "glass-card"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -183,7 +184,7 @@ export default function OrdersPage() {
                       />
                     </div>
                     <p className="mt-1.5 font-mono text-[12px] text-fg-muted tabular-nums">
-                      ₹{o.total} · {o.items.length} item(s) · {o.eta_minutes}m
+                      ₹{o.total} for {o.items.length} item(s), {o.eta_minutes}m ETA
                     </p>
                   </button>
                 );
@@ -202,29 +203,29 @@ export default function OrdersPage() {
                   onCancel={() => void cancel(active.order_id)}
                 />
 
-                <section className="rounded-2xl border border-border-strong bg-surface p-6 text-[14px]">
-                  <h2 className="text-[16px] font-bold text-fg">Order summary</h2>
-                  <ul className="mt-4 space-y-2.5 border-t border-border pt-4">
+                <section className="ticket-float rounded-2xl p-6 text-[14px]">
+                  <h2 className="text-[16px] font-bold text-[#1a110d]">Order summary</h2>
+                  <ul className="mt-4 space-y-2.5 border-t border-[#1a110d]/15 pt-4">
                     {active.items.map((item) => (
                       <li key={item.dish_id} className="flex justify-between gap-4">
-                        <span className="text-fg-secondary">
-                          <span className="font-mono font-semibold text-fg tabular-nums">
+                        <span className="text-[#4c3c31]">
+                          <span className="font-mono font-semibold text-[#1a110d] tabular-nums">
                             {item.quantity}×
                           </span>{" "}
                           {item.name}
                         </span>
-                        <span className="font-mono font-semibold text-fg tabular-nums">
+                        <span className="font-mono font-semibold text-[#1a110d] tabular-nums">
                           ₹{item.price * item.quantity}
                         </span>
                       </li>
                     ))}
-                    <li className="ticket-seam flex justify-between pt-3 text-[16px] font-bold text-fg">
+                    <li className="ticket-seam-dark flex justify-between pt-3 text-[16px] font-bold text-[#1a110d]">
                       <span>Total</span>
                       <span className="font-mono tabular-nums">₹{active.total}</span>
                     </li>
                   </ul>
-                  <p className="mt-4 font-mono text-[12px] text-fg-muted">
-                    Delivering to: {active.address}
+                  <p className="mt-4 font-mono text-[12px] text-[#6d594a]">
+                    Delivering to {active.address}
                   </p>
                 </section>
               </div>

@@ -33,6 +33,8 @@ export default function RootLayout({
       className={`dark ${bricolage.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-screen bg-bg text-fg antialiased selection:bg-flame selection:text-white">
+        {/* Global subtle tactile film grain overlay for physical material depth */}
+        <div className="grain-overlay" aria-hidden="true" />
         {children}
       </body>
     </html>

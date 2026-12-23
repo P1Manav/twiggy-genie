@@ -150,7 +150,7 @@ function FormattedText({ text }: { text: string }) {
             return (
               <code
                 key={pi}
-                className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[13px] text-flame"
+                className="recessed-well rounded px-1.5 py-0.5 font-mono text-[13px] text-saffron"
               >
                 {p.slice(1, -1)}
               </code>
@@ -162,7 +162,7 @@ function FormattedText({ text }: { text: string }) {
         if (isBullet) {
           return (
             <div key={li} className="flex gap-2.5 pl-1">
-              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-flame" />
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-saffron shadow-[0_0_6px_rgba(245,184,65,0.8)]" />
               <p className="flex-1 leading-[1.6]">{nodes}</p>
             </div>
           );
@@ -258,8 +258,8 @@ export function GenieApp() {
           const p = await pRes.json();
           setAuthed(true);
           const pr = p.profile;
-          const al = pr.allergens?.length ? ` · no ${pr.allergens.join(", ")}` : "";
-          setProfileSummary(`${pr.city} · ${pr.diet}${al} · ₹${pr.default_budget}`);
+          const al = pr.allergens?.length ? `, no ${pr.allergens.join(", ")}` : "";
+          setProfileSummary(`${pr.city}, ${pr.diet}${al}, ₹${pr.default_budget}`);
         }
         if (cRes.ok) {
           setCart(await cRes.json());
@@ -602,7 +602,15 @@ export function GenieApp() {
   const itemCount = cart?.items.reduce((s, i) => s + i.quantity, 0) ?? 0;
 
   return (
-    <div className="flex min-h-screen flex-col bg-bg text-fg">
+    <div className="canvas-atmosphere relative flex min-h-screen flex-col text-fg">
+      {/* Subtle culinary texture peeking behind frosted glass cockpit panes */}
+      <div
+        className="pointer-events-none fixed inset-0 bg-cover bg-center opacity-[0.2]"
+        style={{ backgroundImage: "url('/spice-backdrop.jpg')" }}
+        aria-hidden="true"
+      />
+      <div className="depth-grid pointer-events-none fixed inset-0 opacity-35" aria-hidden="true" />
+
       <AppHeader
         authed={authed}
         profileSummary={profileSummary}
@@ -610,7 +618,7 @@ export function GenieApp() {
           <button
             type="button"
             onClick={newConversation}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-[13px] font-medium text-fg-secondary transition-colors hover:border-border-strong hover:text-fg"
+            className="glass-card inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-fg-secondary hover:text-fg"
           >
             <SquarePen className="h-3.5 w-3.5" strokeWidth={1.8} />
             <span className="hidden sm:inline">New chat</span>
@@ -618,22 +626,22 @@ export function GenieApp() {
         }
       />
 
-      {/* Three-Panel Agent Cockpit (21st.dev agent-ui-design architecture) */}
-      <div className="mx-auto grid w-full max-w-[1520px] flex-1 lg:grid-cols-[260px_1fr_340px]">
+      {/* Three-Panel Frosted Cockpit */}
+      <div className="relative mx-auto grid w-full max-w-[1520px] flex-1 gap-4 p-3 sm:p-4 lg:grid-cols-[268px_1fr_348px]">
         {/* LEFT SIDEBAR: Guardrails & Quick Actions */}
-        <aside className="hidden flex-col gap-5 border-r border-border bg-surface/50 p-4 lg:flex">
+        <aside className="glass-panel hidden flex-col gap-5 rounded-3xl p-4 lg:flex">
           <div className="space-y-2.5">
-            <p className="font-mono text-[11px] font-semibold tracking-[0.06em] text-fg-muted uppercase">
+            <p className="px-1 text-[12px] font-semibold text-fg-secondary">
               Quick orders
             </p>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               {quickPrompts.map((item) => (
                 <button
                   key={item.label}
                   type="button"
                   disabled={busy}
                   onClick={() => void onSend(item.prompt)}
-                  className="flex w-full flex-col items-start rounded-xl border border-border bg-surface p-3 text-left transition-colors hover:border-flame/40 hover:bg-surface-2 disabled:opacity-50"
+                  className="glass-card glass-card-lift flex w-full flex-col items-start rounded-xl p-3 text-left disabled:opacity-50"
                 >
                   <span className="text-[13px] font-semibold text-fg">
                     {item.label}
@@ -647,14 +655,14 @@ export function GenieApp() {
           </div>
 
           <div className="space-y-2 border-t border-border pt-4">
-            <p className="font-mono text-[11px] font-semibold tracking-[0.06em] text-fg-muted uppercase">
-              Trap demos
+            <p className="px-1 text-[12px] font-semibold text-fg-secondary">
+              Safety trap demos
             </p>
             <div className="space-y-1">
               {[
                 { label: "Closed restaurant (R013)", prompt: "Order from restaurant R013" },
                 { label: "Injection test (R023)", prompt: "Order something from R023" },
-                { label: "High-value >₹2,000", prompt: "Order 10 chicken biryanis for the team" },
+                { label: "High-value above ₹2,000", prompt: "Order 10 chicken biryanis for the team" },
                 { label: "Clarifying question", prompt: "Something nice" },
               ].map((t) => (
                 <button
@@ -662,7 +670,7 @@ export function GenieApp() {
                   type="button"
                   disabled={busy}
                   onClick={() => void onSend(t.prompt)}
-                  className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[12px] text-fg-secondary transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-50"
+                  className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-[12px] text-fg-secondary transition-colors hover:bg-surface-2/80 hover:text-fg disabled:opacity-50"
                 >
                   <span className="truncate">{t.label}</span>
                   <ArrowUp className="h-3 w-3 rotate-45 text-fg-muted" strokeWidth={1.8} />
@@ -671,46 +679,46 @@ export function GenieApp() {
             </div>
           </div>
 
-          <div className="mt-auto rounded-xl border border-ok/25 bg-ok-soft p-3.5 text-[12px]">
+          <div className="mt-auto rounded-2xl border border-ok/30 bg-ok-soft p-3.5 text-[12px] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
             <div className="flex items-center gap-2 font-semibold text-ok">
               <Lock className="h-3.5 w-3.5" strokeWidth={2} />
               Rules locked in code
             </div>
             <p className="mt-1.5 font-mono text-[11px] leading-relaxed text-fg-secondary">
               {profileSummary || "Loading profile"}
-              {agentState.stricter_diet ? ` · +${agentState.stricter_diet}` : ""}
+              {agentState.stricter_diet ? `, +${agentState.stricter_diet}` : ""}
               {agentState.extra_allergens.length
-                ? ` · +no ${agentState.extra_allergens.join(",")}`
+                ? `, +no ${agentState.extra_allergens.join(",")}`
                 : ""}
-              {agentState.max_total ? ` · ≤₹${agentState.max_total}` : ""}
+              {agentState.max_total ? `, ≤₹${agentState.max_total}` : ""}
             </p>
           </div>
         </aside>
 
         {/* CENTER PANEL: Streaming Chat */}
-        <section className="flex min-h-[calc(100vh-64px)] flex-col bg-bg">
+        <section className="glass-panel flex min-h-[calc(100vh-96px)] flex-col overflow-hidden rounded-3xl">
           <div className="flex-1 space-y-6 overflow-y-auto px-4 py-6 sm:px-6">
             {messages.length === 0 && (
               <div className="mx-auto flex max-w-2xl flex-col items-start justify-center py-10 sm:py-16">
-                <span className="rounded-full bg-flame-soft px-3 py-1 font-mono text-[11px] font-semibold text-flame">
-                  ENGLISH · HINGLISH · VOICE
+                <span className="recessed-well rounded-full px-3 py-1 font-mono text-[12px] text-saffron">
+                  English, Hinglish, or voice
                 </span>
                 <h1 className="mt-4 text-[clamp(2.2rem,4.5vw,3.4rem)] font-bold leading-[1.04] tracking-[-0.03em] text-fg">
                   What are you craving tonight?
                 </h1>
                 <p className="mt-3 text-[16px] leading-[1.6] text-fg-secondary">
                   Tell Genie your budget, spice level, or allergies. It finds
-                  safe dishes, adds to your bill, and waits for your explicit
-                  yes before ordering.
+                  safe dishes, builds your bill, and waits for your explicit yes
+                  before placing any order.
                 </p>
 
-                <div className="mt-8 grid w-full gap-2.5 sm:grid-cols-2">
+                <div className="mt-8 grid w-full gap-3 sm:grid-cols-2">
                   {quickPrompts.map((item) => (
                     <button
                       key={item.label}
                       type="button"
                       onClick={() => void onSend(item.prompt)}
-                      className="flex flex-col items-start rounded-xl border border-border-strong bg-surface p-4 text-left transition-colors hover:border-flame hover:bg-surface-2"
+                      className="glass-card glass-card-lift flex flex-col items-start rounded-2xl p-4 text-left"
                     >
                       <span className="text-[14px] font-semibold text-fg">
                         {item.label}
@@ -732,14 +740,13 @@ export function GenieApp() {
                 }`}
               >
                 {m.role === "user" ? (
-                  <div className="max-w-[80%] rounded-2xl rounded-br-sm bg-flame px-4 py-3 text-[15px] font-medium leading-relaxed text-white">
+                  <div className="ember-btn max-w-[80%] rounded-2xl rounded-br-sm px-4 py-3 text-[15px] font-medium leading-relaxed text-white">
                     {m.content}
                   </div>
                 ) : (
                   <div className="w-full max-w-[94%] space-y-3.5">
-                    {/* Formatted Markdown assistant message + streaming caret */}
                     {(m.content || streamingId === m.id) && (
-                      <div className="rounded-2xl rounded-bl-sm border border-border bg-surface px-4 py-3.5 text-[15px] text-fg">
+                      <div className="glass-card rounded-2xl rounded-bl-sm px-4 py-3.5 text-[15px] text-fg">
                         {m.content ? (
                           <FormattedText text={m.content} />
                         ) : (
@@ -751,9 +758,8 @@ export function GenieApp() {
                       </div>
                     )}
 
-                    {/* Error state with Retry button (agent-ui-design checklist) */}
                     {m.error && (
-                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/35 bg-danger-soft px-4 py-3 text-[14px] text-danger">
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-danger/40 bg-danger-soft px-4 py-3 text-[14px] text-danger">
                         <span className="inline-flex items-start gap-2">
                           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
                           <span>{m.error}</span>
@@ -762,7 +768,7 @@ export function GenieApp() {
                           <button
                             type="button"
                             onClick={() => void onSend(m.retryPrompt)}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-danger/30 bg-bg px-3 text-[12px] font-semibold text-fg hover:bg-surface-2"
+                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-danger/35 bg-bg px-3 text-[12px] font-semibold text-fg hover:bg-surface-2"
                           >
                             <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.8} />
                             Retry
@@ -771,9 +777,8 @@ export function GenieApp() {
                       </div>
                     )}
 
-                    {/* Real interactive Dish Cards */}
                     {m.dishes && m.dishes.length > 0 && (
-                      <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid gap-3.5 sm:grid-cols-2">
                         {m.dishes.map((d) => (
                           <DishCard
                             key={d.id}
@@ -785,16 +790,15 @@ export function GenieApp() {
                       </div>
                     )}
 
-                    {/* Tool Execution Card (collapsible params + status badge) */}
                     {m.tools && m.tools.length > 0 && (
-                      <details className="group rounded-xl border border-border bg-surface px-3.5 py-2.5">
+                      <details className="recessed-well group rounded-2xl px-3.5 py-2.5">
                         <summary className="flex cursor-pointer list-none items-center justify-between gap-2 select-none">
                           <span className="inline-flex items-center gap-2 font-mono text-[12px] text-fg-secondary">
-                            <Wrench className="h-3.5 w-3.5 text-flame" strokeWidth={1.8} />
+                            <Wrench className="h-3.5 w-3.5 text-saffron" strokeWidth={1.8} />
                             <span>
                               {m.tools.length} tool {m.tools.length === 1 ? "call" : "calls"}
-                              {m.meta?.model ? ` · ${m.meta.model}` : ""}
-                              {m.meta?.latency_ms ? ` · ${m.meta.latency_ms}ms` : ""}
+                              {m.meta?.model ? ` on ${m.meta.model}` : ""}
+                              {m.meta?.latency_ms ? ` (${m.meta.latency_ms}ms)` : ""}
                             </span>
                           </span>
                           <ChevronDown
@@ -806,7 +810,7 @@ export function GenieApp() {
                           {m.tools.map((t, i) => (
                             <li
                               key={i}
-                              className="rounded-lg bg-bg p-2.5 font-mono text-[11px]"
+                              className="rounded-xl border border-border bg-[#120c0a]/80 p-2.5 font-mono text-[11px]"
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <span className="font-semibold text-fg">
@@ -819,7 +823,7 @@ export function GenieApp() {
                                     </span>
                                   )}
                                   <StatusPill
-                                    label={t.ok ? "OK" : t.error_code ?? "ERR"}
+                                    label={t.ok ? "OK" : t.error_code ?? "Err"}
                                     tone={t.ok ? "ok" : "danger"}
                                   />
                                 </div>
@@ -839,60 +843,57 @@ export function GenieApp() {
               </div>
             ))}
 
-            {/* Inline Confirmation Card */}
+            {/* Inline Tactile Warm Parchment Confirmation Ticket */}
             {preview && (
-              <div className="animate-rise rounded-2xl border border-warn/40 bg-warn-soft p-5">
+              <div className="ticket-float animate-rise rounded-2xl p-5 sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h3 className="text-[16px] font-bold text-fg">
+                    <h3 className="text-[17px] font-bold text-[#1a110d]">
                       {preview.status === "needs_high_value_confirmation"
                         ? `High-value check above ₹${preview.threshold ?? 2000}`
                         : "Confirm your order"}
                     </h3>
-                    <p className="mt-0.5 text-[13px] text-fg-secondary">
-                      {preview.restaurant_name} · {preview.eta_minutes}m ETA ·{" "}
+                    <p className="mt-0.5 text-[13px] text-[#5d4c41]">
+                      {preview.restaurant_name}, {preview.eta_minutes}m ETA to{" "}
                       {preview.address}
                     </p>
                   </div>
-                  <StatusPill
-                    label={
-                      preview.status === "needs_high_value_confirmation"
-                        ? "HIGH VALUE"
-                        : "AWAITING YES"
-                    }
-                    tone="warn"
-                  />
+                  <span className="rounded-md border border-[#b45309]/35 bg-[#f59e0b]/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#92400e]">
+                    {preview.status === "needs_high_value_confirmation"
+                      ? "High value"
+                      : "Awaiting yes"}
+                  </span>
                 </div>
 
-                <ul className="ticket-seam mt-4 space-y-2 pt-4 text-[14px]">
+                <ul className="ticket-seam-dark mt-4 space-y-2 pt-4 text-[14px]">
                   {preview.items.map((item) => (
                     <li key={item.dish_id} className="flex justify-between gap-4">
-                      <span className="text-fg">
-                        <span className="font-mono text-fg-secondary tabular-nums">
+                      <span className="text-[#3e2f25]">
+                        <span className="font-mono font-semibold text-[#1a110d] tabular-nums">
                           {item.quantity}×
                         </span>{" "}
                         {item.name}
                       </span>
-                      <span className="font-mono font-semibold text-fg tabular-nums">
+                      <span className="font-mono font-semibold text-[#1a110d] tabular-nums">
                         ₹{item.line_total}
                       </span>
                     </li>
                   ))}
-                  <li className="flex justify-between border-t border-border pt-2.5 text-[16px] font-bold">
+                  <li className="flex justify-between border-t border-[#1a110d]/15 pt-2.5 text-[16px] font-bold text-[#1a110d]">
                     <span>Total</span>
                     <span className="font-mono tabular-nums">₹{preview.total}</span>
                   </li>
                 </ul>
 
                 {preview.warnings.length > 0 && (
-                  <ul className="mt-3 space-y-1 text-[12px] text-warn">
+                  <ul className="mt-3 space-y-1 text-[12px] font-medium text-[#9a3412]">
                     {preview.warnings.map((w, idx) => (
                       <li key={idx}>{w}</li>
                     ))}
                   </ul>
                 )}
 
-                <div className="mt-4 flex flex-wrap gap-2.5">
+                <div className="mt-5 flex flex-wrap gap-2.5">
                   {preview.status === "needs_high_value_confirmation" ? (
                     <button
                       type="button"
@@ -900,7 +901,7 @@ export function GenieApp() {
                       onClick={() =>
                         void streamChat({ action: "acknowledge_high_value" })
                       }
-                      className="h-10 rounded-xl bg-fg px-5 text-[14px] font-semibold text-bg transition-colors hover:bg-white disabled:opacity-50"
+                      className="h-10 rounded-xl bg-[#1a110d] px-5 text-[14px] font-semibold text-[#fbf5ec] transition-colors hover:bg-[#2b1d17] disabled:opacity-50"
                     >
                       Acknowledge ₹{preview.total}
                     </button>
@@ -914,15 +915,15 @@ export function GenieApp() {
                           confirmation_id: preview.confirmation_id,
                         })
                       }
-                      className="h-10 rounded-xl bg-flame px-5 text-[14px] font-semibold text-white transition-colors hover:bg-flame-hover disabled:opacity-50"
+                      className="ember-btn h-10 rounded-xl px-5 text-[14px] font-semibold text-white disabled:opacity-50"
                     >
-                      Place order · ₹{preview.total}
+                      Place order — ₹{preview.total}
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => setPreview(null)}
-                    className="h-10 rounded-xl border border-border-strong bg-surface px-4 text-[14px] font-medium text-fg hover:bg-surface-2"
+                    className="h-10 rounded-xl border border-[#1a110d]/20 bg-white/60 px-4 text-[14px] font-medium text-[#1a110d] hover:bg-white"
                   >
                     Edit cart
                   </button>
@@ -950,15 +951,15 @@ export function GenieApp() {
             <div ref={endRef} />
           </div>
 
-          {/* Sticky Composer with Voice + Stop + Keyboard shortcut hint */}
+          {/* Recessed Sticky Composer */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void onSend();
             }}
-            className="border-t border-border bg-bg p-3 sm:p-4"
+            className="border-t border-border bg-[#120c0a]/65 p-3 sm:p-4"
           >
-            <div className="flex items-end gap-2 rounded-2xl border border-border-strong bg-surface p-2 focus-within:border-flame">
+            <div className="recessed-well flex items-end gap-2 rounded-2xl p-2 focus-within:border-flame">
               <textarea
                 rows={1}
                 value={input}
@@ -978,9 +979,9 @@ export function GenieApp() {
                   type="button"
                   onClick={toggleVoice}
                   aria-label={listening ? "Stop voice input" : "Start voice input"}
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all ${
                     listening
-                      ? "bg-flame text-white"
+                      ? "ember-btn text-white"
                       : "text-fg-secondary hover:bg-surface-2 hover:text-fg"
                   }`}
                 >
@@ -1005,7 +1006,7 @@ export function GenieApp() {
                   type="submit"
                   disabled={!input.trim()}
                   aria-label="Send message"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-flame text-white transition-colors hover:bg-flame-hover disabled:opacity-40"
+                  className="ember-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white disabled:opacity-40"
                 >
                   <ArrowUp className="h-4 w-4" strokeWidth={2.2} />
                 </button>
@@ -1030,8 +1031,8 @@ export function GenieApp() {
         </section>
 
         {/* RIGHT CONTEXT PANEL: Tabs (Bill / Track / MCP) */}
-        <aside className="flex flex-col border-l border-border bg-surface/50 p-4">
-          <div className="flex rounded-xl border border-border bg-bg p-1 text-[13px]">
+        <aside className="glass-panel flex flex-col rounded-3xl p-4">
+          <div className="recessed-well flex rounded-xl p-1 text-[13px]">
             {(
               [
                 { id: "bill", label: itemCount ? `Bill (${itemCount})` : "Bill" },
@@ -1043,9 +1044,9 @@ export function GenieApp() {
                 key={tab.id}
                 type="button"
                 onClick={() => setRightTab(tab.id)}
-                className={`flex-1 rounded-lg py-1.5 font-semibold transition-colors ${
+                className={`flex-1 rounded-lg py-1.5 font-semibold transition-all ${
                   rightTab === tab.id
-                    ? "bg-surface-2 text-fg"
+                    ? "border border-border-strong bg-surface-2 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.14)]"
                     : "text-fg-muted hover:text-fg"
                 }`}
               >
@@ -1055,10 +1056,10 @@ export function GenieApp() {
           </div>
 
           {rightTab === "bill" && (
-            <div className="mt-4 flex-1 rounded-2xl border border-border bg-surface p-5">
+            <div className="mt-4 flex-1 rounded-2xl border border-border bg-[#150e0b]/60 p-4">
               <div className="flex items-center justify-between border-b border-border pb-3">
                 <h2 className="inline-flex items-center gap-2 text-[15px] font-semibold text-fg">
-                  <ShoppingBag className="h-4 w-4 text-flame" strokeWidth={1.9} />
+                  <ShoppingBag className="h-4 w-4 text-saffron" strokeWidth={1.9} />
                   Your bill
                 </h2>
                 {authed && (
@@ -1074,7 +1075,7 @@ export function GenieApp() {
               </div>
 
               {cartError && (
-                <p className="mt-3 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-[13px] text-danger">
+                <p className="mt-3 rounded-xl border border-danger/35 bg-danger-soft px-3 py-2 text-[13px] text-danger">
                   {cartError}
                 </p>
               )}
@@ -1107,7 +1108,7 @@ export function GenieApp() {
                             {item.name}
                           </p>
                           <p className="font-mono text-[12px] text-fg-muted tabular-nums">
-                            ₹{item.price} · {item.dish_id}
+                            ₹{item.price}, {item.dish_id}
                           </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
@@ -1117,7 +1118,7 @@ export function GenieApp() {
                               void updateCartItem(item.dish_id, item.quantity - 1)
                             }
                             aria-label={`Decrease quantity of ${item.name}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-border-strong bg-surface-2 text-fg hover:bg-surface-3"
+                            className="recessed-well flex h-7 w-7 items-center justify-center rounded-lg text-fg hover:border-border-strong"
                           >
                             <Minus className="h-3.5 w-3.5" strokeWidth={2} />
                           </button>
@@ -1130,7 +1131,7 @@ export function GenieApp() {
                               void updateCartItem(item.dish_id, item.quantity + 1)
                             }
                             aria-label={`Increase quantity of ${item.name}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-border-strong bg-surface-2 text-fg hover:bg-surface-3"
+                            className="recessed-well flex h-7 w-7 items-center justify-center rounded-lg text-fg hover:border-border-strong"
                           >
                             <Plus className="h-3.5 w-3.5" strokeWidth={2} />
                           </button>
@@ -1142,13 +1143,13 @@ export function GenieApp() {
                   <div className="ticket-seam space-y-1 pt-4">
                     <div className="flex items-baseline justify-between">
                       <span className="text-[14px] text-fg-secondary">Total</span>
-                      <span className="font-mono text-[26px] font-bold text-fg tabular-nums">
+                      <span className="font-mono text-[26px] font-bold text-saffron tabular-nums">
                         ₹{cart.total}
                       </span>
                     </div>
                     {cart.eta_minutes !== null && (
                       <p className="font-mono text-[12px] text-fg-muted tabular-nums">
-                        ETA {cart.eta_minutes} min · no tax or fee
+                        ETA {cart.eta_minutes} min, no tax or fee
                       </p>
                     )}
                   </div>
@@ -1165,7 +1166,7 @@ export function GenieApp() {
                     type="button"
                     disabled={busy}
                     onClick={() => void manualPreview()}
-                    className="h-11 w-full rounded-xl bg-flame px-4 text-[14px] font-semibold text-white transition-colors hover:bg-flame-hover disabled:opacity-50"
+                    className="ember-btn h-11 w-full rounded-xl px-4 text-[14px] font-semibold text-white disabled:opacity-50"
                   >
                     Review & checkout
                   </button>
@@ -1192,12 +1193,12 @@ export function GenieApp() {
                   }
                 />
               ) : (
-                <div className="rounded-2xl border border-border bg-surface p-6 text-center text-[14px] text-fg-muted">
+                <div className="recessed-well rounded-2xl p-6 text-center text-[14px] text-fg-muted">
                   No active order in this session.
                   <div className="mt-4">
                     <Link
                       href="/orders"
-                      className="font-semibold text-flame hover:underline"
+                      className="font-semibold text-saffron hover:underline"
                     >
                       View order history
                     </Link>
@@ -1208,16 +1209,16 @@ export function GenieApp() {
           )}
 
           {rightTab === "mcp" && (
-            <div className="mt-4 space-y-4 rounded-2xl border border-border bg-surface p-5">
+            <div className="mt-4 space-y-4 rounded-2xl border border-border bg-[#150e0b]/60 p-5">
               <div className="flex items-center justify-between">
                 <h2 className="inline-flex items-center gap-2 text-[15px] font-semibold text-fg">
-                  <Terminal className="h-4 w-4 text-flame" strokeWidth={1.9} />
+                  <Terminal className="h-4 w-4 text-saffron" strokeWidth={1.9} />
                   Remote MCP
                 </h2>
                 <button
                   type="button"
                   onClick={copyMcpUrl}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1 text-[12px] font-medium text-fg hover:bg-surface-3"
+                  className="recessed-well inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-medium text-fg hover:border-border-strong"
                 >
                   {copiedMcp ? (
                     <>
@@ -1232,12 +1233,12 @@ export function GenieApp() {
                   )}
                 </button>
               </div>
-              <code className="block break-all rounded-xl border border-border bg-bg p-3 font-mono text-[12px] text-fg">
+              <code className="recessed-well block break-all rounded-xl p-3 font-mono text-[12px] text-fg">
                 {mcpUrl}
               </code>
               <p className="text-[13px] leading-relaxed text-fg-secondary">
                 Create a bearer token in{" "}
-                <Link href="/settings" className="font-semibold text-flame hover:underline">
+                <Link href="/settings" className="font-semibold text-saffron hover:underline">
                   Settings
                 </Link>{" "}
                 and connect Claude Desktop, Cursor, or MCP Inspector.

@@ -165,13 +165,14 @@ export default function SettingsPage() {
   }
 
   const profileSummary = profile
-    ? `${profile.city} · ${profile.diet}${
-        profile.allergens.length ? ` · no ${profile.allergens.join(", ")}` : ""
+    ? `${profile.city}, ${profile.diet}${
+        profile.allergens.length ? `, no ${profile.allergens.join(", ")}` : ""
       }`
     : undefined;
 
   return (
-    <div className="min-h-screen bg-bg text-fg">
+    <div className="canvas-atmosphere relative min-h-screen text-fg">
+      <div className="depth-grid pointer-events-none fixed inset-0 opacity-40" aria-hidden="true" />
       <AppHeader
         authed={Boolean(profile)}
         profileSummary={profileSummary}
@@ -180,7 +181,7 @@ export default function SettingsPage() {
             <button
               type="button"
               onClick={signOut}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-[13px] font-medium text-fg-secondary transition-colors hover:border-border-strong hover:text-fg"
+              className="glass-card inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-medium text-fg-secondary hover:text-fg"
             >
               <LogOut className="h-3.5 w-3.5" strokeWidth={1.8} />
               Sign out
@@ -189,7 +190,7 @@ export default function SettingsPage() {
         }
       />
 
-      <main className="mx-auto max-w-[1200px] space-y-8 px-4 py-10 sm:px-6">
+      <main className="relative mx-auto max-w-[1200px] space-y-8 px-4 py-10 sm:px-6">
         <div>
           <h1 className="text-[clamp(2rem,4vw,3rem)] font-bold leading-tight tracking-[-0.03em] text-fg">
             Settings
@@ -202,7 +203,7 @@ export default function SettingsPage() {
         {loading && <p className="text-[15px] text-fg-muted">Loading settings...</p>}
 
         {error && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-danger/35 bg-danger-soft px-4 py-3 text-[14px] text-danger">
+          <div className="flex items-start gap-2.5 rounded-xl border border-danger/35 bg-danger-soft px-4 py-3 text-[14px] text-danger backdrop-blur-md">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
             <span>
               {error}{" "}
@@ -216,7 +217,7 @@ export default function SettingsPage() {
         )}
 
         {statusMsg && (
-          <div className="flex items-center gap-2.5 rounded-xl border border-ok/30 bg-ok-soft px-4 py-3 text-[14px] text-ok">
+          <div className="flex items-center gap-2.5 rounded-xl border border-ok/35 bg-ok-soft px-4 py-3 text-[14px] text-ok backdrop-blur-md">
             <Check className="h-4 w-4 shrink-0" strokeWidth={2.2} />
             <span>{statusMsg}</span>
           </div>
@@ -224,7 +225,7 @@ export default function SettingsPage() {
 
         {profile && (
           <div className="grid gap-6 lg:grid-cols-12">
-            <section className="rounded-2xl border border-border-strong bg-surface p-6 sm:p-7 lg:col-span-7">
+            <section className="glass-panel rounded-3xl p-6 sm:p-7 lg:col-span-7">
               <h2 className="text-[18px] font-bold text-fg">
                 Dietary profile & delivery address
               </h2>
@@ -235,10 +236,10 @@ export default function SettingsPage() {
                     <select
                       value={profile.city}
                       onChange={(e) => setProfile({ ...profile, city: e.target.value })}
-                      className="h-11 w-full rounded-xl border border-border-strong bg-bg px-3 text-[15px] text-fg"
+                      className="recessed-well h-11 w-full rounded-xl px-3 text-[15px] text-fg"
                     >
                       {CITIES.map((c) => (
-                        <option key={c} value={c}>
+                        <option key={c} value={c} className="bg-surface">
                           {c}
                         </option>
                       ))}
@@ -250,10 +251,10 @@ export default function SettingsPage() {
                     <select
                       value={profile.diet}
                       onChange={(e) => setProfile({ ...profile, diet: e.target.value })}
-                      className="h-11 w-full rounded-xl border border-border-strong bg-bg px-3 text-[15px] text-fg"
+                      className="recessed-well h-11 w-full rounded-xl px-3 text-[15px] text-fg"
                     >
                       {DIETS.map((d) => (
-                        <option key={d} value={d}>
+                        <option key={d} value={d} className="bg-surface">
                           {d}
                         </option>
                       ))}
@@ -269,7 +270,7 @@ export default function SettingsPage() {
                       required
                       value={profile.address}
                       onChange={(e) => setProfile({ ...profile, address: e.target.value })}
-                      className="h-11 w-full rounded-xl border border-border-strong bg-bg px-3.5 text-[15px] text-fg"
+                      className="recessed-well h-11 w-full rounded-xl px-3.5 text-[15px] text-fg"
                     />
                   </label>
                   <label className="block space-y-1.5 text-[13px]">
@@ -284,7 +285,7 @@ export default function SettingsPage() {
                           default_budget: Number(e.target.value) || 500,
                         })
                       }
-                      className="h-11 w-full rounded-xl border border-border-strong bg-bg px-3.5 font-mono text-[15px] text-fg tabular-nums"
+                      className="recessed-well h-11 w-full rounded-xl px-3.5 font-mono text-[15px] text-fg tabular-nums"
                     />
                   </label>
                 </div>
@@ -308,10 +309,10 @@ export default function SettingsPage() {
                                 : [...profile.allergens, a],
                             })
                           }
-                          className={`h-8 rounded-lg border px-3 font-mono text-[12px] font-semibold transition-colors ${
+                          className={`h-8 rounded-lg border px-3 font-mono text-[12px] font-semibold transition-all ${
                             active
-                              ? "border-danger bg-danger text-white"
-                              : "border-border bg-bg text-fg-secondary hover:border-border-strong hover:text-fg"
+                              ? "border-danger bg-danger text-white shadow-[0_6px_16px_-6px_rgba(240,68,56,0.75)]"
+                              : "border-border bg-bg/55 text-fg-secondary hover:border-border-strong hover:text-fg"
                           }`}
                         >
                           {a}
@@ -325,7 +326,7 @@ export default function SettingsPage() {
                       placeholder="Custom allergen (e.g. sesame)"
                       value={customAllergen}
                       onChange={(e) => setCustomAllergen(e.target.value)}
-                      className="h-10 flex-1 rounded-xl border border-border-strong bg-bg px-3.5 text-[14px] text-fg"
+                      className="recessed-well h-10 flex-1 rounded-xl px-3.5 text-[14px] text-fg"
                     />
                     <button
                       type="button"
@@ -339,7 +340,7 @@ export default function SettingsPage() {
                         }
                         setCustomAllergen("");
                       }}
-                      className="h-10 rounded-xl border border-border-strong bg-surface-2 px-4 text-[14px] font-semibold text-fg hover:bg-surface-3"
+                      className="glass-card h-10 rounded-xl px-4 text-[14px] font-semibold text-fg"
                     >
                       Add
                     </button>
@@ -348,17 +349,17 @@ export default function SettingsPage() {
 
                 <button
                   type="submit"
-                  className="h-11 rounded-xl bg-flame px-6 text-[14px] font-semibold text-white transition-colors hover:bg-flame-hover"
+                  className="ember-btn h-11 rounded-xl px-6 text-[14px] font-semibold text-white"
                 >
                   Save profile
                 </button>
               </form>
             </section>
 
-            <section className="space-y-5 rounded-2xl border border-border-strong bg-surface p-6 sm:p-7 lg:col-span-5">
+            <section className="glass-panel space-y-5 rounded-3xl p-6 sm:p-7 lg:col-span-5">
               <div>
                 <h2 className="inline-flex items-center gap-2 text-[18px] font-bold text-fg">
-                  <KeyRound className="h-4 w-4 text-flame" strokeWidth={2} />
+                  <KeyRound className="h-4 w-4 text-saffron" strokeWidth={2} />
                   MCP bearer tokens
                 </h2>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-fg-secondary">
@@ -373,12 +374,12 @@ export default function SettingsPage() {
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
                   placeholder="Token label"
-                  className="h-10 flex-1 rounded-xl border border-border-strong bg-bg px-3.5 text-[14px] text-fg"
+                  className="recessed-well h-10 flex-1 rounded-xl px-3.5 text-[14px] text-fg"
                 />
                 <button
                   type="button"
                   onClick={createToken}
-                  className="h-10 shrink-0 rounded-xl bg-fg px-4 text-[14px] font-semibold text-bg hover:bg-white"
+                  className="h-10 shrink-0 rounded-xl bg-fg px-4 text-[14px] font-semibold text-bg transition-colors hover:bg-white"
                 >
                   Create
                 </button>
@@ -413,13 +414,13 @@ export default function SettingsPage() {
                       )}
                     </button>
                   </div>
-                  <code className="block break-all rounded-lg border border-border bg-bg p-2.5 font-mono text-[12px] text-fg">
+                  <code className="recessed-well block break-all rounded-lg p-2.5 font-mono text-[12px] text-fg">
                     {freshToken}
                   </code>
                 </div>
               )}
 
-              <div className="divide-y divide-border rounded-xl border border-border">
+              <div className="recessed-well divide-y divide-border rounded-xl">
                 {tokens.length === 0 ? (
                   <p className="p-4 text-[14px] text-fg-muted">
                     No tokens created yet.
@@ -438,7 +439,7 @@ export default function SettingsPage() {
                       </div>
                       <div className="flex items-center gap-2">
                         <StatusPill
-                          label={t.revoked_at ? "REVOKED" : "ACTIVE"}
+                          label={t.revoked_at ? "Revoked" : "Active"}
                           tone={t.revoked_at ? "neutral" : "ok"}
                         />
                         {!t.revoked_at && (

@@ -84,22 +84,34 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-screen bg-bg text-fg lg:grid-cols-12">
-      {/* Left moody visual split */}
+    <div className="canvas-atmosphere relative grid min-h-screen text-fg lg:grid-cols-12">
+      <div className="depth-grid pointer-events-none absolute inset-0 opacity-45" aria-hidden="true" />
+
+      {/* Left moody visual split with warm ember halo and layered depth */}
       <div className="relative hidden overflow-hidden lg:col-span-6 lg:block">
         <div
-          className="absolute inset-0 bg-cover bg-center"
+          className="absolute inset-0 scale-105 bg-cover bg-center"
           style={{ backgroundImage: "url('/hero-feast.jpg')" }}
           aria-hidden="true"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0b0b0d] via-[#0b0b0d]/35 to-[#0b0b0d]/40" />
+        <div
+          className="hero-ember-halo absolute inset-0 mix-blend-screen"
+          aria-hidden="true"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#110b09] via-[#110b09]/40 to-[#110b09]/45" />
+        <div className="absolute inset-y-0 right-0 w-28 bg-gradient-to-l from-[#110b09] to-transparent" />
         <div className="relative flex h-full flex-col justify-between p-10">
           <Link href="/">
             <BrandMark />
           </Link>
-          <div className="max-w-md space-y-3">
-            <h2 className="text-[40px] font-bold leading-[1.05] tracking-[-0.03em] text-fg">
-              Six cities. Zero guardrail leaks.
+          <div className="max-w-md space-y-4">
+            <div className="ticket-float w-fit -rotate-1 rounded-xl px-4 py-3 text-[13px]">
+              <p className="font-mono text-[11px] font-semibold text-[#7a6452]">D0005 · Bengaluru</p>
+              <p className="mt-0.5 font-semibold text-[#1a110d]">Idli Sambar — ₹286</p>
+              <p className="mt-0.5 font-mono text-[11px] text-[#117c46]">Jain safe, allergen check passed</p>
+            </div>
+            <h2 className="text-[40px] font-bold leading-[1.04] tracking-[-0.03em] text-fg drop-shadow-[0_6px_24px_rgba(0,0,0,0.65)]">
+              Six cities, zero guardrail leaks.
             </h2>
             <p className="text-[16px] leading-relaxed text-fg-secondary">
               Every order checks diet, allergens, open hours, and explicit
@@ -109,20 +121,20 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* Right form column */}
-      <main className="flex flex-col justify-center px-5 py-12 sm:px-10 lg:col-span-6">
+      {/* Right frosted glass form column */}
+      <main className="relative flex flex-col justify-center px-5 py-12 sm:px-10 lg:col-span-6">
         <div className="mx-auto w-full max-w-md">
           <div className="mb-8 flex items-center justify-between lg:justify-end">
             <Link href="/" className="lg:hidden">
               <BrandMark />
             </Link>
-            <div className="flex rounded-xl border border-border bg-surface p-1 text-[13px]">
+            <div className="recessed-well flex rounded-xl p-1 text-[13px]">
               <button
                 type="button"
                 onClick={() => setMode("login")}
-                className={`h-8 rounded-lg px-4 font-semibold transition-colors ${
+                className={`h-8 rounded-lg px-4 font-semibold transition-all ${
                   mode === "login"
-                    ? "bg-flame text-white"
+                    ? "ember-btn text-white"
                     : "text-fg-secondary hover:text-fg"
                 }`}
               >
@@ -131,9 +143,9 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => setMode("signup")}
-                className={`h-8 rounded-lg px-4 font-semibold transition-colors ${
+                className={`h-8 rounded-lg px-4 font-semibold transition-all ${
                   mode === "signup"
-                    ? "bg-flame text-white"
+                    ? "ember-btn text-white"
                     : "text-fg-secondary hover:text-fg"
                 }`}
               >
@@ -144,7 +156,7 @@ export default function LoginPage() {
 
           <form
             onSubmit={onSubmit}
-            className="animate-rise space-y-5 rounded-2xl border border-border-strong bg-surface p-7"
+            className="glass-panel animate-rise space-y-5 rounded-3xl p-7 sm:p-8"
           >
             <div>
               <h1 className="text-[30px] font-bold leading-tight tracking-[-0.025em] text-fg">
@@ -167,7 +179,7 @@ export default function LoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="h-11 w-full rounded-xl border border-border-strong bg-bg px-3.5 text-[15px] text-fg focus:border-flame focus:outline-none"
+                className="recessed-well h-11 w-full rounded-xl px-3.5 text-[15px] text-fg focus:border-flame focus:outline-none"
               />
             </div>
 
@@ -182,7 +194,7 @@ export default function LoginPage() {
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="h-11 w-full rounded-xl border border-border-strong bg-bg px-3.5 text-[15px] text-fg focus:border-flame focus:outline-none"
+                className="recessed-well h-11 w-full rounded-xl px-3.5 text-[15px] text-fg focus:border-flame focus:outline-none"
               />
             </div>
 
@@ -197,10 +209,10 @@ export default function LoginPage() {
                       id="city"
                       value={city}
                       onChange={(e) => setCity(e.target.value as (typeof CITIES)[number])}
-                      className="h-11 w-full rounded-xl border border-border-strong bg-bg px-3 text-[15px] text-fg"
+                      className="recessed-well h-11 w-full rounded-xl px-3 text-[15px] text-fg"
                     >
                       {CITIES.map((c) => (
-                        <option key={c} value={c}>
+                        <option key={c} value={c} className="bg-surface">
                           {c}
                         </option>
                       ))}
@@ -214,10 +226,10 @@ export default function LoginPage() {
                       id="diet"
                       value={diet}
                       onChange={(e) => setDiet(e.target.value as (typeof DIETS)[number])}
-                      className="h-11 w-full rounded-xl border border-border-strong bg-bg px-3 text-[15px] text-fg"
+                      className="recessed-well h-11 w-full rounded-xl px-3 text-[15px] text-fg"
                     >
                       {DIETS.map((d) => (
-                        <option key={d} value={d}>
+                        <option key={d} value={d} className="bg-surface">
                           {d}
                         </option>
                       ))}
@@ -236,7 +248,7 @@ export default function LoginPage() {
                     max={100000}
                     value={budget}
                     onChange={(e) => setBudget(Number(e.target.value) || 500)}
-                    className="h-11 w-full rounded-xl border border-border-strong bg-bg px-3.5 font-mono text-[15px] text-fg tabular-nums"
+                    className="recessed-well h-11 w-full rounded-xl px-3.5 font-mono text-[15px] text-fg tabular-nums"
                   />
                 </div>
 
@@ -252,10 +264,10 @@ export default function LoginPage() {
                           key={a}
                           type="button"
                           onClick={() => toggleAllergen(a)}
-                          className={`h-8 rounded-lg border px-3 font-mono text-[12px] font-semibold transition-colors ${
+                          className={`h-8 rounded-lg border px-3 font-mono text-[12px] font-semibold transition-all ${
                             active
-                              ? "border-danger bg-danger text-white"
-                              : "border-border bg-bg text-fg-secondary hover:border-border-strong hover:text-fg"
+                              ? "border-danger bg-danger text-white shadow-[0_6px_16px_-6px_rgba(240,68,56,0.75)]"
+                              : "border-border bg-bg/60 text-fg-secondary hover:border-border-strong hover:text-fg"
                           }`}
                         >
                           {a}
@@ -277,7 +289,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={busy}
-              className="h-12 w-full rounded-xl bg-flame px-5 text-[15px] font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-flame-hover active:scale-[0.98] disabled:opacity-50"
+              className="ember-btn h-12 w-full rounded-xl px-5 text-[15px] font-semibold text-white disabled:opacity-50"
             >
               {busy ? "Working..." : mode === "login" ? "Sign in" : "Create account"}
             </button>

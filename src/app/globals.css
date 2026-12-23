@@ -4,36 +4,39 @@
   --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 
-  /* Bold Dark-First Obsidian + Crisp Chalk + Tandoor Flame Palette (60-30-10) */
-  --color-bg: #0b0b0d;
-  --color-surface: #141417;
-  --color-surface-2: #1c1c21;
-  --color-surface-3: #25252c;
-  --color-fg: #f5f5f2;
-  --color-fg-secondary: #b4b4bc;
-  --color-fg-muted: #84848e;
-  --color-border: rgba(255, 255, 255, 0.09);
-  --color-border-strong: rgba(255, 255, 255, 0.17);
+  /* Warm Culinary Depth Palette: Roasted Clove, Smoked Mahogany, Kashmiri Ember & Saffron Gold */
+  --color-bg: #110b09;
+  --color-bg-deep: #0b0706;
+  --color-surface: #1b120e;
+  --color-surface-2: #251913;
+  --color-surface-3: #302119;
+  --color-fg: #fbf5ec;
+  --color-fg-secondary: #cbbca9;
+  --color-fg-muted: #988675;
+  --color-border: rgba(255, 224, 186, 0.1);
+  --color-border-strong: rgba(255, 224, 186, 0.19);
 
-  /* High-contrast Light Band Tokens (Dark -> Light -> Flame -> Dark rhythm) */
-  --color-chalk: #ffffff;
-  --color-chalk-2: #f4f4f2;
-  --color-chalk-ink: #0d0d0f;
-  --color-chalk-muted: #52525b;
-  --color-chalk-border: rgba(13, 13, 15, 0.1);
+  /* Sunlit Warm Parchment Band Tokens */
+  --color-chalk: #f7efe2;
+  --color-chalk-2: #ece0cd;
+  --color-chalk-ink: #1a110d;
+  --color-chalk-muted: #5d4c41;
+  --color-chalk-border: rgba(26, 17, 13, 0.12);
 
-  /* Primary Energy Accent (Food!) */
-  --color-flame: #ff4d1c;
-  --color-flame-hover: #e54012;
-  --color-flame-soft: rgba(255, 77, 28, 0.14);
+  /* Heat & Brass Accents */
+  --color-flame: #ff5126;
+  --color-flame-hover: #ea4219;
+  --color-flame-soft: rgba(255, 81, 38, 0.16);
+  --color-saffron: #f5b841;
+  --color-saffron-soft: rgba(245, 184, 65, 0.14);
 
   /* Semantic Safety Colors */
-  --color-ok: #22c55e;
-  --color-ok-soft: rgba(34, 197, 94, 0.14);
+  --color-ok: #16b364;
+  --color-ok-soft: rgba(22, 179, 100, 0.16);
   --color-warn: #f59e0b;
-  --color-warn-soft: rgba(245, 158, 11, 0.14);
-  --color-danger: #ef4444;
-  --color-danger-soft: rgba(239, 68, 68, 0.14);
+  --color-warn-soft: rgba(245, 158, 11, 0.16);
+  --color-danger: #f04438;
+  --color-danger-soft: rgba(240, 68, 56, 0.16);
 }
 
 :root {
@@ -48,27 +51,193 @@ body {
   background-color: var(--color-bg);
   color: var(--color-fg);
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  overflow-x: hidden;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Tactile micro film-grain overlay strictly for dark hero depth (visual-direction Q2 2026) */
-.dark-grain {
+/* ─── GLOBAL TACTILE FILM GRAIN (prevents gradient banding & adds print-stock depth) ─── */
+.grain-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 220px 220px;
+}
+
+/* ─── MULTI-POINT ATMOSPHERIC LIGHTING CANVAS (warm ember vs cool indigo-plum shadow) ─── */
+.canvas-atmosphere {
+  background-color: #110b09;
   background-image:
-    radial-gradient(ellipse 80% 60% at 72% 40%, rgba(255, 77, 28, 0.16), transparent 65%),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-  background-size: 100% 100%, 48px 48px, 48px 48px;
+    radial-gradient(ellipse 68% 52% at 14% -4%, rgba(255, 81, 38, 0.2), transparent 62%),
+    radial-gradient(ellipse 56% 46% at 88% 8%, rgba(245, 184, 65, 0.13), transparent 60%),
+    radial-gradient(ellipse 64% 58% at 82% 88%, rgba(145, 36, 52, 0.18), transparent 64%),
+    radial-gradient(ellipse 52% 48% at 8% 84%, rgba(36, 44, 72, 0.28), transparent 62%),
+    radial-gradient(circle at 50% 45%, rgba(255, 130, 62, 0.055), transparent 55%),
+    linear-gradient(180deg, #130c0a 0%, #0e0908 55%, #120b09 100%);
 }
 
-/* Perforated dark ticket seam */
+/* Architectural dot horizon overlaid subtly on dark sections */
+.depth-grid {
+  background-image:
+    radial-gradient(rgba(255, 224, 186, 0.14) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 78% 72% at 50% 38%, #000 30%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 38%, #000 30%, transparent 100%);
+}
+
+/* ─── PHYSICAL ELEVATION & SMOKED GLASS SYSTEM ─── */
+.glass-panel {
+  background: linear-gradient(
+    165deg,
+    rgba(39, 25, 19, 0.72) 0%,
+    rgba(22, 14, 11, 0.82) 100%
+  );
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid rgba(255, 224, 186, 0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 204, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 24px 60px -20px rgba(0, 0, 0, 0.82),
+    0 6px 18px -6px rgba(0, 0, 0, 0.55);
+}
+
+.glass-card {
+  background: linear-gradient(
+    160deg,
+    rgba(46, 30, 23, 0.66) 0%,
+    rgba(26, 17, 13, 0.78) 100%
+  );
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  border: 1px solid rgba(255, 224, 186, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 234, 208, 0.14),
+    0 14px 34px -14px rgba(0, 0, 0, 0.76),
+    0 2px 6px rgba(0, 0, 0, 0.4);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.glass-card:hover {
+  border-color: rgba(255, 132, 74, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 212, 0.22),
+    0 22px 46px -14px rgba(0, 0, 0, 0.86),
+    0 0 28px -10px rgba(255, 81, 38, 0.34);
+}
+
+.glass-card-lift:hover {
+  transform: translateY(-3px);
+}
+
+/* Carved-in recessed wells for inputs, code blocks, tab tracks */
+.recessed-well {
+  background: rgba(11, 7, 6, 0.68);
+  border: 1px solid rgba(255, 224, 186, 0.09);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.62),
+    0 1px 0 rgba(255, 230, 198, 0.06);
+}
+
+/* Dimensional ember enamel CTA button */
+.ember-btn {
+  background: linear-gradient(180deg, #ff6438 0%, #f0461e 55%, #d63510 100%);
+  border: 1px solid rgba(255, 188, 152, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 235, 215, 0.36),
+    0 10px 26px -8px rgba(255, 81, 38, 0.62),
+    0 2px 6px rgba(0, 0, 0, 0.45);
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.ember-btn:hover {
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 224, 0.45),
+    0 16px 34px -8px rgba(255, 81, 38, 0.78),
+    0 4px 10px rgba(0, 0, 0, 0.5);
+}
+
+.ember-btn:active {
+  transform: scale(0.97);
+}
+
+/* Sunlit warm parchment band floating above dark bands */
+.parchment-band {
+  background-color: #f6ede0;
+  background-image:
+    radial-gradient(ellipse 70% 60% at 15% 18%, rgba(255, 255, 255, 0.78), transparent 65%),
+    radial-gradient(ellipse 65% 55% at 88% 82%, rgba(245, 184, 65, 0.14), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 82% 12%, rgba(255, 81, 38, 0.08), transparent 60%);
+  box-shadow:
+    0 -30px 70px -24px rgba(0, 0, 0, 0.78),
+    0 34px 80px -24px rgba(0, 0, 0, 0.84),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(120, 82, 50, 0.15);
+}
+
+/* Tactile floating kitchen ticket card */
+.ticket-float {
+  background: linear-gradient(170deg, #fffaf2 0%, #f1e5d3 100%);
+  color: #1a110d;
+  border: 1px solid rgba(110, 74, 42, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 32px 64px -18px rgba(0, 0, 0, 0.85),
+    0 12px 24px -10px rgba(0, 0, 0, 0.55);
+}
+
+/* Rich multi-stop ember CTA band with diagonal warm spotlight */
+.ember-band {
+  background-color: #e94318;
+  background-image:
+    radial-gradient(ellipse 62% 80% at 18% 20%, rgba(255, 174, 72, 0.55), transparent 60%),
+    radial-gradient(ellipse 58% 72% at 85% 88%, rgba(122, 18, 28, 0.62), transparent 62%),
+    linear-gradient(125deg, #ff5d2e 0%, #e13d16 52%, #a82218 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 188, 0.32),
+    0 -26px 70px -20px rgba(255, 81, 38, 0.32),
+    0 26px 70px -20px rgba(0, 0, 0, 0.78);
+}
+
+/* Perforated ticket seam */
 .ticket-seam {
-  border-top: 1px dashed rgba(255, 255, 255, 0.16);
+  border-top: 1px dashed rgba(255, 224, 186, 0.22);
 }
 
-/* Streaming text cursor (21st.dev agent-ui-design) */
+.ticket-seam-dark {
+  border-top: 1px dashed rgba(26, 17, 13, 0.22);
+}
+
+/* Subtle breathing ambient ember halo behind hero feast */
+@keyframes ember-breathe {
+  0%, 100% { opacity: 0.72; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+.hero-ember-halo {
+  background: radial-gradient(
+    ellipse 58% 54% at 72% 48%,
+    rgba(255, 96, 38, 0.28) 0%,
+    rgba(245, 184, 65, 0.14) 36%,
+    transparent 72%
+  );
+  animation: ember-breathe 8s ease-in-out infinite;
+}
+
+/* Streaming text cursor */
 @keyframes caret-blink {
   0%, 49% { opacity: 1; }
   50%, 100% { opacity: 0; }
@@ -80,12 +249,13 @@ body {
   height: 1em;
   margin-left: 2px;
   vertical-align: -2px;
-  background-color: var(--color-flame);
+  background: linear-gradient(180deg, var(--color-saffron), var(--color-flame));
+  box-shadow: 0 0 8px var(--color-flame);
   animation: caret-blink 900ms step-end infinite;
 }
 
 @keyframes stamp-pop {
-  0% { opacity: 0; transform: scale(1.18); }
+  0% { opacity: 0; transform: scale(1.16); }
   100% { opacity: 1; transform: scale(1); }
 }
 
@@ -94,20 +264,20 @@ body {
 }
 
 @keyframes rise-in {
-  from { opacity: 0; transform: translateY(12px); }
+  from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 .animate-rise {
-  animation: rise-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: rise-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .reveal {
   opacity: 0;
-  transform: translateY(18px);
+  transform: translateY(20px);
   transition:
-    opacity 500ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 540ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .reveal-visible {
@@ -115,7 +285,7 @@ body {
   transform: translateY(0);
 }
 
-/* Bold infinite city marquee on accent strip */
+/* Infinite marquee on ember strip */
 @keyframes marquee-scroll {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
@@ -124,12 +294,12 @@ body {
 .animate-marquee {
   display: flex;
   width: max-content;
-  animation: marquee-scroll 26s linear infinite;
+  animation: marquee-scroll 28s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .animate-rise, .animate-stamp, .animate-marquee, .stream-caret, .reveal {
+  .animate-rise, .animate-stamp, .animate-marquee, .stream-caret, .hero-ember-halo, .reveal {
     animation: none;
     transition: none;
     opacity: 1;
@@ -138,6 +308,6 @@ body {
 }
 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 8px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); }
+::-webkit-scrollbar-thumb { background: rgba(255, 224, 186, 0.16); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 224, 186, 0.28); }
 ::-webkit-scrollbar-track { background: transparent; }

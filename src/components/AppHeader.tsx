@@ -13,7 +13,7 @@ interface AppHeaderProps {
 export function BrandMark() {
   return (
     <span className="inline-flex items-center gap-2.5 text-fg">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-flame text-white">
+      <span className="ember-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path
             d="M4.5 15.5C4.5 11.36 7.86 8 12 8s7.5 3.36 7.5 7.5"
@@ -33,8 +33,8 @@ export function BrandMark() {
           <circle cx="12" cy="5.5" r="1.5" fill="currentColor" />
         </svg>
       </span>
-      <span className="text-[16px] font-bold tracking-[-0.02em]">
-        Twiggy<span className="text-flame">.</span>
+      <span className="text-[17px] font-bold tracking-[-0.025em]">
+        Twiggy<span className="text-saffron">.</span>
       </span>
     </span>
   );
@@ -50,7 +50,7 @@ export function AppHeader({ profileSummary, authed, rightSlot }: AppHeaderProps)
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-30 h-16 border-b border-border bg-bg/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 h-16 border-b border-border bg-[#120c0a]/72 shadow-[0_8px_32px_-12px_rgba(0,0,0,0.75)] backdrop-blur-xl">
       <div className="mx-auto flex h-full max-w-[1520px] items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-6">
           <Link href="/" className="shrink-0">
@@ -64,10 +64,10 @@ export function AppHeader({ profileSummary, authed, rightSlot }: AppHeaderProps)
                 <Link
                   key={href}
                   href={href}
-                  className={`flex h-9 items-center gap-2 rounded-lg px-3.5 text-[14px] font-medium transition-colors ${
+                  className={`flex h-9 items-center gap-2 rounded-lg px-3.5 text-[14px] font-medium transition-all ${
                     active
-                      ? "bg-surface-2 text-fg"
-                      : "text-fg-secondary hover:bg-surface hover:text-fg"
+                      ? "border border-border-strong bg-surface-2/85 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.14)]"
+                      : "text-fg-secondary hover:bg-surface/65 hover:text-fg"
                   }`}
                 >
                   <Icon
@@ -83,14 +83,14 @@ export function AppHeader({ profileSummary, authed, rightSlot }: AppHeaderProps)
 
         <div className="flex items-center gap-3">
           {profileSummary ? (
-            <div className="hidden items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 font-mono text-[12px] text-fg-secondary xl:flex">
-              <ShieldCheck className="h-3.5 w-3.5 text-ok" strokeWidth={1.8} />
+            <div className="recessed-well hidden items-center gap-2 rounded-lg px-3 py-1.5 font-mono text-[12px] text-fg-secondary xl:flex">
+              <ShieldCheck className="h-3.5 w-3.5 text-ok" strokeWidth={1.9} />
               <span>{profileSummary}</span>
             </div>
           ) : (
-            <span className="hidden items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 font-mono text-[12px] text-fg-secondary md:inline-flex">
-              <span className="h-2 w-2 rounded-full bg-ok" />
-              /mcp online
+            <span className="recessed-well hidden items-center gap-2 rounded-lg px-3 py-1.5 font-mono text-[12px] text-fg-secondary md:inline-flex">
+              <span className="h-2 w-2 rounded-full bg-ok shadow-[0_0_8px_rgba(22,179,100,0.9)]" />
+              /mcp live
             </span>
           )}
 
@@ -99,7 +99,7 @@ export function AppHeader({ profileSummary, authed, rightSlot }: AppHeaderProps)
           {authed === false && (
             <Link
               href="/login"
-              className="flex h-9 items-center rounded-lg bg-flame px-4 text-[14px] font-semibold text-white transition-colors hover:bg-flame-hover"
+              className="ember-btn flex h-9 items-center rounded-lg px-4 text-[14px] font-semibold text-white"
             >
               Sign in
             </Link>
