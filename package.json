@@ -18,7 +18,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:sql": "tsx src/db/apply-sql.ts",
     "db:seed": "tsx src/db/seed.ts",
-    "db:verify": "tsx src/db/verify-dataset.ts"
+    "db:verify": "tsx src/db/verify-dataset.ts",
+    "eval": "tsx evals/run.ts"
   },
   "dependencies": {
     "@ai-sdk/groq": "4.0.92",
