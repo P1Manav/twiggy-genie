@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -324,6 +326,71 @@ describe("MenuPrimitives & RouteTracker SSR contracts", () => {
     );
     expect(cancelledHtml).toContain("Order cancelled.");
     expect(cancelledHtml).not.toContain('role="progressbar"');
+  });
+
+  it("disables Cancel order button when cancelling=true and enforces RouteTracker cancel-promise & order-switch contracts", () => {
+    const cancellingHtml = renderHtml(
+      React.createElement(RouteTracker, {
+        status: "PLACED",
+        etaMinutes: 20,
+        restaurantName: "Nagarjuna",
+        orderId: "ORD-3",
+        total: 400,
+        cancelling: true,
+        onCancel: vi.fn(),
+      }),
+    );
+    assertCleanMarkup(cancellingHtml);
+    expect(cancellingHtml).toMatch(/<button[^>]*\bdisabled(?:="")?[^>]*>Cancel order<\/button>/);
+
+    const idleHtml = renderHtml(
+      React.createElement(RouteTracker, {
+        status: "PLACED",
+        etaMinutes: 20,
+        restaurantName: "Nagarjuna",
+        orderId: "ORD-3",
+        total: 400,
+        cancelling: false,
+        onCancel: vi.fn(),
+      }),
+    );
+    const idleMatch = /<button[^>]*>Cancel order<\/button>/.exec(idleHtml);
+    expect(idleMatch).not.toBeNull();
+    expect(idleMatch![0]).not.toMatch(/\sdisabled(?:="")?(?=[\s>])/);
+
+    const root = process.cwd();
+    const menuPrimitivesSrc = fs.readFileSync(
+      path.join(root, "src/components/MenuPrimitives.tsx"),
+      "utf8",
+    );
+    expect(menuPrimitivesSrc).toContain("orderId !== prevOrderId");
+    expect(menuPrimitivesSrc).toContain("setConfirmingCancel(false)");
+    expect(menuPrimitivesSrc).toMatch(/!canCancel[\s\S]*?setConfirmingCancel\(false\)/);
+    expect(menuPrimitivesSrc).toMatch(/try\s*\{[\s\S]*?await onCancel\(\);[\s\S]*?\}\s*finally\s*\{[\s\S]*?setConfirmingCancel\(false\)/);
+    expect(menuPrimitivesSrc).toMatch(/disabled=\{cancelling\}[\s\S]{0,300}Cancel order/);
+
+    const callers = [
+      "src/app/orders/page.tsx",
+      "src/components/GenieApp.tsx",
+      "src/components/concierge/CartBillPanel.tsx",
+    ];
+    for (const rel of callers) {
+      const src = fs.readFileSync(path.join(root, rel), "utf8");
+      const trackerMatch = /<RouteTracker[\s\S]*?\/>/.exec(src);
+      expect(trackerMatch, `Expected <RouteTracker /> in ${rel}`).not.toBeNull();
+      const trackerJsx = trackerMatch![0];
+      expect(trackerJsx, `${rel} must pass key={...} to RouteTracker`).toMatch(/\bkey=\{[^}]+\}/);
+      expect(
+        trackerJsx,
+        `${rel} must not discard cancel Promise with void in RouteTracker onCancel`,
+      ).not.toMatch(/onCancel=\{[^}]*\bvoid\b/);
+    }
+
+    const genieSrc = fs.readFileSync(
+      path.join(root, "src/components/GenieApp.tsx"),
+      "utf8",
+    );
+    expect(genieSrc).toMatch(/handleCancelOrder[\s\S]{0,140}return streamChat\(/);
   });
 
   it("renders DishCard badges, allergen warning, veg/jain mark, and spice meter", () => {
