@@ -21,9 +21,13 @@
     "db:verify": "tsx src/db/verify-dataset.ts"
   },
   "dependencies": {
+    "@ai-sdk/groq": "4.0.92",
+    "@ai-sdk/mcp": "2.0.111",
+    "@ai-sdk/react": "4.0.197",
     "@modelcontextprotocol/server": "2.5.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.0",
+    "ai": "7.1.2",
     "drizzle-orm": "0.45.4",
     "mcp-handler": "2.5.0",
     "next": "16.5.1",
