@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js
+.next/
+out/
+build/
+next-env.d.ts
+
+# Env & secrets (never commit real secrets)
+.env
+.env.local
+.env*.local
+!.env.example
+
+# Testing / coverage
+coverage/
+evals/results*.jsonl
+
+# Misc
+.DS_Store
+*.log
+*.tsbuildinfo
+.vercel/
+*.zip

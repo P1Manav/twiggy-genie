@@ -1,0 +1,43 @@
+flowchart TB
+    subgraph Clients
+        U["User in browser"]
+        EXT["Claude Desktop / Cursor / MCP Inspector / hidden tests"]
+    end
+
+    subgraph Vercel["Vercel Hobby: one Next.js app"]
+        UI["Genie UI: chat, tool trace, cart panel, tracking"]
+        CHAT["/api/chat: agent loop and confirmation gate"]
+        MCP["/mcp: Streamable HTTP, bearer token"]
+        REST["/api: commerce REST, eval token, health"]
+        SSE["/api/orders/:id/stream: SSE"]
+        CORE["core services: search, ETA, cart, preview, order, guardrails"]
+    end
+
+    GROQ["Groq free API: gpt-oss-120b with fallbacks"]
+
+    subgraph SB["Supabase Free"]
+        AUTH["Supabase Auth"]
+        DB[("Postgres: catalogue, carts, confirmations, orders, tokens")]
+        CRON["pg_cron simulator: advance_orders every 10s"]
+    end
+
+    KEEP["GitHub Actions: daily keep-alive"]
+    EVAL["Eval script: intents and adversarial cases"]
+
+    U --> UI
+    UI --> CHAT
+    UI --> SSE
+    UI --> AUTH
+    CHAT <--> GROQ
+    CHAT -->|"MCP client with user token"| MCP
+    EXT -->|"MCP tools"| MCP
+    EXT -->|"POST /api/eval/token"| REST
+    MCP --> CORE
+    REST --> CORE
+    SSE --> CORE
+    CORE --> DB
+    REST --> AUTH
+    CRON --> DB
+    KEEP --> REST
+    EVAL --> REST
+    EVAL --> CHAT
