@@ -6,11 +6,14 @@
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 
   --color-paper: #f7f4ee;
+  --color-paper-deep: #ede7db;
   --color-surface: #fdfbf7;
   --color-raised: #efe9df;
+  --color-espresso: #181410;
+  --color-espresso-surface: #221c17;
   --color-ink: #1f1b16;
   --color-ink-secondary: #5e554a;
-  --color-ink-muted: #7b7266;
+  --color-ink-muted: #756c60;
   --color-line: rgba(31, 27, 22, 0.1);
   --color-line-strong: rgba(31, 27, 22, 0.18);
   --color-accent: #b8401e;
@@ -28,6 +31,10 @@
   color-scheme: light;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
   background-color: var(--color-paper);
@@ -39,10 +46,58 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Subtle architectural dot-grid ledger strictly inside showcase surfaces */
+.paper-grid {
+  background-image: radial-gradient(rgba(31, 27, 22, 0.085) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Perforated Kitchen Order Ticket (KOT) tear seam with circular side notches */
+.kot-tear {
+  position: relative;
+  border-top: 1px dashed rgba(31, 27, 22, 0.18);
+}
+
+.kot-tear::before,
+.kot-tear::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background-color: var(--notch-bg, #f7f4ee);
+  border: 1px solid rgba(31, 27, 22, 0.1);
+}
+
+.kot-tear::before {
+  left: -29px;
+}
+
+.kot-tear::after {
+  right: -29px;
+}
+
+/* Tactile ink stamp entrance (designspells-inspired physical detail) */
+@keyframes stamp-in {
+  0% {
+    opacity: 0;
+    transform: rotate(-8deg) scale(1.25);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-3deg) scale(1);
+  }
+}
+
+.animate-stamp {
+  animation: stamp-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -51,10 +106,38 @@ body {
 }
 
 .animate-rise {
-  animation: rise-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: rise-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Subtle editorial scrollbars inside the chat stream */
+/* Scroll-triggered reveal choreography (GPU transform/opacity only) */
+.reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-rise,
+  .animate-stamp,
+  .reveal {
+    animation: none;
+    transition: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Subtle editorial scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

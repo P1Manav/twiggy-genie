@@ -1,6 +1,7 @@
 "use client";
 
-import { Clock, MapPin, Plus, Star } from "lucide-react";
+import { useState } from "react";
+import { Check, Clock, MapPin, Plus, Star } from "lucide-react";
 
 export interface DishCardData {
   id: string;
@@ -16,6 +17,32 @@ export interface DishCardData {
   allergens: string[];
   price: number;
   prep_minutes: number;
+}
+
+/**
+ * Tactile rubber-stamp status badge (designspells-inspired kitchen ticket detail).
+ */
+export function StampBadge({
+  label,
+  tone = "neutral",
+}: {
+  label: string;
+  tone?: "ok" | "danger" | "warn" | "accent" | "neutral";
+}) {
+  const styles: Record<typeof tone, string> = {
+    ok: "border-ok/60 text-ok bg-ok-soft/60",
+    danger: "border-danger/60 text-danger bg-danger-soft/60",
+    warn: "border-warn/60 text-warn bg-warn-soft/60",
+    accent: "border-accent/60 text-accent bg-accent-soft/60",
+    neutral: "border-line-strong text-ink-secondary bg-paper",
+  };
+  return (
+    <span
+      className={`animate-stamp inline-flex items-center rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-[0.06em] uppercase ${styles[tone]}`}
+    >
+      {label}
+    </span>
+  );
 }
 
 /**
@@ -56,7 +83,7 @@ export function VegMark({
 }
 
 /**
- * Restrained 5-step spice meter (replaces noisy chili/flame emojis).
+ * Restrained 5-step spice meter (replaces noisy flame emojis).
  */
 export function SpiceMeter({ level }: { level: number }) {
   const clamped = Math.max(0, Math.min(5, Math.round(level)));
@@ -79,7 +106,7 @@ export function SpiceMeter({ level }: { level: number }) {
 }
 
 /**
- * Printed-menu dish card rendered directly from verified MCP tool results.
+ * Printed-menu dish card with click-to-copy ID and tactile Added check feedback.
  */
 export function DishCard({
   dish,
@@ -90,32 +117,52 @@ export function DishCard({
   onAdd?: (dish: DishCardData) => void;
   busy?: boolean;
 }) {
+  const [justAdded, setJustAdded] = useState(false);
+  const [copiedId, setCopiedId] = useState(false);
+
+  function handleAdd() {
+    if (!onAdd) return;
+    onAdd(dish);
+    setJustAdded(true);
+    setTimeout(() => setJustAdded(false), 1100);
+  }
+
+  function handleCopyId() {
+    void navigator.clipboard.writeText(dish.id).then(() => {
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 900);
+    });
+  }
+
   return (
-    <article className="group flex flex-col justify-between rounded-xl border border-line bg-surface p-3.5 transition-colors hover:border-line-strong">
+    <article className="group flex flex-col justify-between rounded-xl border border-line bg-surface p-3.5 transition-[border-color,transform] duration-150 hover:border-line-strong">
       <div className="space-y-2">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2">
               <VegMark type={dish.veg_type} jain={dish.jain_friendly} />
-              <span className="font-mono text-[11px] text-ink-muted">
-                {dish.id}
-              </span>
+              <button
+                type="button"
+                onClick={handleCopyId}
+                title="Copy dish ID"
+                className="font-mono text-[10px] text-ink-muted transition-colors hover:text-ink"
+              >
+                {copiedId ? "copied" : dish.id}
+              </button>
             </div>
             <h3 className="truncate text-[14px] font-medium leading-snug text-ink">
               {dish.name}
             </h3>
           </div>
-          <span className="shrink-0 font-mono text-[14px] font-medium text-ink tabular-nums">
+          <span className="shrink-0 font-mono text-[15px] font-medium text-ink tabular-nums">
             ₹{dish.price}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-ink-secondary">
-          <span className="truncate font-medium text-ink-secondary">
-            {dish.restaurant_name}
-          </span>
+          <span className="truncate font-medium">{dish.restaurant_name}</span>
           <span className="text-ink-muted">{dish.cuisine}</span>
-          <span className="inline-flex items-center gap-1 tabular-nums text-ink-secondary">
+          <span className="inline-flex items-center gap-1 tabular-nums">
             <Star className="h-3 w-3 fill-ink-secondary text-ink-secondary" strokeWidth={1.2} />
             {dish.rating.toFixed(1)}
           </span>
@@ -125,7 +172,7 @@ export function DishCard({
       <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
         <div className="flex items-center gap-3 text-[11px] text-ink-muted">
           <span className="inline-flex items-center gap-1.5">
-            <span>Spice</span>
+            <span>Heat</span>
             <SpiceMeter level={dish.spice_level} />
           </span>
           {dish.eta_minutes !== undefined && (
@@ -140,11 +187,24 @@ export function DishCard({
           <button
             type="button"
             disabled={busy}
-            onClick={() => onAdd(dish)}
-            className="inline-flex h-7 items-center gap-1 rounded-lg border border-line-strong bg-paper px-2.5 text-[12px] font-medium text-ink transition-colors hover:border-accent hover:bg-accent hover:text-paper disabled:opacity-50"
+            onClick={handleAdd}
+            className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[12px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.96] disabled:opacity-50 ${
+              justAdded
+                ? "border-ok bg-ok text-paper"
+                : "border-line-strong bg-paper text-ink hover:border-accent hover:bg-accent hover:text-paper"
+            }`}
           >
-            <Plus className="h-3.5 w-3.5" strokeWidth={1.8} />
-            <span>Add</span>
+            {justAdded ? (
+              <>
+                <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                <span>Added</span>
+              </>
+            ) : (
+              <>
+                <Plus className="h-3.5 w-3.5" strokeWidth={1.8} />
+                <span>Add</span>
+              </>
+            )}
           </button>
         )}
       </div>
@@ -162,12 +222,12 @@ const ROUTE_STAGES = [
   { key: "PLACED", label: "Placed" },
   { key: "ACCEPTED", label: "Accepted" },
   { key: "PREPARING", label: "Preparing" },
-  { key: "OUT_FOR_DELIVERY", label: "On the way" },
+  { key: "OUT_FOR_DELIVERY", label: "En route" },
   { key: "DELIVERED", label: "Delivered" },
 ] as const;
 
 /**
- * Signature detail: connected delivery route line (origin -> terracotta progress -> destination).
+ * Signature detail: perforated kitchen order ticket with connected delivery route line.
  */
 export function RouteTracker({
   status,
@@ -191,27 +251,29 @@ export function RouteTracker({
   const cancelled = status === "CANCELLED";
 
   return (
-    <div className="animate-rise rounded-2xl border border-line bg-surface p-5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <div
+      className="animate-rise overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-[0_2px_10px_rgba(31,27,22,0.03)]"
+      style={{ ["--notch-bg" as string]: "#f7f4ee" }}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-mono text-[11px] text-ink-muted">{orderId}</p>
-          <h3 className="mt-0.5 text-[15px] font-medium text-ink">
+          <h3 className="mt-0.5 text-[16px] font-medium text-ink">
             {restaurantName}
           </h3>
         </div>
-        <div className="text-right">
-          <span
-            className={`inline-flex items-center rounded-md px-2 py-0.5 font-mono text-[11px] font-medium ${
+        <div className="flex flex-col items-end gap-1">
+          <StampBadge
+            label={status.replaceAll("_", " ")}
+            tone={
               cancelled
-                ? "bg-danger-soft text-danger"
+                ? "danger"
                 : status === "DELIVERED"
-                  ? "bg-ok-soft text-ok"
-                  : "bg-accent-soft text-accent"
-            }`}
-          >
-            {status.replaceAll("_", " ")}
-          </span>
-          <p className="mt-1 font-mono text-[12px] text-ink-secondary tabular-nums">
+                  ? "ok"
+                  : "accent"
+            }
+          />
+          <p className="font-mono text-[12px] text-ink-secondary tabular-nums">
             ₹{total} · {etaMinutes} min ETA
           </p>
         </div>
@@ -222,8 +284,7 @@ export function RouteTracker({
           This order was cancelled. No further updates will arrive.
         </p>
       ) : (
-        <div className="mt-5">
-          {/* Route line track */}
+        <div className="mt-6">
           <div className="relative flex items-center justify-between">
             <div className="absolute right-2 left-2 top-1/2 h-[2px] -translate-y-1/2 bg-line" />
             <div
@@ -280,11 +341,11 @@ export function RouteTracker({
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[12px] text-ink-muted">
-        <span>
+      <div className="kot-tear mt-5 flex flex-wrap items-center justify-between gap-2 pt-3 text-[12px] text-ink-muted">
+        <span className="font-mono text-[11px]">
           {timeline && timeline.length > 0
             ? `Updated ${new Date(timeline[timeline.length - 1]!.at).toLocaleTimeString()}`
-            : "Live updates connected"}
+            : "SSE live stream active"}
         </span>
         {onCancel && (status === "PLACED" || status === "ACCEPTED") && (
           <button

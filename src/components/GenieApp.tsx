@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Copy,
   History,
+  Lock,
   Mic,
   MicOff,
   Minus,
@@ -19,11 +20,11 @@ import {
   Terminal,
 } from "lucide-react";
 import { AppHeader } from "./AppHeader";
+import { LandingShowcase } from "./LandingShowcase";
 import {
   DishCard,
   RouteTracker,
-  SpiceMeter,
-  VegMark,
+  StampBadge,
   type DishCardData,
 } from "./MenuPrimitives";
 
@@ -155,79 +156,6 @@ function getTimePrompts(): Array<{ label: string; prompt: string }> {
 
 function makeId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-// Illustrative signed-out product moment using exact menu fields & palette.
-function LandingPreviewMoment() {
-  return (
-    <div className="animate-rise relative space-y-3 rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(31,27,22,0.06)]">
-      <div className="flex items-center justify-between border-b border-line pb-3">
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-ok" />
-          <span className="text-[13px] font-medium text-ink">
-            Guardrails active
-          </span>
-        </div>
-        <span className="font-mono text-[11px] text-ink-muted">
-          Bengaluru · veg · no peanut
-        </span>
-      </div>
-
-      {/* Request bubble */}
-      <div className="flex justify-end">
-        <p className="max-w-[85%] rounded-xl bg-ink px-3.5 py-2 text-[13px] text-paper">
-          Spicy veg under ₹300, arriving in 30 min
-        </p>
-      </div>
-
-      {/* Printed menu dish card moment */}
-      <div className="rounded-xl border border-line bg-paper p-3.5">
-        <div className="flex items-start justify-between gap-2">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <VegMark type="veg" />
-              <span className="font-mono text-[11px] text-ink-muted">D0008</span>
-            </div>
-            <p className="text-[14px] font-medium text-ink">
-              Mysore Masala Dosa (Regular)
-            </p>
-            <p className="text-[12px] text-ink-secondary">
-              South Indian · 4.6 rating · peanut free
-            </p>
-          </div>
-          <span className="font-mono text-[15px] font-medium text-ink tabular-nums">
-            ₹272
-          </span>
-        </div>
-        <div className="mt-3 flex items-center justify-between border-t border-line pt-2.5 text-[11px] text-ink-muted">
-          <span className="inline-flex items-center gap-1.5">
-            Spice <SpiceMeter level={4} />
-          </span>
-          <span className="font-mono tabular-nums">19 min ETA</span>
-        </div>
-      </div>
-
-      {/* Signature route line preview */}
-      <div className="rounded-xl border border-line bg-paper p-3.5">
-        <div className="flex items-center justify-between text-[12px]">
-          <span className="font-medium text-ink">Preview bound to cart</span>
-          <span className="font-mono text-[11px] text-accent">10 min TTL</span>
-        </div>
-        <div className="mt-3 flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-accent" />
-          <div className="h-[2px] flex-1 bg-line">
-            <div className="h-full w-2/3 bg-accent" />
-          </div>
-          <span className="h-2 w-2 rounded-full border border-accent bg-surface" />
-        </div>
-        <div className="mt-1.5 flex justify-between font-mono text-[10px] text-ink-muted">
-          <span>PREVIEWED</span>
-          <span>AWAITING YES</span>
-          <span>DELIVERED</span>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 export function GenieApp() {
@@ -586,58 +514,37 @@ export function GenieApp() {
     });
   }
 
-  // Signed-out editorial landing view (asymmetric split, calm rice-paper space, real product moment)
+  // Signed-out editorial landing showcase
   if (authed === false) {
-    return (
-      <div className="min-h-screen bg-paper text-ink">
-        <AppHeader authed={false} />
-        <main className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-16 lg:min-h-[calc(100vh-56px)] lg:grid-cols-12 lg:py-12">
-          <div className="animate-rise space-y-6 lg:col-span-6">
-            <h1 className="font-serif text-[44px] leading-[1.04] tracking-[-0.02em] text-ink sm:text-[64px]">
-              Order safely, in plain words
-            </h1>
-            <p className="max-w-lg text-[16px] leading-[1.6] text-ink-secondary">
-              Describe what you want to eat from Twiggy or any MCP client. Diet,
-              allergen, budget, and confirmation checks run in server code on
-              every step before anything is placed.
-            </p>
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Link
-                href="/login"
-                className="inline-flex h-11 items-center rounded-xl bg-accent px-5 text-[14px] font-medium text-paper transition-colors hover:bg-accent-hover"
-              >
-                Sign in to order
-              </Link>
-              <Link
-                href="/settings"
-                className="inline-flex h-11 items-center rounded-xl border border-line-strong bg-surface px-5 text-[14px] font-medium text-ink transition-colors hover:bg-raised"
-              >
-                Connect MCP client
-              </Link>
-            </div>
-            <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-line pt-6 font-mono text-[12px] text-ink-muted tabular-nums">
-              <span>6 Indian cities</span>
-              <span>120 restaurants</span>
-              <span>3,000 dishes</span>
-              <span>8 MCP tools</span>
-            </div>
-          </div>
-
-          <div className="lg:col-span-6">
-            <LandingPreviewMoment />
-          </div>
-        </main>
-      </div>
-    );
+    return <LandingShowcase />;
   }
 
   return (
     <div className="flex min-h-screen flex-col bg-paper text-ink">
       <AppHeader authed={authed} profileSummary={profileSummary} />
 
-      <main className="mx-auto grid w-full max-w-[1440px] flex-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
+      <main className="mx-auto grid w-full max-w-[1440px] flex-1 gap-5 px-4 pt-2 pb-6 sm:px-6 lg:grid-cols-12">
         {/* Conversation column */}
-        <section className="flex min-h-[calc(100vh-120px)] flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:col-span-8">
+        <section className="flex min-h-[calc(100vh-100px)] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_2px_12px_rgba(31,27,22,0.03)] lg:col-span-8">
+          {/* Active locked constraints strip (monotonic guardrail transparency) */}
+          {(profileSummary || agentState.max_total || agentState.extra_allergens.length > 0) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-paper/70 px-4 py-2 text-[11px] text-ink-secondary">
+              <span className="inline-flex items-center gap-1.5 font-mono">
+                <Lock className="h-3 w-3 text-ok" strokeWidth={1.8} />
+                <span>
+                  {profileSummary || "Loading profile"}
+                  {agentState.stricter_diet ? ` · locked ${agentState.stricter_diet}` : ""}
+                  {agentState.extra_allergens.length
+                    ? ` · +no ${agentState.extra_allergens.join(", ")}`
+                    : ""}
+                  {agentState.max_total ? ` · ≤₹${agentState.max_total}` : ""}
+                </span>
+              </span>
+              <span className="hidden font-mono text-[10px] text-ink-muted sm:inline">
+                Constraints only tighten
+              </span>
+            </div>
+          )}
           <div className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
             {messages.length === 0 && (
               <div className="mx-auto flex max-w-xl flex-col items-start justify-center py-12 sm:py-16">
@@ -768,29 +675,35 @@ export function GenieApp() {
               </div>
             )}
 
-            {/* Printed-receipt Confirmation Card (human-in-the-loop gate) */}
+            {/* Perforated KOT Confirmation Card (human-in-the-loop gate) */}
             {preview && (
-              <div className="animate-rise rounded-2xl border border-warn/30 bg-warn-soft p-5 text-[14px]">
+              <div
+                className="animate-rise overflow-hidden rounded-2xl border border-warn/35 bg-warn-soft p-5 text-[14px]"
+                style={{ ["--notch-bg" as string]: "#fdfbf7" }}
+              >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="text-[15px] font-medium text-ink">
                       {preview.status === "needs_high_value_confirmation"
                         ? `Confirm high-value total above ₹${preview.threshold ?? 2000}`
-                        : "Confirm your order"}
+                        : "Kitchen order preview"}
                     </p>
                     <p className="mt-0.5 text-[12px] text-ink-secondary">
                       {preview.restaurant_name} · {preview.eta_minutes} min ETA ·{" "}
                       {preview.address}
                     </p>
                   </div>
-                  {preview.confirmation_id && (
-                    <span className="font-mono text-[11px] text-warn">
-                      10 min TTL
-                    </span>
-                  )}
+                  <StampBadge
+                    label={
+                      preview.status === "needs_high_value_confirmation"
+                        ? "HIGH VALUE"
+                        : "AWAITING YES"
+                    }
+                    tone="warn"
+                  />
                 </div>
 
-                <ul className="mt-4 space-y-1.5 border-t border-warn/20 pt-3 text-[13px]">
+                <ul className="kot-tear mt-4 space-y-1.5 pt-3.5 text-[13px]">
                   {preview.items.map((item) => (
                     <li key={item.dish_id} className="flex justify-between gap-4">
                       <span className="text-ink">
@@ -939,9 +852,12 @@ export function GenieApp() {
           </form>
         </section>
 
-        {/* Cart & MCP Rail */}
+        {/* Perforated KOT Cart & MCP Rail */}
         <aside className="space-y-4 lg:col-span-4">
-          <div className="rounded-2xl border border-line bg-surface p-5">
+          <div
+            className="overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-[0_2px_12px_rgba(31,27,22,0.03)]"
+            style={{ ["--notch-bg" as string]: "#f7f4ee" }}
+          >
             <div className="flex items-center justify-between border-b border-line pb-3">
               <h2 className="inline-flex items-center gap-2 text-[14px] font-medium text-ink">
                 <ShoppingBag className="h-4 w-4 text-ink-muted" strokeWidth={1.6} />
@@ -1025,7 +941,7 @@ export function GenieApp() {
                   ))}
                 </ul>
 
-                <div className="space-y-1 border-t border-line pt-3">
+                <div className="kot-tear space-y-1 pt-3.5">
                   <div className="flex items-baseline justify-between">
                     <span className="text-[13px] text-ink-secondary">Total</span>
                     <span className="font-mono text-[22px] font-medium text-ink tabular-nums">
