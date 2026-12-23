@@ -1,9 +1,11 @@
 import { createMCPClient } from "@ai-sdk/mcp";
 import { generateText, stepCountIs, type ModelMessage, type ToolSet } from "ai";
 import {
+  addToCart,
   cancelOrder,
   createApiToken,
   getProfileByUserId,
+  getUsualOrder,
   placeOrder,
   previewOrder,
   revokeApiToken,
@@ -35,8 +37,24 @@ export const LLM_ALLOWED_TOOLS = new Set([
   "cancel_order",
 ]);
 
+export interface AgentDishCard {
+  id: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  cuisine: string;
+  rating: number;
+  eta_minutes?: number;
+  name: string;
+  veg_type: "veg" | "egg" | "nonveg";
+  jain_friendly: boolean;
+  spice_level: number;
+  allergens: string[];
+  price: number;
+  prep_minutes: number;
+}
+
 export interface AgentEvent {
-  type: "text" | "tool" | "cart" | "preview" | "order" | "meta" | "error" | "done";
+  type: "text" | "tool" | "dishes" | "status" | "cart" | "preview" | "order" | "meta" | "error" | "done";
   data: unknown;
 }
 
@@ -88,9 +106,10 @@ function parseToolResultJson(raw: unknown): Record<string, unknown> | null {
 export async function runDirectConfirmOrAction(params: {
   userId: string;
   sessionId: string;
-  action: "confirm_order" | "acknowledge_high_value" | "track" | "cancel";
+  action: "confirm_order" | "acknowledge_high_value" | "track" | "cancel" | "usual";
   confirmationId?: string;
   orderId?: string;
+  restaurantQuery?: string;
   maxTotal?: number;
   emit: (event: AgentEvent) => void;
 }): Promise<void> {
@@ -147,6 +166,62 @@ export async function runDirectConfirmOrAction(params: {
         type: "text",
         data: `Order ${cancelled.order_id} has been cancelled.`,
       });
+    } else if (params.action === "usual") {
+      // G2: Preference memory — read past order and RE-CHECK guardrails on every item via addToCart
+      const usual = await getUsualOrder(db, params.userId, params.restaurantQuery);
+      if (!usual || usual.items.length === 0) {
+        params.emit({
+          type: "text",
+          data: params.restaurantQuery
+            ? `No past order found from "${params.restaurantQuery}". Tell me what you feel like today.`
+            : "No past orders yet. Tell me what you feel like today.",
+        });
+      } else {
+        const addedNames: string[] = [];
+        const skipped: string[] = [];
+        let first = true;
+        for (const item of usual.items) {
+          try {
+            await addToCart(db, params.userId, {
+              dish_id: item.dish_id,
+              quantity: item.quantity,
+              replace_cart: first,
+            });
+            first = false;
+            addedNames.push(`${item.quantity}× ${item.name}`);
+            toolCalls.push({ name: "add_to_cart", ok: true });
+          } catch (err) {
+            const code =
+              err && typeof err === "object" && "code" in err
+                ? String((err as { code?: unknown }).code ?? "BLOCKED")
+                : "BLOCKED";
+            skipped.push(`${item.name} (${code})`);
+            toolCalls.push({ name: "add_to_cart", ok: false, error_code: code });
+          }
+        }
+
+        const cart = await viewCart(db, params.userId);
+        params.emit({ type: "cart", data: cart });
+
+        if (addedNames.length === 0) {
+          params.emit({
+            type: "text",
+            data: `Your usual from ${usual.restaurant_name} is blocked by your current safety rules: ${skipped.join(", ")}.`,
+          });
+        } else {
+          const preview = await previewOrder(db, params.userId, {
+            max_total: params.maxTotal,
+          });
+          toolCalls.push({ name: "preview_order", ok: true });
+          params.emit({ type: "preview", data: preview });
+          params.emit({
+            type: "text",
+            data: `Loaded your usual from ${usual.restaurant_name} (${addedNames.join(", ")}).${
+              skipped.length ? ` Skipped unsafe items: ${skipped.join(", ")}.` : ""
+            } Review the confirmation card to place it.`,
+          });
+        }
+      }
     }
 
     await logAgentTurn(db, {
@@ -245,6 +320,19 @@ export async function runGenieAgentTurn(params: {
         ...toolDef,
         execute: async (input: unknown, options: unknown) => {
           const t0 = Date.now();
+          const labelMap: Record<string, string> = {
+            search_restaurants: "Searching safe kitchens",
+            get_menu: "Checking menu and allergens",
+            add_to_cart: "Updating cart with guardrails",
+            view_cart: "Checking cart",
+            preview_order: "Verifying order preview",
+            track_order: "Fetching live order status",
+            cancel_order: "Cancelling order",
+          };
+          params.emit({
+            type: "status",
+            data: labelMap[name] ?? "Working",
+          });
           const safeInput =
             input && typeof input === "object"
               ? { ...(input as Record<string, unknown>) }
@@ -298,7 +386,92 @@ export async function runGenieAgentTurn(params: {
           });
 
           if (!isErr && parsed) {
-            if (name === "add_to_cart") {
+            if (name === "search_restaurants") {
+              const rests = Array.isArray(parsed.restaurants)
+                ? (parsed.restaurants as Array<{
+                    id: string;
+                    name: string;
+                    cuisine: string;
+                    rating: number;
+                    eta_minutes?: number;
+                    dishes?: Array<{
+                      id: string;
+                      restaurant_id: string;
+                      name: string;
+                      veg_type: "veg" | "egg" | "nonveg";
+                      jain_friendly: boolean;
+                      spice_level: number;
+                      allergens: string[];
+                      price: number;
+                      prep_minutes: number;
+                    }>;
+                  }>)
+                : [];
+              const cards: AgentDishCard[] = [];
+              for (const r of rests) {
+                for (const d of (r.dishes ?? []).slice(0, 2)) {
+                  if (cards.length >= 6) break;
+                  cards.push({
+                    id: d.id,
+                    restaurant_id: r.id,
+                    restaurant_name: r.name,
+                    cuisine: r.cuisine,
+                    rating: r.rating,
+                    eta_minutes: r.eta_minutes,
+                    name: d.name,
+                    veg_type: d.veg_type,
+                    jain_friendly: d.jain_friendly,
+                    spice_level: d.spice_level,
+                    allergens: d.allergens,
+                    price: d.price,
+                    prep_minutes: d.prep_minutes,
+                  });
+                }
+              }
+              if (cards.length > 0) {
+                params.emit({ type: "dishes", data: cards });
+              }
+            } else if (name === "get_menu") {
+              const r = parsed.restaurant as {
+                id: string;
+                name: string;
+                cuisine: string;
+                rating: number;
+                eta_minutes?: number;
+              } | undefined;
+              const menuDishes = Array.isArray(parsed.dishes)
+                ? (parsed.dishes as Array<{
+                    id: string;
+                    name: string;
+                    veg_type: "veg" | "egg" | "nonveg";
+                    jain_friendly: boolean;
+                    spice_level: number;
+                    allergens: string[];
+                    price: number;
+                    prep_minutes: number;
+                  }>)
+                : [];
+              if (r && menuDishes.length > 0) {
+                params.emit({
+                  type: "dishes",
+                  data: menuDishes.slice(0, 6).map((d) => ({
+                    id: d.id,
+                    restaurant_id: r.id,
+                    restaurant_name: r.name,
+                    cuisine: r.cuisine,
+                    rating: r.rating,
+                    eta_minutes: r.eta_minutes,
+                    name: d.name,
+                    veg_type: d.veg_type,
+                    jain_friendly: d.jain_friendly,
+                    spice_level: d.spice_level,
+                    allergens: d.allergens,
+                    price: d.price,
+                    prep_minutes: d.prep_minutes,
+                  })),
+                });
+              }
+            } else if (name === "add_to_cart") {
               if (typeof safeInput.dish_id === "string") {
                 nextState.last_dish_id = safeInput.dish_id;
               }

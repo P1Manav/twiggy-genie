@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { AlertTriangle } from "lucide-react";
+import { AppHeader } from "@/components/AppHeader";
+import { RouteTracker } from "@/components/MenuPrimitives";
 
 interface OrderSummary {
   order_id: string;
@@ -13,14 +16,6 @@ interface OrderSummary {
   created_at: string;
   items: Array<{ dish_id: string; name: string; quantity: number; price: number }>;
 }
-
-const STAGES = [
-  "PLACED",
-  "ACCEPTED",
-  "PREPARING",
-  "OUT_FOR_DELIVERY",
-  "DELIVERED",
-] as const;
 
 export default function OrdersPage() {
   const [orders, setOrders] = useState<OrderSummary[]>([]);
@@ -34,7 +29,7 @@ export default function OrdersPage() {
     setError(null);
     const res = await fetch("/api/orders");
     if (res.status === 401) {
-      setError("Please log in to view your orders.");
+      setError("Sign in to view your orders.");
       setLoading(false);
       return;
     }
@@ -56,7 +51,7 @@ export default function OrdersPage() {
       .then(async (res) => {
         if (!active) return;
         if (res.status === 401) {
-          setError("Please log in to view your orders.");
+          setError("Sign in to view your orders.");
           setLoading(false);
           return;
         }
@@ -115,161 +110,129 @@ export default function OrdersPage() {
   }
 
   const active = orders.find((o) => o.order_id === selectedId) ?? null;
-  const activeStageIndex = active
-    ? STAGES.indexOf((liveStatus ?? active.status) as (typeof STAGES)[number])
-    : -1;
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 px-5 py-8">
-      <header className="flex items-center gap-4 border-b border-stone-200 pb-4">
-        <Link href="/" className="text-lg font-semibold text-stone-900">
-          Twiggy Genie
-        </Link>
-        <nav className="flex gap-3 text-sm text-stone-600">
-          <Link href="/" className="hover:text-stone-900">
-            Chat
-          </Link>
-          <Link href="/orders" className="font-medium text-stone-900">
+    <div className="min-h-screen bg-paper text-ink">
+      <AppHeader authed={error !== "Sign in to view your orders."} />
+
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+        <div>
+          <h1 className="font-serif text-[36px] leading-tight tracking-[-0.02em] text-ink">
             Orders
-          </Link>
-          <Link href="/settings" className="hover:text-stone-900">
-            Settings
-          </Link>
-        </nav>
-      </header>
-
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          {error}{" "}
-          <Link href="/login" className="underline">
-            Log in
-          </Link>
+          </h1>
+          <p className="mt-1 text-[14px] text-ink-secondary">
+            Live order updates stream automatically over SSE as each kitchen stage advances.
+          </p>
         </div>
-      )}
 
-      {loading ? (
-        <p className="text-sm text-stone-500">Loading orders...</p>
-      ) : orders.length === 0 ? (
-        <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-600">
-          No orders yet. Start in{" "}
-          <Link href="/" className="font-medium text-stone-900 underline">
-            Genie chat
-          </Link>
-          .
-        </div>
-      ) : (
-        <div className="grid gap-6 md:grid-cols-5">
-          <div className="space-y-2 md:col-span-2">
-            {orders.map((o) => (
-              <button
-                key={o.order_id}
-                type="button"
-                onClick={() => {
-                  setSelectedId(o.order_id);
-                  setLiveStatus(o.status);
-                }}
-                className={`w-full rounded-xl border p-3.5 text-left transition ${
-                  o.order_id === selectedId
-                    ? "border-stone-900 bg-white shadow-xs"
-                    : "border-stone-200 bg-white/70 hover:border-stone-400"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-stone-900">
-                    {o.restaurant_name}
-                  </span>
-                  <span className="rounded bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-700">
-                    {o.order_id === selectedId && liveStatus ? liveStatus : o.status}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-stone-500">
-                  ₹{o.total} · {o.items.length} item(s) · ETA {o.eta_minutes}m
-                </p>
-              </button>
-            ))}
+        {error && (
+          <div className="flex items-start gap-2 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-[13px] text-danger">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} />
+            <span>
+              {error}{" "}
+              <Link href="/login" className="font-medium underline">
+                Sign in
+              </Link>
+            </span>
           </div>
+        )}
 
-          {active && (
-            <section className="space-y-4 rounded-xl border border-stone-200 bg-white p-5 md:col-span-3">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h1 className="text-lg font-semibold text-stone-900">
-                    {active.restaurant_name}
-                  </h1>
-                  <p className="font-mono text-xs text-stone-500">{active.order_id}</p>
-                </div>
-                {(liveStatus ?? active.status) === "PLACED" ||
-                (liveStatus ?? active.status) === "ACCEPTED" ? (
+        {loading ? (
+          <p className="text-[14px] text-ink-muted">Loading orders</p>
+        ) : orders.length === 0 ? (
+          <div className="rounded-2xl border border-line bg-surface p-10 text-center text-[14px] text-ink-secondary">
+            No orders yet. Start in{" "}
+            <Link href="/" className="font-medium text-ink underline underline-offset-2">
+              Concierge
+            </Link>
+            .
+          </div>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-12">
+            <div className="space-y-2 md:col-span-5">
+              {orders.map((o) => {
+                const selected = o.order_id === selectedId;
+                const displayStatus = selected && liveStatus ? liveStatus : o.status;
+                return (
                   <button
+                    key={o.order_id}
                     type="button"
-                    onClick={() => cancel(active.order_id)}
-                    className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                    onClick={() => {
+                      setSelectedId(o.order_id);
+                      setLiveStatus(o.status);
+                    }}
+                    className={`w-full rounded-xl border p-4 text-left transition-colors ${
+                      selected
+                        ? "border-ink bg-surface"
+                        : "border-line bg-surface/60 hover:border-line-strong hover:bg-surface"
+                    }`}
                   >
-                    Cancel order
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[14px] font-medium text-ink">
+                        {o.restaurant_name}
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-md px-2 py-0.5 font-mono text-[10px] font-medium ${
+                          displayStatus === "CANCELLED"
+                            ? "bg-danger-soft text-danger"
+                            : displayStatus === "DELIVERED"
+                              ? "bg-ok-soft text-ok"
+                              : "bg-raised text-ink-secondary"
+                        }`}
+                      >
+                        {displayStatus.replaceAll("_", " ")}
+                      </span>
+                    </div>
+                    <p className="mt-1 font-mono text-[12px] text-ink-muted tabular-nums">
+                      ₹{o.total} · {o.items.length} item(s) · {o.eta_minutes}m
+                    </p>
                   </button>
-                ) : null}
-              </div>
+                );
+              })}
+            </div>
 
-              {(liveStatus ?? active.status) === "CANCELLED" ? (
-                <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-                  Order cancelled.
-                </p>
-              ) : (
-                <ol className="flex flex-wrap gap-2">
-                  {STAGES.map((stage, idx) => (
-                    <li
-                      key={stage}
-                      className={`rounded-full px-3 py-1 text-xs font-medium ${
-                        idx <= activeStageIndex
-                          ? "bg-emerald-700 text-white"
-                          : "bg-stone-100 text-stone-500"
-                      }`}
-                    >
-                      {stage.replaceAll("_", " ")}
-                    </li>
-                  ))}
-                </ol>
-              )}
+            {active && (
+              <div className="space-y-4 md:col-span-7">
+                <RouteTracker
+                  orderId={active.order_id}
+                  restaurantName={active.restaurant_name}
+                  status={liveStatus ?? active.status}
+                  etaMinutes={active.eta_minutes}
+                  total={active.total}
+                  timeline={timeline}
+                  onCancel={() => void cancel(active.order_id)}
+                />
 
-              <div className="space-y-1 border-t border-stone-100 pt-3 text-sm">
-                {active.items.map((item) => (
-                  <div key={item.dish_id} className="flex justify-between">
-                    <span className="text-stone-700">
-                      {item.quantity} × {item.name}
-                    </span>
-                    <span className="font-medium text-stone-900">
-                      ₹{item.price * item.quantity}
-                    </span>
-                  </div>
-                ))}
-                <div className="flex justify-between border-t border-stone-100 pt-2 font-semibold">
-                  <span>Total</span>
-                  <span>₹{active.total}</span>
-                </div>
-                <p className="pt-1 text-xs text-stone-500">
-                  Delivering to: {active.address}
-                </p>
-              </div>
-
-              {timeline.length > 0 && (
-                <div className="border-t border-stone-100 pt-3">
-                  <p className="mb-1.5 text-xs font-medium text-stone-500">
-                    Live timeline
-                  </p>
-                  <ul className="space-y-1 text-xs text-stone-600">
-                    {timeline.map((ev, idx) => (
-                      <li key={idx} className="flex justify-between">
-                        <span>{ev.to}</span>
-                        <span>{new Date(ev.at).toLocaleTimeString()}</span>
+                <section className="rounded-2xl border border-line bg-surface p-5 text-[13px]">
+                  <h2 className="text-[14px] font-medium text-ink">Order summary</h2>
+                  <ul className="mt-3 space-y-2 border-t border-line pt-3">
+                    {active.items.map((item) => (
+                      <li key={item.dish_id} className="flex justify-between gap-4">
+                        <span className="text-ink-secondary">
+                          <span className="font-mono text-ink tabular-nums">
+                            {item.quantity}×
+                          </span>{" "}
+                          {item.name}
+                        </span>
+                        <span className="font-mono font-medium text-ink tabular-nums">
+                          ₹{item.price * item.quantity}
+                        </span>
                       </li>
                     ))}
+                    <li className="flex justify-between border-t border-line pt-2.5 text-[14px] font-medium text-ink">
+                      <span>Total</span>
+                      <span className="font-mono tabular-nums">₹{active.total}</span>
+                    </li>
                   </ul>
-                </div>
-              )}
-            </section>
-          )}
-        </div>
-      )}
-    </main>
+                  <p className="mt-3 text-[12px] text-ink-muted">
+                    Delivering to {active.address}
+                  </p>
+                </section>
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
   );
 }

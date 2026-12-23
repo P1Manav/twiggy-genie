@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { AlertTriangle } from "lucide-react";
+import { BrandMark } from "@/components/AppHeader";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"] as const;
@@ -82,30 +84,30 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5 py-12">
-      <div className="mb-6 flex items-center justify-between">
-        <Link href="/" className="text-lg font-semibold text-stone-900">
-          Twiggy Genie
+    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center bg-paper px-5 py-12 text-ink">
+      <div className="mb-8 flex items-center justify-between">
+        <Link href="/">
+          <BrandMark />
         </Link>
-        <div className="flex rounded-lg border border-stone-200 bg-white p-0.5 text-sm">
+        <div className="flex rounded-lg border border-line bg-surface p-0.5 text-[13px]">
           <button
             type="button"
             onClick={() => setMode("login")}
-            className={`rounded-md px-3 py-1 font-medium transition ${
+            className={`h-7 rounded-md px-3 font-medium transition-colors ${
               mode === "login"
-                ? "bg-stone-900 text-white"
-                : "text-stone-600 hover:text-stone-900"
+                ? "bg-ink text-paper"
+                : "text-ink-secondary hover:text-ink"
             }`}
           >
-            Log in
+            Sign in
           </button>
           <button
             type="button"
             onClick={() => setMode("signup")}
-            className={`rounded-md px-3 py-1 font-medium transition ${
+            className={`h-7 rounded-md px-3 font-medium transition-colors ${
               mode === "signup"
-                ? "bg-stone-900 text-white"
-                : "text-stone-600 hover:text-stone-900"
+                ? "bg-ink text-paper"
+                : "text-ink-secondary hover:text-ink"
             }`}
           >
             Sign up
@@ -115,14 +117,14 @@ export default function LoginPage() {
 
       <form
         onSubmit={onSubmit}
-        className="space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-xs"
+        className="animate-rise space-y-4 rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(31,27,22,0.05)]"
       >
-        <h1 className="text-xl font-semibold text-stone-900">
-          {mode === "login" ? "Welcome back" : "Create your account"}
+        <h1 className="font-serif text-[32px] leading-tight tracking-[-0.02em] text-ink">
+          {mode === "login" ? "Sign in" : "Create account"}
         </h1>
 
-        <div className="space-y-1">
-          <label className="block text-sm font-medium text-stone-700" htmlFor="email">
+        <div className="space-y-1.5">
+          <label className="block text-[13px] font-medium text-ink-secondary" htmlFor="email">
             Email
           </label>
           <input
@@ -131,12 +133,12 @@ export default function LoginPage() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-stone-900 focus:outline-none"
+            className="h-10 w-full rounded-lg border border-line-strong bg-paper px-3 text-[14px] text-ink focus:border-ink focus:outline-none"
           />
         </div>
 
-        <div className="space-y-1">
-          <label className="block text-sm font-medium text-stone-700" htmlFor="password">
+        <div className="space-y-1.5">
+          <label className="block text-[13px] font-medium text-ink-secondary" htmlFor="password">
             Password
           </label>
           <input
@@ -146,22 +148,22 @@ export default function LoginPage() {
             minLength={6}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-stone-900 focus:outline-none"
+            className="h-10 w-full rounded-lg border border-line-strong bg-paper px-3 text-[14px] text-ink focus:border-ink focus:outline-none"
           />
         </div>
 
         {mode === "signup" && (
           <>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-stone-700" htmlFor="city">
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div className="space-y-1.5">
+                <label className="block text-[13px] font-medium text-ink-secondary" htmlFor="city">
                   City
                 </label>
                 <select
                   id="city"
                   value={city}
                   onChange={(e) => setCity(e.target.value as (typeof CITIES)[number])}
-                  className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-sm"
+                  className="h-10 w-full rounded-lg border border-line-strong bg-paper px-2.5 text-[14px] text-ink"
                 >
                   {CITIES.map((c) => (
                     <option key={c} value={c}>
@@ -170,15 +172,15 @@ export default function LoginPage() {
                   ))}
                 </select>
               </div>
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-stone-700" htmlFor="diet">
+              <div className="space-y-1.5">
+                <label className="block text-[13px] font-medium text-ink-secondary" htmlFor="diet">
                   Diet
                 </label>
                 <select
                   id="diet"
                   value={diet}
                   onChange={(e) => setDiet(e.target.value as (typeof DIETS)[number])}
-                  className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-sm"
+                  className="h-10 w-full rounded-lg border border-line-strong bg-paper px-2.5 text-[14px] text-ink"
                 >
                   {DIETS.map((d) => (
                     <option key={d} value={d}>
@@ -189,9 +191,9 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="block text-sm font-medium text-stone-700" htmlFor="budget">
-                Default per-order budget (₹)
+            <div className="space-y-1.5">
+              <label className="block text-[13px] font-medium text-ink-secondary" htmlFor="budget">
+                Default budget (₹)
               </label>
               <input
                 id="budget"
@@ -200,13 +202,13 @@ export default function LoginPage() {
                 max={100000}
                 value={budget}
                 onChange={(e) => setBudget(Number(e.target.value) || 500)}
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="h-10 w-full rounded-lg border border-line-strong bg-paper px-3 font-mono text-[14px] text-ink tabular-nums"
               />
             </div>
 
-            <div className="space-y-1.5">
-              <span className="block text-sm font-medium text-stone-700">
-                Allergens (hard-blocked in code)
+            <div className="space-y-2">
+              <span className="block text-[13px] font-medium text-ink-secondary">
+                Allergens blocked in server code
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {ALLERGEN_OPTIONS.map((a) => {
@@ -216,10 +218,10 @@ export default function LoginPage() {
                       key={a}
                       type="button"
                       onClick={() => toggleAllergen(a)}
-                      className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                      className={`h-7 rounded-md border px-2.5 font-mono text-[12px] transition-colors ${
                         active
-                          ? "border-red-700 bg-red-700 text-white"
-                          : "border-stone-300 bg-white text-stone-700 hover:border-stone-500"
+                          ? "border-danger bg-danger text-paper"
+                          : "border-line-strong bg-paper text-ink-secondary hover:border-ink"
                       }`}
                     >
                       {a}
@@ -232,17 +234,18 @@ export default function LoginPage() {
         )}
 
         {error && (
-          <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-            {error}
-          </p>
+          <div className="flex items-start gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-[13px] text-danger">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} />
+            <span>{error}</span>
+          </div>
         )}
 
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-lg bg-stone-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-stone-800 disabled:opacity-50"
+          className="h-10 w-full rounded-xl bg-accent px-4 text-[14px] font-medium text-paper transition-colors hover:bg-accent-hover disabled:opacity-50"
         >
-          {busy ? "Working..." : mode === "login" ? "Log in" : "Create account"}
+          {busy ? "Working" : mode === "login" ? "Sign in" : "Create account"}
         </button>
       </form>
     </main>

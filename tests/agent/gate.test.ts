@@ -4,11 +4,31 @@ import { LLM_ALLOWED_TOOLS } from "@/agent/loop";
 import { buildSystemPrompt } from "@/agent/prompt";
 
 describe("confirmation gate & fast paths", () => {
-  it("accepts strict affirmative replies only when confirmation is pending", () => {
+  it("accepts strict affirmative replies including Hinglish only when pending", () => {
     expect(classifyFastPath("yes", true)).toBe("confirm");
     expect(classifyFastPath("Confirm!", true)).toBe("confirm");
     expect(classifyFastPath("haan", true)).toBe("confirm");
+    expect(classifyFastPath("pakka", true)).toBe("confirm");
+    expect(classifyFastPath("theek hai", true)).toBe("confirm");
     expect(classifyFastPath("yes", false)).toBe("agent");
+  });
+
+  it("routes 'my usual' preference memory requests without LLM", () => {
+    expect(classifyFastPath("my usual", false)).toBe("usual");
+    expect(classifyFastPath("order my usual from Chaat Hub 1", false)).toBe("usual");
+    expect(classifyFastPath("mera usual", false)).toBe("usual");
+  });
+
+  it("extracts Hinglish constraints monotonically", () => {
+    const s = extractTightenedState(
+      "300 ke andar veg, bina peanut",
+      "nonveg",
+      [],
+      { extra_allergens: [] },
+    );
+    expect(s.max_total).toBe(300);
+    expect(s.stricter_diet).toBe("veg");
+    expect(s.extra_allergens).toContain("peanut");
   });
 
   it("rejects compound edits as confirmations", () => {

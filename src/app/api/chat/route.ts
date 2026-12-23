@@ -48,7 +48,7 @@ const chatBodySchema = z.object({
     .default([]),
   state: sessionStateSchema.optional(),
   action: z
-    .enum(["confirm_order", "acknowledge_high_value", "track", "cancel"])
+    .enum(["confirm_order", "acknowledge_high_value", "track", "cancel", "usual"])
     .optional(),
   confirmation_id: z.string().optional(),
   order_id: z.string().optional(),
@@ -155,6 +155,19 @@ export async function POST(req: Request) {
             sessionId,
             action: fastPath,
             orderId: parsed.data.order_id,
+            emit,
+          });
+          return;
+        }
+
+        if (fastPath === "usual") {
+          const m = /from\s+(.+)$/i.exec(lastUser.content.trim());
+          await runDirectConfirmOrAction({
+            userId: user.userId,
+            sessionId,
+            action: "usual",
+            restaurantQuery: m?.[1]?.replace(/[.!?]+$/, "").trim(),
+            maxTotal: tightenedState.max_total,
             emit,
           });
           return;

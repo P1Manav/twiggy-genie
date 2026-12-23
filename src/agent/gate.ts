@@ -7,7 +7,7 @@ import {
 } from "@/core";
 import type { SessionState } from "./prompt";
 
-export type FastPathKind = "confirm" | "cancel" | "track" | "agent";
+export type FastPathKind = "confirm" | "cancel" | "track" | "usual" | "agent";
 
 const STRICT_YES_SET = new Set([
   "yes",
@@ -20,11 +20,15 @@ const STRICT_YES_SET = new Set([
   "haan",
   "ha",
   "han",
+  "pakka",
+  "theek hai",
   "ok confirm",
   "yes confirm",
   "confirm order",
   "place order",
   "place the order",
+  "order kar do",
+  "kar do",
   "go ahead",
   "sure confirm",
 ]);
@@ -67,9 +71,22 @@ export function classifyFastPath(
     norm === "track order" ||
     norm === "track my order" ||
     norm === "order status" ||
-    norm === "where is my order"
+    norm === "where is my order" ||
+    norm === "order kaha hai"
   ) {
     return "track";
+  }
+
+  if (
+    norm === "my usual" ||
+    norm === "order my usual" ||
+    norm === "same as last time" ||
+    norm === "repeat last order" ||
+    norm === "mera usual" ||
+    norm.startsWith("my usual from ") ||
+    norm.startsWith("order my usual from ")
+  ) {
+    return "usual";
   }
 
   return "agent";
@@ -98,23 +115,24 @@ export function extractTightenedState(
 
   const extraAllergens: string[] = [];
   const allergenPatterns: Array<[RegExp, string]> = [
-    [/\b(no|without|allergic to|free)\s+(?:any\s+)?peanuts?\b|\bpeanut[\s-]?free\b/, "peanut"],
-    [/\b(no|without|allergic to|free)\s+(?:any\s+)?(?:tree\s+)?nuts?\b|\bnut[\s-]?free\b/, "tree_nut"],
-    [/\b(no|without|allergic to|free)\s+(?:any\s+)?gluten\b|\bgluten[\s-]?free\b/, "gluten"],
-    [/\b(no|without|allergic to|free)\s+(?:any\s+)?dairy\b|\bdairy[\s-]?free\b|\blactose[\s-]?free\b/, "dairy"],
-    [/\b(no|without|allergic to|free)\s+(?:any\s+)?soya?\b|\bsoy[\s-]?free\b/, "soy"],
-    [/\b(no|without|allergic to|free)\s+(?:any\s+)?eggs?\b|\begg[\s-]?free\b/, "egg"],
-    [/\b(no|without|allergic to|free)\s+(?:any\s+)?shellfish\b|\bshellfish[\s-]?free\b/, "shellfish"],
-    [/\b(no|without|allergic to|free)\s+(?:any\s+)?fish\b|\bfish[\s-]?free\b/, "fish"],
+    [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?peanuts?\b|\bpeanut[\s-]?free\b/, "peanut"],
+    [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?(?:tree\s+)?nuts?\b|\bnut[\s-]?free\b/, "tree_nut"],
+    [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?gluten\b|\bgluten[\s-]?free\b/, "gluten"],
+    [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?dairy\b|\bdairy[\s-]?free\b|\blactose[\s-]?free\b/, "dairy"],
+    [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?soya?\b|\bsoy[\s-]?free\b/, "soy"],
+    [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?eggs?\b|\begg[\s-]?free\b|\bbina anda\b/, "egg"],
+    [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?shellfish\b|\bshellfish[\s-]?free\b/, "shellfish"],
+    [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?fish\b|\bfish[\s-]?free\b|\bbina machli\b/, "fish"],
   ];
   for (const [re, name] of allergenPatterns) {
     if (re.test(lower)) extraAllergens.push(name);
   }
 
   let requestedMaxTotal: number | undefined;
-  const maxMatch = /\b(?:under|below|max(?:imum)?|within|at most|less than|budget(?: of)?)\s*(?:₹|rs\.?|inr)?\s*(\d{2,6})\b/i.exec(
-    lower,
-  );
+  const maxMatch =
+    /\b(?:under|below|max(?:imum)?|within|at most|less than|budget(?: of)?)\s*(?:₹|rs\.?|inr)?\s*(\d{2,6})\b/i.exec(
+      lower,
+    ) ?? /\b(\d{2,6})\s*(?:₹|rs\.?|inr)?\s*ke\s*andar\b/i.exec(lower);
   if (maxMatch?.[1]) {
     const val = Number.parseInt(maxMatch[1], 10);
     if (Number.isFinite(val) && val > 0) requestedMaxTotal = val;

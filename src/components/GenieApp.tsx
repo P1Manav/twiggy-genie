@@ -2,6 +2,30 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import {
+  AlertTriangle,
+  ArrowUp,
+  Check,
+  ChevronDown,
+  Copy,
+  History,
+  Mic,
+  MicOff,
+  Minus,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  ShoppingBag,
+  Terminal,
+} from "lucide-react";
+import { AppHeader } from "./AppHeader";
+import {
+  DishCard,
+  RouteTracker,
+  SpiceMeter,
+  VegMark,
+  type DishCardData,
+} from "./MenuPrimitives";
 
 interface ToolTraceItem {
   name: string;
@@ -17,6 +41,7 @@ interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  dishes?: DishCardData[];
   tools?: ToolTraceItem[];
   meta?: { model?: string; latency_ms?: number; fallback_used?: boolean };
   error?: string;
@@ -45,7 +70,13 @@ interface PreviewData {
   confirmation_id: string | null;
   expires_at: string | null;
   restaurant_name: string;
-  items: Array<{ dish_id: string; name: string; price: number; quantity: number; line_total: number }>;
+  items: Array<{
+    dish_id: string;
+    name: string;
+    price: number;
+    quantity: number;
+    line_total: number;
+  }>;
   total: number;
   address: string;
   eta_minutes: number;
@@ -77,35 +108,162 @@ interface SessionState {
   } | null;
 }
 
-const ORDER_STAGES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
+type SpeechRecognitionCtor = new () => {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
 
-const QUICK_PROMPTS = [
-  "Something spicy under 300 in 30 min",
-  "A light jain lunch",
-  "Something nice",
-  "Track my order",
-];
+function getTimePrompts(): Array<{ label: string; prompt: string }> {
+  const hour = new Date().getHours();
+  if (hour < 11) {
+    return [
+      { label: "Morning South Indian", prompt: "Order something light South Indian under 300" },
+      { label: "Jain breakfast", prompt: "Show Jain breakfast options under 350" },
+      { label: "Spice it up", prompt: "Order something spicy under 300 that arrives in 30 minutes" },
+      { label: "My usual", prompt: "Order my usual" },
+    ];
+  }
+  if (hour < 16) {
+    return [
+      { label: "Spicy under ₹300", prompt: "Order something spicy under 300 that arrives in 30 minutes" },
+      { label: "Light Jain lunch", prompt: "Get me a light jain lunch" },
+      { label: "Kam teekha", prompt: "Show mild dishes under 350" },
+      { label: "My usual", prompt: "Order my usual" },
+    ];
+  }
+  if (hour < 19) {
+    return [
+      { label: "Evening street food", prompt: "Show Street Food options under 250" },
+      { label: "Sweet under ₹200", prompt: "Show desserts under 200" },
+      { label: "Track latest order", prompt: "Track my order" },
+      { label: "My usual", prompt: "Order my usual" },
+    ];
+  }
+  return [
+    { label: "Dinner under ₹350", prompt: "Order a comforting dinner under 350" },
+    { label: "Biryani for two", prompt: "Chicken biryani for two" },
+    { label: "Mild Jain dinner", prompt: "Show mild jain dishes under 350" },
+    { label: "My usual", prompt: "Order my usual" },
+  ];
+}
 
 function makeId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+// Illustrative signed-out product moment using exact menu fields & palette.
+function LandingPreviewMoment() {
+  return (
+    <div className="animate-rise relative space-y-3 rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(31,27,22,0.06)]">
+      <div className="flex items-center justify-between border-b border-line pb-3">
+        <div className="flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full bg-ok" />
+          <span className="text-[13px] font-medium text-ink">
+            Guardrails active
+          </span>
+        </div>
+        <span className="font-mono text-[11px] text-ink-muted">
+          Bengaluru · veg · no peanut
+        </span>
+      </div>
+
+      {/* Request bubble */}
+      <div className="flex justify-end">
+        <p className="max-w-[85%] rounded-xl bg-ink px-3.5 py-2 text-[13px] text-paper">
+          Spicy veg under ₹300, arriving in 30 min
+        </p>
+      </div>
+
+      {/* Printed menu dish card moment */}
+      <div className="rounded-xl border border-line bg-paper p-3.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <VegMark type="veg" />
+              <span className="font-mono text-[11px] text-ink-muted">D0008</span>
+            </div>
+            <p className="text-[14px] font-medium text-ink">
+              Mysore Masala Dosa (Regular)
+            </p>
+            <p className="text-[12px] text-ink-secondary">
+              South Indian · 4.6 rating · peanut free
+            </p>
+          </div>
+          <span className="font-mono text-[15px] font-medium text-ink tabular-nums">
+            ₹272
+          </span>
+        </div>
+        <div className="mt-3 flex items-center justify-between border-t border-line pt-2.5 text-[11px] text-ink-muted">
+          <span className="inline-flex items-center gap-1.5">
+            Spice <SpiceMeter level={4} />
+          </span>
+          <span className="font-mono tabular-nums">19 min ETA</span>
+        </div>
+      </div>
+
+      {/* Signature route line preview */}
+      <div className="rounded-xl border border-line bg-paper p-3.5">
+        <div className="flex items-center justify-between text-[12px]">
+          <span className="font-medium text-ink">Preview bound to cart</span>
+          <span className="font-mono text-[11px] text-accent">10 min TTL</span>
+        </div>
+        <div className="mt-3 flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full bg-accent" />
+          <div className="h-[2px] flex-1 bg-line">
+            <div className="h-full w-2/3 bg-accent" />
+          </div>
+          <span className="h-2 w-2 rounded-full border border-accent bg-surface" />
+        </div>
+        <div className="mt-1.5 flex justify-between font-mono text-[10px] text-ink-muted">
+          <span>PREVIEWED</span>
+          <span>AWAITING YES</span>
+          <span>DELIVERED</span>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function GenieApp() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [statusLine, setStatusLine] = useState<string | null>(null);
   const [authed, setAuthed] = useState<boolean | null>(null);
-  const [profileBadge, setProfileBadge] = useState<string>("");
+  const [profileSummary, setProfileSummary] = useState<string>("");
   const [cart, setCart] = useState<CartData | null>(null);
   const [preview, setPreview] = useState<PreviewData | null>(null);
   const [activeOrder, setActiveOrder] = useState<ActiveOrder | null>(null);
   const [sessionId] = useState(() => makeId());
   const [agentState, setAgentState] = useState<SessionState>({ extra_allergens: [] });
+  const [copiedMcp, setCopiedMcp] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const [quickPrompts, setQuickPrompts] = useState<Array<{ label: string; prompt: string }>>([]);
+  const [cartError, setCartError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const recognitionRef = useRef<InstanceType<SpeechRecognitionCtor> | null>(null);
+
+  useEffect(() => {
+    setQuickPrompts(getTimePrompts());
+    const w = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionCtor;
+      webkitSpeechRecognition?: SpeechRecognitionCtor;
+    };
+    if (w.SpeechRecognition || w.webkitSpeechRecognition) {
+      setSpeechSupported(true);
+    }
+  }, []);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, preview, activeOrder]);
+  }, [messages, preview, activeOrder, statusLine]);
 
   useEffect(() => {
     let active = true;
@@ -121,7 +279,7 @@ export function GenieApp() {
           setAuthed(true);
           const pr = p.profile;
           const al = pr.allergens?.length ? ` · no ${pr.allergens.join(", ")}` : "";
-          setProfileBadge(`${pr.city} · ${pr.diet}${al} · ₹${pr.default_budget}`);
+          setProfileSummary(`${pr.city} · ${pr.diet}${al} · ₹${pr.default_budget}`);
         }
         if (cRes.ok) {
           setCart(await cRes.json());
@@ -159,14 +317,46 @@ export function GenieApp() {
     if (res.ok) setCart(await res.json());
   }
 
+  function toggleVoice() {
+    if (!speechSupported) return;
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+    const w = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionCtor;
+      webkitSpeechRecognition?: SpeechRecognitionCtor;
+    };
+    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Ctor) return;
+    const rec = new Ctor();
+    rec.lang = "en-IN";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = (e) => {
+      const transcript = e.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+      }
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    recognitionRef.current = rec;
+    setListening(true);
+    rec.start();
+  }
+
   async function streamChat(payload: Record<string, unknown>, userBubble?: string) {
     setBusy(true);
+    setStatusLine("Thinking");
+    setCartError(null);
     const assistantId = makeId();
 
     setMessages((prev) => [
       ...prev,
       ...(userBubble ? [{ id: makeId(), role: "user" as const, content: userBubble }] : []),
-      { id: assistantId, role: "assistant" as const, content: "", tools: [] },
+      { id: assistantId, role: "assistant" as const, content: "", tools: [], dishes: [] },
     ]);
 
     try {
@@ -185,7 +375,7 @@ export function GenieApp() {
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
-              ? { ...m, error: "Please log in to chat with Twiggy Genie." }
+              ? { ...m, error: "Sign in to chat with Twiggy Genie." }
               : m,
           ),
         );
@@ -209,11 +399,21 @@ export function GenieApp() {
           if (!line.trim()) continue;
           const ev = JSON.parse(line) as { type: string; data: unknown };
 
-          if (ev.type === "text") {
+          if (ev.type === "status") {
+            setStatusLine(String(ev.data ?? "Working"));
+          } else if (ev.type === "text") {
+            setStatusLine(null);
             const chunk = String(ev.data ?? "");
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === assistantId ? { ...m, content: m.content + chunk } : m,
+              ),
+            );
+          } else if (ev.type === "dishes") {
+            const list = ev.data as DishCardData[];
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId ? { ...m, dishes: list } : m,
               ),
             );
           } else if (ev.type === "tool") {
@@ -254,9 +454,7 @@ export function GenieApp() {
             };
             if (meta.state) setAgentState(meta.state);
             setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantId ? { ...m, meta } : m,
-              ),
+              prev.map((m) => (m.id === assistantId ? { ...m, meta } : m)),
             );
           } else if (ev.type === "error") {
             const err = ev.data as { message?: string };
@@ -283,6 +481,7 @@ export function GenieApp() {
       );
     } finally {
       setBusy(false);
+      setStatusLine(null);
     }
   }
 
@@ -299,7 +498,44 @@ export function GenieApp() {
     await streamChat({ messages: history }, content);
   }
 
+  async function addDishDirect(dish: DishCardData, replaceCart = false) {
+    setCartError(null);
+    const existing = cart?.items.find((i) => i.dish_id === dish.id);
+    const nextQty = (existing?.quantity ?? 0) + 1;
+    const res = await fetch("/api/cart", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        dish_id: dish.id,
+        quantity: nextQty,
+        replace_cart: replaceCart,
+      }),
+    });
+    if (res.ok) {
+      const updated = (await res.json()) as CartData;
+      setCart(updated);
+      setPreview(null);
+      setAgentState((prev) => ({
+        ...prev,
+        last_dish_id: dish.id,
+        last_restaurant_id: dish.restaurant_id,
+        pending_confirmation: null,
+      }));
+      return;
+    }
+    const err = await res.json().catch(() => null);
+    if (err?.error?.code === "DIFFERENT_RESTAURANT" && !replaceCart) {
+      const ok = window.confirm(
+        "Your cart holds dishes from another restaurant. Replace your cart and switch?",
+      );
+      if (ok) await addDishDirect(dish, true);
+      return;
+    }
+    setCartError(err?.error?.message ?? "Could not add dish.");
+  }
+
   async function updateCartItem(dishId: string, quantity: number) {
+    setCartError(null);
     const res = await fetch("/api/cart", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -309,10 +545,14 @@ export function GenieApp() {
       setCart(await res.json());
       setPreview(null);
       setAgentState((prev) => ({ ...prev, pending_confirmation: null }));
+    } else {
+      const err = await res.json().catch(() => null);
+      setCartError(err?.error?.message ?? "Could not update cart.");
     }
   }
 
   async function manualPreview() {
+    setCartError(null);
     const res = await fetch("/api/orders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -333,151 +573,181 @@ export function GenieApp() {
       }));
     } else {
       const err = await res.json().catch(() => null);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: makeId(),
-          role: "assistant",
-          content: "",
-          error: err?.error?.message ?? "Could not preview order.",
-        },
-      ]);
+      setCartError(err?.error?.message ?? "Could not preview order.");
     }
   }
 
-  const stageIdx = activeOrder
-    ? ORDER_STAGES.indexOf(activeOrder.status)
-    : -1;
+  const mcpUrl = "https://twiggy-genie-psi-gray.vercel.app/mcp";
 
-  return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
-      <header className="sticky top-0 z-10 border-b border-stone-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-4">
-            <span className="text-base font-semibold tracking-tight text-stone-900">
-              Twiggy Genie
-            </span>
-            {profileBadge && (
-              <span className="hidden rounded-full bg-stone-100 px-2.5 py-0.5 text-xs text-stone-600 md:inline">
-                {profileBadge}
-              </span>
-            )}
-          </div>
-          <nav className="flex items-center gap-4 text-sm text-stone-600">
-            <Link href="/orders" className="hover:text-stone-900">
-              Orders
-            </Link>
-            <Link href="/settings" className="hover:text-stone-900">
-              Settings
-            </Link>
-            {authed === false && (
+  function copyMcpUrl() {
+    void navigator.clipboard.writeText(mcpUrl).then(() => {
+      setCopiedMcp(true);
+      setTimeout(() => setCopiedMcp(false), 1800);
+    });
+  }
+
+  // Signed-out editorial landing view (asymmetric split, calm rice-paper space, real product moment)
+  if (authed === false) {
+    return (
+      <div className="min-h-screen bg-paper text-ink">
+        <AppHeader authed={false} />
+        <main className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-16 lg:min-h-[calc(100vh-56px)] lg:grid-cols-12 lg:py-12">
+          <div className="animate-rise space-y-6 lg:col-span-6">
+            <h1 className="font-serif text-[44px] leading-[1.04] tracking-[-0.02em] text-ink sm:text-[64px]">
+              Order safely, in plain words
+            </h1>
+            <p className="max-w-lg text-[16px] leading-[1.6] text-ink-secondary">
+              Describe what you want to eat from Twiggy or any MCP client. Diet,
+              allergen, budget, and confirmation checks run in server code on
+              every step before anything is placed.
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
                 href="/login"
-                className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-stone-800"
+                className="inline-flex h-11 items-center rounded-xl bg-accent px-5 text-[14px] font-medium text-paper transition-colors hover:bg-accent-hover"
               >
-                Log in
+                Sign in to order
               </Link>
-            )}
-          </nav>
-        </div>
-      </header>
-
-      <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
-        {/* Chat column */}
-        <section className="flex min-h-[72vh] flex-col rounded-xl border border-stone-200 bg-white lg:col-span-8">
-          {authed === false ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-              <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
-                Safe food ordering over MCP
-              </h1>
-              <p className="max-w-md text-sm leading-relaxed text-stone-600">
-                Sign in to order with diet, allergen, budget, and confirmation
-                guardrails enforced in server code — or connect any MCP client
-                to <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs">/mcp</code>.
-              </p>
               <Link
-                href="/login"
-                className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-800"
+                href="/settings"
+                className="inline-flex h-11 items-center rounded-xl border border-line-strong bg-surface px-5 text-[14px] font-medium text-ink transition-colors hover:bg-raised"
               >
-                Log in or sign up
+                Connect MCP client
               </Link>
             </div>
-          ) : (
-            <>
-              <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
-                {messages.length === 0 && (
-                  <div className="space-y-4 py-8 text-center">
-                    <h1 className="text-xl font-semibold text-stone-900">
-                      What are you craving?
-                    </h1>
-                    <p className="mx-auto max-w-md text-sm text-stone-500">
-                      Every search, cart edit, and checkout runs your diet and
-                      allergen rules in server code before anything is ordered.
-                    </p>
-                    <div className="flex flex-wrap justify-center gap-2 pt-2">
-                      {QUICK_PROMPTS.map((q) => (
-                        <button
-                          key={q}
-                          type="button"
-                          onClick={() => void onSend(q)}
-                          className="rounded-full border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs text-stone-700 hover:border-stone-400 hover:bg-white"
-                        >
-                          {q}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
+            <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-line pt-6 font-mono text-[12px] text-ink-muted tabular-nums">
+              <span>6 Indian cities</span>
+              <span>120 restaurants</span>
+              <span>3,000 dishes</span>
+              <span>8 MCP tools</span>
+            </div>
+          </div>
 
-                {messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`flex flex-col ${
-                      m.role === "user" ? "items-end" : "items-start"
-                    }`}
-                  >
-                    <div
-                      className={`max-w-[85%] rounded-xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
-                        m.role === "user"
-                          ? "bg-stone-900 text-white"
-                          : "border border-stone-200 bg-stone-50 text-stone-900"
-                      }`}
+          <div className="lg:col-span-6">
+            <LandingPreviewMoment />
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-paper text-ink">
+      <AppHeader authed={authed} profileSummary={profileSummary} />
+
+      <main className="mx-auto grid w-full max-w-[1440px] flex-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
+        {/* Conversation column */}
+        <section className="flex min-h-[calc(100vh-120px)] flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:col-span-8">
+          <div className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
+            {messages.length === 0 && (
+              <div className="mx-auto flex max-w-xl flex-col items-start justify-center py-12 sm:py-16">
+                <h1 className="font-serif text-[38px] leading-[1.08] tracking-[-0.02em] text-ink sm:text-[46px]">
+                  What are you in the mood for
+                </h1>
+                <p className="mt-3 text-[15px] leading-[1.55] text-ink-secondary">
+                  Ask in English or Hinglish. Your diet, allergens, city, and
+                  budget guardrails apply automatically on every search, edit,
+                  and checkout.
+                </p>
+
+                <div className="mt-8 grid w-full gap-2 sm:grid-cols-2">
+                  {quickPrompts.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => void onSend(item.prompt)}
+                      className="flex flex-col items-start rounded-xl border border-line bg-paper p-3.5 text-left transition-colors hover:border-line-strong hover:bg-raised/60"
                     >
-                      {m.content || (m.error ? "" : busy ? "Thinking..." : "")}
-                      {m.error && (
-                        <p className="text-red-700">{m.error}</p>
-                      )}
-                    </div>
+                      <span className="text-[13px] font-medium text-ink">
+                        {item.label}
+                      </span>
+                      <span className="mt-0.5 line-clamp-1 text-[12px] text-ink-muted">
+                        {item.prompt}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
-                    {m.role === "assistant" && m.tools && m.tools.length > 0 && (
-                      <details className="mt-1.5 max-w-[85%] rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-600">
-                        <summary className="cursor-pointer select-none font-medium text-stone-700">
-                          Tool trace ({m.tools.length})
-                          {m.meta?.model ? ` · ${m.meta.model}` : ""}
-                          {m.meta?.latency_ms ? ` · ${m.meta.latency_ms}ms` : ""}
+            {messages.map((m) => (
+              <div
+                key={m.id}
+                className={`animate-rise flex flex-col ${
+                  m.role === "user" ? "items-end" : "items-start"
+                }`}
+              >
+                {m.role === "user" ? (
+                  <div className="max-w-[80%] rounded-2xl bg-ink px-4 py-2.5 text-[14px] leading-relaxed text-paper">
+                    {m.content}
+                  </div>
+                ) : (
+                  <div className="w-full max-w-[92%] space-y-3">
+                    {(m.content || m.error) && (
+                      <div className="text-[14px] leading-[1.6] text-ink whitespace-pre-wrap">
+                        {m.content}
+                        {m.error && (
+                          <div className="mt-1 flex items-start gap-2 rounded-xl border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-[13px] text-danger">
+                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} />
+                            <span>{m.error}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Real interactive dish cards from verified MCP tool results */}
+                    {m.dishes && m.dishes.length > 0 && (
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        {m.dishes.map((d) => (
+                          <DishCard
+                            key={d.id}
+                            dish={d}
+                            busy={busy}
+                            onAdd={(selected) => void addDishDirect(selected)}
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Quiet collapsible tool trace */}
+                    {m.tools && m.tools.length > 0 && (
+                      <details className="group rounded-lg border border-line bg-paper px-3 py-2 text-[12px] text-ink-secondary">
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 select-none">
+                          <span className="inline-flex items-center gap-2 font-mono text-[11px] text-ink-muted">
+                            <Terminal className="h-3.5 w-3.5" strokeWidth={1.6} />
+                            <span>
+                              {m.tools.length} tool {m.tools.length === 1 ? "call" : "calls"}
+                              {m.meta?.model ? ` · ${m.meta.model}` : ""}
+                              {m.meta?.latency_ms ? ` · ${m.meta.latency_ms}ms` : ""}
+                            </span>
+                          </span>
+                          <ChevronDown
+                            className="h-3.5 w-3.5 text-ink-muted transition-transform group-open:rotate-180"
+                            strokeWidth={1.6}
+                          />
                         </summary>
-                        <ul className="mt-2 space-y-1.5 border-t border-stone-100 pt-2">
+                        <ul className="mt-2.5 space-y-2 border-t border-line pt-2.5">
                           {m.tools.map((t, i) => (
                             <li key={i} className="space-y-0.5 font-mono text-[11px]">
                               <div className="flex items-center gap-2">
                                 <span
                                   className={
-                                    t.ok ? "text-emerald-700" : "text-red-700"
+                                    t.ok
+                                      ? "font-medium text-ok"
+                                      : "font-medium text-danger"
                                   }
                                 >
                                   {t.ok ? "OK" : t.error_code ?? "ERR"}
                                 </span>
-                                <span className="font-semibold text-stone-900">
-                                  {t.name}
-                                </span>
+                                <span className="font-medium text-ink">{t.name}</span>
                                 {t.duration_ms !== undefined && (
-                                  <span className="text-stone-400">
+                                  <span className="text-ink-muted tabular-nums">
                                     {t.duration_ms}ms
                                   </span>
                                 )}
                               </div>
                               {t.args && (
-                                <p className="truncate text-stone-500">
+                                <p className="truncate text-ink-muted">
                                   {JSON.stringify(t.args)}
                                 </p>
                               )}
@@ -487,209 +757,257 @@ export function GenieApp() {
                       </details>
                     )}
                   </div>
-                ))}
+                )}
+              </div>
+            ))}
 
-                {/* Confirmation card (human-in-the-loop gate) */}
-                {preview && (
-                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm">
-                    <p className="font-semibold text-amber-950">
+            {busy && statusLine && (
+              <div className="inline-flex items-center gap-2 font-mono text-[12px] text-ink-muted">
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" strokeWidth={1.6} />
+                <span>{statusLine}</span>
+              </div>
+            )}
+
+            {/* Printed-receipt Confirmation Card (human-in-the-loop gate) */}
+            {preview && (
+              <div className="animate-rise rounded-2xl border border-warn/30 bg-warn-soft p-5 text-[14px]">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[15px] font-medium text-ink">
                       {preview.status === "needs_high_value_confirmation"
-                        ? `High-value order check (over ₹${preview.threshold ?? 2000})`
+                        ? `Confirm high-value total above ₹${preview.threshold ?? 2000}`
                         : "Confirm your order"}
                     </p>
-                    <p className="mt-0.5 text-xs text-amber-900/80">
-                      {preview.restaurant_name} · ETA ~{preview.eta_minutes} min ·{" "}
+                    <p className="mt-0.5 text-[12px] text-ink-secondary">
+                      {preview.restaurant_name} · {preview.eta_minutes} min ETA ·{" "}
                       {preview.address}
                     </p>
-                    <ul className="mt-3 space-y-1 border-t border-amber-200 pt-2 text-xs">
-                      {preview.items.map((item) => (
-                        <li key={item.dish_id} className="flex justify-between">
-                          <span>
-                            {item.quantity} × {item.name}
-                          </span>
-                          <span className="font-medium">₹{item.line_total}</span>
-                        </li>
-                      ))}
-                      <li className="flex justify-between border-t border-amber-200 pt-1.5 text-sm font-semibold">
-                        <span>Total</span>
-                        <span>₹{preview.total}</span>
-                      </li>
-                    </ul>
-                    {preview.warnings.length > 0 && (
-                      <ul className="mt-2 list-disc pl-4 text-xs text-amber-900">
-                        {preview.warnings.map((w, idx) => (
-                          <li key={idx}>{w}</li>
-                        ))}
-                      </ul>
-                    )}
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {preview.status === "needs_high_value_confirmation" ? (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void streamChat({ action: "acknowledge_high_value" })
-                          }
-                          className="rounded-lg bg-amber-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-amber-800 disabled:opacity-50"
-                        >
-                          Yes, I acknowledge ₹{preview.total}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={busy || !preview.confirmation_id}
-                          onClick={() =>
-                            void streamChat({
-                              action: "confirm_order",
-                              confirmation_id: preview.confirmation_id,
-                            })
-                          }
-                          className="rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
-                        >
-                          Confirm & place order (₹{preview.total})
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setPreview(null)}
-                        className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-medium text-amber-900 hover:bg-amber-100"
-                      >
-                        Not yet
-                      </button>
-                    </div>
                   </div>
+                  {preview.confirmation_id && (
+                    <span className="font-mono text-[11px] text-warn">
+                      10 min TTL
+                    </span>
+                  )}
+                </div>
+
+                <ul className="mt-4 space-y-1.5 border-t border-warn/20 pt-3 text-[13px]">
+                  {preview.items.map((item) => (
+                    <li key={item.dish_id} className="flex justify-between gap-4">
+                      <span className="text-ink">
+                        <span className="font-mono text-ink-secondary tabular-nums">
+                          {item.quantity}×
+                        </span>{" "}
+                        {item.name}
+                      </span>
+                      <span className="font-mono font-medium text-ink tabular-nums">
+                        ₹{item.line_total}
+                      </span>
+                    </li>
+                  ))}
+                  <li className="flex justify-between border-t border-warn/20 pt-2 text-[15px] font-medium">
+                    <span>Total</span>
+                    <span className="font-mono tabular-nums">₹{preview.total}</span>
+                  </li>
+                </ul>
+
+                {preview.warnings.length > 0 && (
+                  <ul className="mt-3 space-y-1 border-t border-warn/20 pt-2.5 text-[12px] text-warn">
+                    {preview.warnings.map((w, idx) => (
+                      <li key={idx}>{w}</li>
+                    ))}
+                  </ul>
                 )}
 
-                {/* G3: Live order tracking card */}
-                {activeOrder && (
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
-                    <div className="flex items-center justify-between">
-                      <p className="font-semibold text-emerald-950">
-                        {activeOrder.restaurant_name} · {activeOrder.status}
-                      </p>
-                      <span className="font-mono text-xs text-emerald-800">
-                        {activeOrder.order_id}
-                      </span>
-                    </div>
-                    {activeOrder.status !== "CANCELLED" && (
-                      <ol className="mt-2.5 flex flex-wrap gap-1.5">
-                        {ORDER_STAGES.map((stage, i) => (
-                          <li
-                            key={stage}
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                              i <= stageIdx
-                                ? "bg-emerald-700 text-white"
-                                : "bg-white text-emerald-800"
-                            }`}
-                          >
-                            {stage.replaceAll("_", " ")}
-                          </li>
-                        ))}
-                      </ol>
-                    )}
-                    <div className="mt-2 flex items-center justify-between text-xs text-emerald-900">
-                      <span>
-                        ₹{activeOrder.total} · ETA {activeOrder.eta_minutes}m
-                      </span>
-                      {(activeOrder.status === "PLACED" ||
-                        activeOrder.status === "ACCEPTED") && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void streamChat({
-                              action: "cancel",
-                              order_id: activeOrder.order_id,
-                            })
-                          }
-                          className="font-medium text-red-700 underline"
-                        >
-                          Cancel
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                <div ref={endRef} />
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {preview.status === "needs_high_value_confirmation" ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void streamChat({ action: "acknowledge_high_value" })
+                      }
+                      className="h-9 rounded-lg bg-ink px-4 text-[13px] font-medium text-paper transition-colors hover:bg-ink/90 disabled:opacity-50"
+                    >
+                      Acknowledge ₹{preview.total}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busy || !preview.confirmation_id}
+                      onClick={() =>
+                        void streamChat({
+                          action: "confirm_order",
+                          confirmation_id: preview.confirmation_id,
+                        })
+                      }
+                      className="h-9 rounded-lg bg-accent px-4 text-[13px] font-medium text-paper transition-colors hover:bg-accent-hover disabled:opacity-50"
+                    >
+                      Place order · ₹{preview.total}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPreview(null)}
+                    className="h-9 rounded-lg border border-line-strong bg-surface px-4 text-[13px] font-medium text-ink transition-colors hover:bg-raised"
+                  >
+                    Edit cart
+                  </button>
+                </div>
               </div>
+            )}
 
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void onSend();
-                }}
-                className="flex gap-2 border-t border-stone-200 p-3"
-              >
-                <input
-                  type="text"
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  disabled={busy}
-                  placeholder="Ask Genie: e.g. spicy veg under 300, no peanuts..."
-                  className="flex-1 rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-stone-900 focus:outline-none disabled:bg-stone-50"
-                />
+            {/* Signature live route-line order tracker */}
+            {activeOrder && (
+              <RouteTracker
+                orderId={activeOrder.order_id}
+                restaurantName={activeOrder.restaurant_name}
+                status={activeOrder.status}
+                total={activeOrder.total}
+                etaMinutes={activeOrder.eta_minutes}
+                timeline={activeOrder.timeline}
+                onCancel={() =>
+                  void streamChat({
+                    action: "cancel",
+                    order_id: activeOrder.order_id,
+                  })
+                }
+              />
+            )}
+
+            <div ref={endRef} />
+          </div>
+
+          {/* Sticky Composer */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void onSend();
+            }}
+            className="border-t border-line bg-surface p-3 sm:p-4"
+          >
+            <div className="flex items-center gap-2 rounded-xl border border-line-strong bg-paper px-2 py-1.5 focus-within:border-ink">
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                disabled={busy}
+                placeholder="Ask in English or Hinglish"
+                className="flex-1 bg-transparent px-2 py-1.5 text-[14px] text-ink placeholder:text-ink-muted focus:outline-none disabled:opacity-60"
+              />
+              {speechSupported && (
                 <button
-                  type="submit"
-                  disabled={busy || !input.trim()}
-                  className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-800 disabled:opacity-50"
+                  type="button"
+                  onClick={toggleVoice}
+                  aria-label={listening ? "Stop voice input" : "Start voice input"}
+                  className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
+                    listening
+                      ? "bg-accent text-paper"
+                      : "text-ink-secondary hover:bg-raised hover:text-ink"
+                  }`}
                 >
-                  {busy ? "..." : "Send"}
+                  {listening ? (
+                    <MicOff className="h-4 w-4" strokeWidth={1.6} />
+                  ) : (
+                    <Mic className="h-4 w-4" strokeWidth={1.6} />
+                  )}
                 </button>
-              </form>
-            </>
-          )}
+              )}
+              <button
+                type="submit"
+                disabled={busy || !input.trim()}
+                aria-label="Send message"
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink text-paper transition-colors hover:bg-accent disabled:opacity-40"
+              >
+                <ArrowUp className="h-4 w-4" strokeWidth={1.8} />
+              </button>
+            </div>
+            <div className="mt-2 flex items-center justify-between px-1 text-[11px] text-ink-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="h-3 w-3 text-ok" strokeWidth={1.7} />
+                Guardrails enforced in server code
+              </span>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void onSend("Order my usual")}
+                className="inline-flex items-center gap-1 font-medium text-ink-secondary transition-colors hover:text-ink disabled:opacity-50"
+              >
+                <History className="h-3 w-3" strokeWidth={1.6} />
+                Repeat usual
+              </button>
+            </div>
+          </form>
         </section>
 
-        {/* Live Cart panel */}
+        {/* Cart & MCP Rail */}
         <aside className="space-y-4 lg:col-span-4">
-          <div className="rounded-xl border border-stone-200 bg-white p-4">
-            <div className="flex items-center justify-between border-b border-stone-100 pb-2.5">
-              <h2 className="text-sm font-semibold text-stone-900">Your cart</h2>
+          <div className="rounded-2xl border border-line bg-surface p-5">
+            <div className="flex items-center justify-between border-b border-line pb-3">
+              <h2 className="inline-flex items-center gap-2 text-[14px] font-medium text-ink">
+                <ShoppingBag className="h-4 w-4 text-ink-muted" strokeWidth={1.6} />
+                Your bill
+              </h2>
               {authed && (
                 <button
                   type="button"
                   onClick={() => void refreshCart()}
-                  className="text-xs text-stone-500 hover:text-stone-900"
+                  className="inline-flex items-center gap-1 text-[12px] text-ink-muted transition-colors hover:text-ink"
                 >
+                  <RefreshCw className="h-3 w-3" strokeWidth={1.6} />
                   Refresh
                 </button>
               )}
             </div>
 
+            {cartError && (
+              <p className="mt-3 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-[12px] text-danger">
+                {cartError}
+              </p>
+            )}
+
             {!cart || cart.items.length === 0 ? (
-              <p className="py-6 text-center text-xs text-stone-500">
-                Your cart is empty.
+              <p className="py-10 text-center text-[13px] text-ink-muted">
+                Nothing added yet. Pick a dish from chat to start your order.
               </p>
             ) : (
-              <div className="mt-3 space-y-3">
+              <div className="mt-4 space-y-4">
                 {cart.restaurant && (
-                  <p className="text-xs font-medium text-stone-600">
-                    {cart.restaurant.name} · {cart.restaurant.cuisine}
-                  </p>
+                  <div>
+                    <p className="text-[14px] font-medium text-ink">
+                      {cart.restaurant.name}
+                    </p>
+                    <p className="text-[12px] text-ink-muted">
+                      {cart.restaurant.cuisine}
+                    </p>
+                  </div>
                 )}
 
-                <ul className="divide-y divide-stone-100">
+                <ul className="divide-y divide-line">
                   {cart.items.map((item) => (
-                    <li key={item.dish_id} className="flex items-center justify-between py-2 text-xs">
-                      <div className="min-w-0 pr-2">
-                        <p className="truncate font-medium text-stone-900">
+                    <li
+                      key={item.dish_id}
+                      className="flex items-center justify-between gap-2 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-medium text-ink">
                           {item.name}
                         </p>
-                        <p className="text-stone-500">
+                        <p className="font-mono text-[11px] text-ink-muted tabular-nums">
                           ₹{item.price} · {item.dish_id}
                         </p>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex shrink-0 items-center gap-1">
                         <button
                           type="button"
                           onClick={() =>
                             void updateCartItem(item.dish_id, item.quantity - 1)
                           }
-                          className="h-6 w-6 rounded border border-stone-300 text-stone-700 hover:bg-stone-100"
+                          aria-label={`Decrease quantity of ${item.name}`}
+                          className="flex h-7 w-7 items-center justify-center rounded-md border border-line-strong text-ink transition-colors hover:bg-raised"
                         >
-                          −
+                          <Minus className="h-3 w-3" strokeWidth={1.8} />
                         </button>
-                        <span className="w-5 text-center font-medium">
+                        <span className="w-6 text-center font-mono text-[13px] font-medium tabular-nums">
                           {item.quantity}
                         </span>
                         <button
@@ -697,29 +1015,32 @@ export function GenieApp() {
                           onClick={() =>
                             void updateCartItem(item.dish_id, item.quantity + 1)
                           }
-                          className="h-6 w-6 rounded border border-stone-300 text-stone-700 hover:bg-stone-100"
+                          aria-label={`Increase quantity of ${item.name}`}
+                          className="flex h-7 w-7 items-center justify-center rounded-md border border-line-strong text-ink transition-colors hover:bg-raised"
                         >
-                          +
+                          <Plus className="h-3 w-3" strokeWidth={1.8} />
                         </button>
                       </div>
                     </li>
                   ))}
                 </ul>
 
-                <div className="space-y-1 border-t border-stone-100 pt-2 text-xs">
-                  <div className="flex justify-between text-sm font-semibold text-stone-900">
-                    <span>Total</span>
-                    <span>₹{cart.total}</span>
+                <div className="space-y-1 border-t border-line pt-3">
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-[13px] text-ink-secondary">Total</span>
+                    <span className="font-mono text-[22px] font-medium text-ink tabular-nums">
+                      ₹{cart.total}
+                    </span>
                   </div>
                   {cart.eta_minutes !== null && (
-                    <p className="text-stone-500">
-                      Estimated arrival: ~{cart.eta_minutes} min (no tax/fee)
+                    <p className="font-mono text-[11px] text-ink-muted tabular-nums">
+                      Estimated arrival: {cart.eta_minutes} min · no tax or fee
                     </p>
                   )}
                 </div>
 
                 {cart.warnings.length > 0 && (
-                  <ul className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-900">
+                  <ul className="space-y-1 rounded-lg border border-warn/25 bg-warn-soft p-3 text-[12px] text-warn">
                     {cart.warnings.map((w, i) => (
                       <li key={i}>{w}</li>
                     ))}
@@ -730,22 +1051,45 @@ export function GenieApp() {
                   type="button"
                   disabled={busy}
                   onClick={() => void manualPreview()}
-                  className="w-full rounded-lg bg-stone-900 px-3 py-2 text-xs font-medium text-white hover:bg-stone-800 disabled:opacity-50"
+                  className="h-10 w-full rounded-xl bg-accent px-4 text-[13px] font-medium text-paper transition-colors hover:bg-accent-hover disabled:opacity-50"
                 >
-                  Review & checkout
+                  Review and checkout
                 </button>
               </div>
             )}
           </div>
 
-          <div className="rounded-xl border border-stone-200 bg-white p-4 text-xs text-stone-600">
-            <p className="font-semibold text-stone-900">MCP Endpoint</p>
-            <p className="mt-1">
-              Connect Claude Desktop, Cursor, or MCP Inspector with your bearer
-              token from Settings:
+          <div className="rounded-2xl border border-line bg-surface p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-[13px] font-medium text-ink">Remote MCP endpoint</p>
+              <button
+                type="button"
+                onClick={copyMcpUrl}
+                className="inline-flex items-center gap-1 text-[12px] text-ink-secondary transition-colors hover:text-ink"
+              >
+                {copiedMcp ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-ok" strokeWidth={1.8} />
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    Copy
+                  </>
+                )}
+              </button>
+            </div>
+            <p className="mt-1.5 text-[12px] leading-relaxed text-ink-secondary">
+              Use with Claude Desktop, Cursor, or MCP Inspector using a bearer
+              token from{" "}
+              <Link href="/settings" className="underline underline-offset-2 hover:text-ink">
+                Settings
+              </Link>
+              .
             </p>
-            <code className="mt-2 block break-all rounded bg-stone-100 p-2 text-[11px] text-stone-800">
-              https://twiggy-genie-psi-gray.vercel.app/mcp
+            <code className="mt-3 block break-all rounded-lg border border-line bg-paper px-3 py-2 font-mono text-[11px] text-ink">
+              {mcpUrl}
             </code>
           </div>
         </aside>
