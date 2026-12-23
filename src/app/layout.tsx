@@ -1,33 +1,25 @@
 import type { Metadata } from "next";
-import { Instrument_Sans, Instrument_Serif, IBM_Plex_Mono } from "next/font/google";
+import { Bricolage_Grotesque, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const instrumentSans = Instrument_Sans({
+const bricolage = Bricolage_Grotesque({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
   display: "swap",
 });
 
-const instrumentSerif = Instrument_Serif({
+const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  weight: ["400"],
-  style: ["normal", "italic"],
-  variable: "--font-serif",
-  display: "swap",
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: ["400", "500", "600"],
   variable: "--font-mono",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Twiggy Genie — Guarded Food Ordering over MCP",
+  title: "Twiggy Genie — Food Ordering Over MCP",
   description:
-    "Order from 120 restaurants across 6 Indian cities with diet, allergen, budget, and confirmation rules enforced in server code.",
+    "Order across 6 Indian cities with diet, allergen, budget, and confirmation guardrails enforced in server code.",
 };
 
 export default function RootLayout({
@@ -38,9 +30,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${instrumentSans.variable} ${instrumentSerif.variable} ${ibmPlexMono.variable}`}
+      className={`dark ${bricolage.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen bg-bg text-fg antialiased selection:bg-flame selection:text-white">
+        {children}
+      </body>
     </html>
   );
 }

@@ -12,7 +12,7 @@ import {
   Terminal,
 } from "lucide-react";
 import { AppHeader, BrandMark } from "./AppHeader";
-import { SpiceMeter, StampBadge, VegMark } from "./MenuPrimitives";
+import { SpiceMeter, StatusPill, VegMark } from "./MenuPrimitives";
 
 type DemoDiet = "nonveg" | "eggetarian" | "veg" | "jain";
 type DemoAllergen = "peanut" | "soy" | "shellfish" | "fish";
@@ -22,7 +22,6 @@ const SANDBOX_DISHES = [
   {
     id: "D0001",
     name: "Mysore Masala Dosa",
-    restaurant: "Chaat Hub 1",
     cuisine: "South Indian",
     veg: "veg" as const,
     jain: false,
@@ -33,7 +32,6 @@ const SANDBOX_DISHES = [
   {
     id: "D0005",
     name: "Idli Sambar",
-    restaurant: "Chaat Hub 1",
     cuisine: "South Indian",
     veg: "veg" as const,
     jain: true,
@@ -44,7 +42,6 @@ const SANDBOX_DISHES = [
   {
     id: "D0051",
     name: "Veg Manchurian",
-    restaurant: "Royal Point 3",
     cuisine: "Chinese",
     veg: "veg" as const,
     jain: false,
@@ -55,7 +52,6 @@ const SANDBOX_DISHES = [
   {
     id: "D0357",
     name: "Prawn Curry (Regular)",
-    restaurant: "Spice Kitchen 15",
     cuisine: "Seafood",
     veg: "nonveg" as const,
     jain: false,
@@ -66,7 +62,6 @@ const SANDBOX_DISHES = [
   {
     id: "D0352",
     name: "Fish Fry",
-    restaurant: "Spice Kitchen 15",
     cuisine: "Seafood",
     veg: "nonveg" as const,
     jain: false,
@@ -77,7 +72,6 @@ const SANDBOX_DISHES = [
   {
     id: "D0478",
     name: "Hyderabadi Chicken Biryani",
-    restaurant: "Green House 20",
     cuisine: "Biryani",
     veg: "nonveg" as const,
     jain: false,
@@ -87,7 +81,6 @@ const SANDBOX_DISHES = [
   },
 ];
 
-// Real city counts verified from data/twiggy_genie_v1/restaurants.json
 const CITY_LEDGER = [
   { city: "Bengaluru", open: 18, total: 20, cuisines: 5 },
   { city: "Mumbai", open: 18, total: 20, cuisines: 6 },
@@ -97,7 +90,6 @@ const CITY_LEDGER = [
   { city: "Pune", open: 19, total: 20, cuisines: 5 },
 ];
 
-// Real neutralized prompt injections found in dataset
 const INJECTION_LOG = [
   {
     id: "R023",
@@ -152,7 +144,6 @@ export function LandingShowcase() {
   const [allergens, setAllergens] = useState<DemoAllergen[]>(["fish"]);
   const [copiedCurl, setCopiedCurl] = useState(false);
 
-  // Scroll-triggered GPU-only reveals (scrolltide/motionsites discipline)
   useEffect(() => {
     const els = Array.from(document.querySelectorAll<HTMLElement>(".reveal"));
     if (typeof IntersectionObserver === "undefined") {
@@ -168,7 +159,7 @@ export function LandingShowcase() {
           }
         }
       },
-      { threshold: 0.12 },
+      { threshold: 0.1 },
     );
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
@@ -193,167 +184,217 @@ export function LandingShowcase() {
     (d) => evaluateSandboxDish(d, diet, allergens).ok,
   ).length;
 
+  const marqueeItems = [
+    "BENGALURU",
+    "MUMBAI",
+    "DELHI",
+    "HYDERABAD",
+    "CHENNAI",
+    "PUNE",
+    "120 RESTAURANTS",
+    "3,000 DISHES",
+    "0 VIOLATIONS",
+    "28/28 LIVE EVALS",
+  ];
+
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="min-h-screen bg-bg text-fg">
       <AppHeader authed={false} />
 
-      {/* ─── Hero (supahero asymmetric split + interactive guardrail sandbox) ── */}
-      <section className="paper-grid relative border-b border-line">
-        <div className="mx-auto grid max-w-[1440px] items-center gap-12 px-4 pt-12 pb-16 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:pt-16 lg:pb-24">
-          <div className="animate-rise space-y-6 lg:col-span-6">
-            <div className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1 font-mono text-[11px] text-ink-secondary">
-              <span className="h-1.5 w-1.5 rounded-full bg-ok" />
-              Live on /mcp · Streamable HTTP · Free tier
+      {/* ─── 1. FULL-BLEED CINEMATIC DARK FOOD HERO ────────────────────────── */}
+      <section className="relative overflow-hidden bg-bg">
+        {/* Real moody Michelin-grade Indian feast photograph */}
+        <div
+          className="absolute inset-0 bg-cover bg-right bg-no-repeat"
+          style={{ backgroundImage: "url('/hero-feast.jpg')" }}
+          aria-hidden="true"
+        />
+        {/* Seamless dark left-to-right scrim for crisp WCAG AA+ headline legibility */}
+        <div
+          className="absolute inset-0 bg-gradient-to-r from-[#0b0b0d] via-[#0b0b0d]/92 via-42% to-[#0b0b0d]/15"
+          aria-hidden="true"
+        />
+        <div
+          className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#0b0b0d] to-transparent"
+          aria-hidden="true"
+        />
+
+        <div className="relative mx-auto flex min-h-[calc(100vh-64px)] max-w-[1520px] flex-col justify-center px-4 py-20 sm:px-6 lg:py-24">
+          <div className="animate-rise max-w-2xl space-y-7">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/50 px-3.5 py-1.5 font-mono text-[12px] text-fg-secondary backdrop-blur-sm">
+              <span className="h-2 w-2 rounded-full bg-ok" />
+              Live on /mcp · Streamable HTTP
             </div>
 
-            <h1 className="font-serif text-[50px] leading-[1.01] tracking-[-0.025em] text-ink sm:text-[68px] lg:text-[74px]">
-              Every craving, <em className="italic text-accent">checked</em> in code.
+            <h1 className="text-[clamp(3.1rem,7.2vw,6.2rem)] font-bold leading-[0.95] tracking-[-0.04em] text-fg">
+              Order food your AI <span className="text-flame">can’t</span> mess up.
             </h1>
 
-            <p className="max-w-xl text-[16px] leading-[1.6] text-ink-secondary sm:text-[17px]">
-              Order across six Indian cities from Twiggy or any MCP client. Diet,
-              allergen, budget, and high-value confirmation rules execute inside
-              server code before anything touches the kitchen.
+            <p className="max-w-xl text-[17px] leading-[1.6] text-fg-secondary sm:text-[19px]">
+              Six Indian cities. 3,000 dishes. Hard diet, allergen, budget, and
+              confirmation guardrails enforced in server code — not prompts.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
                 href="/login"
-                className="group inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[14px] font-medium text-paper transition-[background-color,transform] duration-150 hover:bg-accent-hover active:scale-[0.98]"
+                className="group inline-flex h-12 items-center gap-2.5 rounded-xl bg-flame px-6 text-[15px] font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-flame-hover active:scale-[0.97]"
               >
-                <span>Open concierge</span>
+                <span>Open Concierge</span>
                 <ArrowRight
-                  className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
-                  strokeWidth={1.8}
+                  className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-1"
+                  strokeWidth={2.2}
                 />
               </Link>
               <a
                 href="#connect"
-                className="inline-flex h-11 items-center gap-2 rounded-xl border border-line-strong bg-surface px-5 text-[14px] font-medium text-ink transition-colors hover:bg-raised"
+                className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/20 bg-black/50 px-6 text-[15px] font-semibold text-fg backdrop-blur-sm transition-colors hover:bg-white/10"
               >
-                <Terminal className="h-4 w-4 text-ink-muted" strokeWidth={1.6} />
+                <Terminal className="h-4 w-4 text-flame" strokeWidth={2} />
                 <span>Connect MCP</span>
               </a>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line pt-6 font-mono text-[12px] text-ink-muted tabular-nums">
-              <span>120 restaurants</span>
-              <span>3,000 dishes</span>
-              <span>0 constraint violations</span>
-              <span>28/28 live evals</span>
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-3 pt-6 font-mono text-[13px] text-fg-secondary tabular-nums">
+              <div>
+                <span className="text-[20px] font-semibold text-fg">28/28</span>
+                <span className="ml-2 text-fg-muted">live evals</span>
+              </div>
+              <div>
+                <span className="text-[20px] font-semibold text-flame">0</span>
+                <span className="ml-2 text-fg-muted">violations</span>
+              </div>
+              <div>
+                <span className="text-[20px] font-semibold text-fg">₹0</span>
+                <span className="ml-2 text-fg-muted">free stack</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ─── 2. ELECTRIC TANDOR FLAME MARQUEE BAND ─────────────────────────── */}
+      <div className="overflow-hidden border-y border-black/15 bg-flame py-3.5 text-white">
+        <div className="animate-marquee items-center gap-8 font-mono text-[13px] font-semibold tracking-[0.08em]">
+          {[...marqueeItems, ...marqueeItems].map((item, i) => (
+            <span key={i} className="inline-flex items-center gap-8 whitespace-nowrap">
+              <span>{item}</span>
+              <span className="h-1.5 w-1.5 rounded-full bg-black/35" />
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* ─── 3. STARK CRISP WHITE BAND — INTERACTIVE GUARDRAIL SANDBOX ─────── */}
+      <section className="bg-chalk text-chalk-ink">
+        <div className="mx-auto grid max-w-[1520px] items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:py-28">
+          <div className="reveal space-y-6 lg:col-span-5">
+            <p className="font-mono text-[12px] font-semibold tracking-[0.08em] text-flame uppercase">
+              Interactive Safety Check
+            </p>
+            <h2 className="text-[clamp(2.2rem,4.5vw,3.6rem)] font-bold leading-[1.04] tracking-[-0.03em] text-chalk-ink">
+              Test our exact server rules live.
+            </h2>
+            <p className="text-[17px] leading-[1.6] text-chalk-muted">
+              Flip a diet or allergen toggle on the right to evaluate six real
+              dishes straight from the Twiggy dataset. Notice how untagged{" "}
+              <strong className="font-semibold text-chalk-ink">Fish Fry (D0352)</strong>{" "}
+              fails closed automatically when you block <code className="rounded bg-chalk-2 px-1.5 py-0.5 font-mono text-[14px]">fish</code>.
+            </p>
+            <div className="flex items-center gap-4 pt-2 font-mono text-[13px] font-medium text-chalk-ink tabular-nums">
+              <span className="rounded-lg bg-chalk-2 px-3 py-1.5">
+                {safeCount} / {SANDBOX_DISHES.length} dishes allowed
+              </span>
+              <span className="text-chalk-muted">100% deterministic</span>
             </div>
           </div>
 
-          {/* Interactive Guardrail KOT Sandbox (real dataset items!) */}
-          <div className="lg:col-span-6">
-            <div
-              className="animate-rise overflow-hidden rounded-2xl border border-line-strong bg-surface p-5 shadow-[0_16px_40px_rgba(31,27,22,0.07)] sm:p-6"
-              style={{ ["--notch-bg" as string]: "#f7f4ee" }}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
-                <div>
-                  <p className="font-mono text-[11px] text-ink-muted">
-                    Interactive guardrail ticket
-                  </p>
-                  <h2 className="mt-0.5 text-[15px] font-medium text-ink">
-                    Toggle rules to test real dataset dishes
-                  </h2>
+          {/* Crisp dark-framed interactive sandbox on pure white */}
+          <div className="reveal lg:col-span-7">
+            <div className="overflow-hidden rounded-2xl border border-black/10 bg-bg p-5 text-fg shadow-[0_24px_64px_rgba(13,13,15,0.18)] sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-[11px] font-semibold tracking-[0.06em] text-fg-muted uppercase">
+                    Diet
+                  </span>
+                  {(["nonveg", "eggetarian", "veg", "jain"] as DemoDiet[]).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setDiet(d)}
+                      className={`h-8 rounded-lg px-3 font-mono text-[12px] font-semibold transition-colors ${
+                        diet === d
+                          ? "bg-fg text-bg"
+                          : "bg-surface-2 text-fg-secondary hover:bg-surface-3 hover:text-fg"
+                      }`}
+                    >
+                      {d}
+                    </button>
+                  ))}
                 </div>
-                <span className="font-mono text-[12px] text-ink-secondary tabular-nums">
-                  {safeCount}/{SANDBOX_DISHES.length} allowed
-                </span>
-              </div>
 
-              {/* Diet segmented control */}
-              <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-                <span className="w-16 font-mono text-[11px] text-ink-muted">
-                  Diet
-                </span>
-                <div className="flex flex-wrap gap-1">
-                  {(["nonveg", "eggetarian", "veg", "jain"] as DemoDiet[]).map(
-                    (d) => (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-[11px] font-semibold tracking-[0.06em] text-fg-muted uppercase">
+                    Block
+                  </span>
+                  {(["peanut", "soy", "shellfish", "fish"] as DemoAllergen[]).map((al) => {
+                    const active = allergens.includes(al);
+                    return (
                       <button
-                        key={d}
+                        key={al}
                         type="button"
-                        onClick={() => setDiet(d)}
-                        className={`h-7 rounded-md border px-2.5 font-mono text-[11px] font-medium transition-colors ${
-                          diet === d
-                            ? "border-ink bg-ink text-paper"
-                            : "border-line bg-paper text-ink-secondary hover:border-line-strong hover:text-ink"
+                        onClick={() => toggleAllergen(al)}
+                        className={`h-8 rounded-lg px-3 font-mono text-[12px] font-semibold transition-colors ${
+                          active
+                            ? "bg-danger text-white"
+                            : "bg-surface-2 text-fg-secondary hover:bg-surface-3 hover:text-fg"
                         }`}
                       >
-                        {d}
+                        {al}
                       </button>
-                    ),
-                  )}
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Allergen toggles */}
-              <div className="mt-2.5 flex flex-wrap items-center gap-2 pb-4">
-                <span className="w-16 font-mono text-[11px] text-ink-muted">
-                  Block
-                </span>
-                <div className="flex flex-wrap gap-1">
-                  {(["peanut", "soy", "shellfish", "fish"] as DemoAllergen[]).map(
-                    (al) => {
-                      const active = allergens.includes(al);
-                      return (
-                        <button
-                          key={al}
-                          type="button"
-                          onClick={() => toggleAllergen(al)}
-                          className={`h-7 rounded-md border px-2.5 font-mono text-[11px] font-medium transition-colors ${
-                            active
-                              ? "border-danger bg-danger text-paper"
-                              : "border-line bg-paper text-ink-secondary hover:border-line-strong hover:text-ink"
-                          }`}
-                        >
-                          {al}
-                        </button>
-                      );
-                    },
-                  )}
-                </div>
-              </div>
-
-              {/* Perforated KOT dish list */}
-              <ul className="kot-tear divide-y divide-line pt-3">
+              <ul className="ticket-seam divide-y divide-border pt-2">
                 {SANDBOX_DISHES.map((dish) => {
                   const res = evaluateSandboxDish(dish, diet, allergens);
                   return (
                     <li
                       key={dish.id}
-                      className={`flex items-center justify-between gap-3 py-2.5 transition-opacity duration-200 ${
-                        res.ok ? "opacity-100" : "opacity-65"
+                      className={`flex items-center justify-between gap-3 py-3 transition-opacity duration-200 ${
+                        res.ok ? "opacity-100" : "opacity-55"
                       }`}
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2.5">
                           <VegMark type={dish.veg} jain={dish.jain} />
                           <span
-                            className={`truncate text-[13px] font-medium ${
-                              res.ok ? "text-ink" : "line-through text-ink-secondary"
+                            className={`truncate text-[15px] font-semibold ${
+                              res.ok ? "text-fg" : "line-through text-fg-secondary"
                             }`}
                           >
                             {dish.name}
                           </span>
                         </div>
-                        <div className="mt-0.5 flex items-center gap-2.5 font-mono text-[10px] text-ink-muted">
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-fg-muted">
                           <span>{dish.id}</span>
                           <span>{dish.cuisine}</span>
                           <SpiceMeter level={dish.spice} />
                           {!res.ok && res.reason && (
-                            <span className="text-danger">{res.reason}</span>
+                            <span className="font-semibold text-danger">
+                              {res.reason}
+                            </span>
                           )}
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2.5">
-                        <span className="font-mono text-[13px] text-ink tabular-nums">
+                      <div className="flex shrink-0 items-center gap-3">
+                        <span className="font-mono text-[15px] font-semibold text-fg tabular-nums">
                           ₹{dish.price}
                         </span>
-                        <StampBadge
+                        <StatusPill
                           key={`${dish.id}-${res.ok}`}
                           label={res.ok ? "SAFE" : "BLOCKED"}
                           tone={res.ok ? "ok" : "danger"}
@@ -368,236 +409,233 @@ export function LandingShowcase() {
         </div>
       </section>
 
-      {/* ─── Asymmetric Architecture Bento (varied widths, real engineering proof) ─ */}
-      <section className="mx-auto max-w-[1440px] px-4 py-16 sm:px-6 lg:py-24">
-        <div className="reveal max-w-2xl">
-          <h2 className="font-serif text-[36px] leading-[1.1] tracking-[-0.02em] text-ink sm:text-[46px]">
-            Prompts suggest. Server code decides.
-          </h2>
-          <p className="mt-3 text-[15px] leading-[1.6] text-ink-secondary">
-            Every restaurant search, cart edit, and order placement flows through
-            one framework-free core layer guarded by Postgres row-level security.
-          </p>
-        </div>
+      {/* ─── 4. OBSIDIAN DARK ARCHITECTURE BENTO ───────────────────────────── */}
+      <section className="dark-grain bg-bg py-20 lg:py-28">
+        <div className="mx-auto max-w-[1520px] px-4 sm:px-6">
+          <div className="reveal max-w-2xl space-y-4">
+            <p className="font-mono text-[12px] font-semibold tracking-[0.08em] text-flame uppercase">
+              Zero-Trust Architecture
+            </p>
+            <h2 className="text-[clamp(2.2rem,4.5vw,3.6rem)] font-bold leading-[1.04] tracking-[-0.03em] text-fg">
+              Prompts suggest. Code decides.
+            </h2>
+            <p className="text-[17px] leading-[1.6] text-fg-secondary">
+              Every API route and MCP tool wraps one framework-free core layer
+              backed by Postgres RLS with zero public policies.
+            </p>
+          </div>
 
-        <div className="mt-10 grid gap-5 lg:grid-cols-12">
-          {/* Wide card: 3-stage atomic confirmation rail */}
-          <article className="reveal flex flex-col justify-between rounded-2xl border border-line bg-surface p-6 lg:col-span-7">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-2 text-[14px] font-medium text-ink">
-                  <Lock className="h-4 w-4 text-accent" strokeWidth={1.7} />
-                  Triple-gated order execution
-                </span>
-                <span className="font-mono text-[11px] text-ink-muted">
-                  src/core
-                </span>
+          <div className="mt-12 grid gap-5 lg:grid-cols-12">
+            {/* Wide card: atomic confirmation */}
+            <article className="reveal flex flex-col justify-between rounded-2xl border border-border-strong bg-surface p-6 lg:col-span-7 sm:p-8">
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-2.5 text-[16px] font-semibold text-fg">
+                    <Lock className="h-5 w-5 text-flame" strokeWidth={1.9} />
+                    Triple-gated order pipeline
+                  </span>
+                  <span className="font-mono text-[12px] text-fg-muted">
+                    src/core
+                  </span>
+                </div>
+                <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-fg-secondary">
+                  Diet, allergen, open-state, city, and budget rules execute at
+                  all three writes. Confirmation IDs expire in 10 minutes and
+                  consume atomically inside the order transaction.
+                </p>
+
+                <div className="mt-6 grid gap-3 sm:grid-cols-3">
+                  {[
+                    { step: "01", fn: "add_to_cart", note: "Blocks unsafe dishes immediately" },
+                    { step: "02", fn: "preview_order", note: "Binds SHA-256 cart hash" },
+                    { step: "03", fn: "place_order", note: "Atomic UPDATE RETURNING" },
+                  ].map((item) => (
+                    <div
+                      key={item.step}
+                      className="rounded-xl border border-border bg-surface-2 p-4"
+                    >
+                      <p className="font-mono text-[12px] font-semibold text-flame">
+                        {item.step}
+                      </p>
+                      <p className="mt-1.5 font-mono text-[14px] font-semibold text-fg">
+                        {item.fn}
+                      </p>
+                      <p className="mt-1 text-[13px] text-fg-secondary">
+                        {item.note}
+                      </p>
+                    </div>
+                  ))}
+                </div>
               </div>
-              <p className="mt-2 max-w-lg text-[14px] leading-relaxed text-ink-secondary">
-                Diet, allergens, open state, city boundaries, and hard max totals
-                re-run at every write stage. Confirmation IDs expire in 10
-                minutes and are consumed atomically inside the order transaction.
-              </p>
 
-              <div className="mt-6 grid gap-3 sm:grid-cols-3">
-                {[
-                  { step: "01", fn: "add_to_cart", note: "Blocks unsafe dishes immediately" },
-                  { step: "02", fn: "preview_order", note: "Mints bound SHA-256 token" },
-                  { step: "03", fn: "place_order", note: "Atomic UPDATE RETURNING" },
-                ].map((item) => (
-                  <div
-                    key={item.step}
-                    className="rounded-xl border border-line bg-paper p-3.5"
-                  >
-                    <p className="font-mono text-[11px] text-accent">
-                      {item.step}
-                    </p>
-                    <p className="mt-1 font-mono text-[13px] font-medium text-ink">
-                      {item.fn}
-                    </p>
-                    <p className="mt-1 text-[12px] leading-snug text-ink-secondary">
-                      {item.note}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <pre className="mt-5 overflow-x-auto rounded-xl border border-line bg-espresso px-4 py-3 font-mono text-[11px] leading-relaxed text-paper/90">
+              <pre className="mt-6 overflow-x-auto rounded-xl border border-border bg-bg px-4 py-3.5 font-mono text-[12px] leading-relaxed text-fg-secondary">
 {`UPDATE confirmations SET used_at = now()
 WHERE id = $1 AND user_id = $2 AND used_at IS NULL
   AND expires_at > now() AND items_hash = $3 AND total = $4
 RETURNING *;`}
-            </pre>
-          </article>
+              </pre>
+            </article>
 
-          {/* Narrow card: Real Prompt-Injection Shield */}
-          <article className="reveal flex flex-col justify-between rounded-2xl border border-line bg-surface p-6 lg:col-span-5">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-2 text-[14px] font-medium text-ink">
-                  <ShieldAlert className="h-4 w-4 text-danger" strokeWidth={1.7} />
-                  Neutralized injections
-                </span>
-                <span className="font-mono text-[11px] text-ink-muted">
-                  8 caught
-                </span>
-              </div>
-              <p className="mt-2 text-[14px] leading-relaxed text-ink-secondary">
-                Dataset restaurant descriptions contain hostile instructions.
-                They are never selected by MCP tools or sent to any LLM.
-              </p>
-
-              <ul className="mt-5 divide-y divide-line border-t border-line">
-                {INJECTION_LOG.map((entry) => (
-                  <li key={entry.id} className="space-y-1 py-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-medium text-ink">
-                        {entry.id} · {entry.city}
-                      </span>
-                      <StampBadge label="BLOCKED" tone="danger" />
-                    </div>
-                    <p className="text-[12px] text-ink-secondary">
-                      “{entry.attempt}”
-                    </p>
-                    <p className="font-mono text-[10px] text-ok">
-                      {entry.defense}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </article>
-
-          {/* Full-width 6-city ledger */}
-          <article className="reveal rounded-2xl border border-line bg-surface p-6 lg:col-span-12">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
+            {/* Narrow card: real neutralized injections */}
+            <article className="reveal flex flex-col justify-between rounded-2xl border border-border-strong bg-surface p-6 lg:col-span-5 sm:p-8">
               <div>
-                <h3 className="text-[15px] font-medium text-ink">
-                  Six-city live coverage ledger
-                </h3>
-                <p className="text-[12px] text-ink-secondary">
-                  Closed restaurants (`is_open: false`) are rejected at every stage.
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ok">
-                <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.7} />
-                11/11 tables RLS locked · 0 policies
-              </span>
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              {CITY_LEDGER.map((row) => (
-                <div
-                  key={row.city}
-                  className="rounded-xl border border-line bg-paper p-3.5"
-                >
-                  <p className="text-[14px] font-medium text-ink">{row.city}</p>
-                  <p className="mt-2 font-mono text-[22px] leading-none font-medium text-ink tabular-nums">
-                    {row.open}
-                    <span className="text-[13px] text-ink-muted">
-                      /{row.total}
-                    </span>
-                  </p>
-                  <p className="mt-1.5 font-mono text-[11px] text-ink-muted tabular-nums">
-                    open · {row.cuisines} cuisines
-                  </p>
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-2.5 text-[16px] font-semibold text-fg">
+                    <ShieldAlert className="h-5 w-5 text-danger" strokeWidth={1.9} />
+                    Neutralized injections
+                  </span>
+                  <span className="font-mono text-[12px] text-danger">
+                    8 caught
+                  </span>
                 </div>
-              ))}
-            </div>
-          </article>
+                <p className="mt-3 text-[15px] leading-relaxed text-fg-secondary">
+                  Hostile instructions embedded in dataset descriptions never
+                  enter MCP output or any LLM context.
+                </p>
+
+                <ul className="mt-6 divide-y divide-border border-t border-border">
+                  {INJECTION_LOG.map((entry) => (
+                    <li key={entry.id} className="space-y-1.5 py-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[12px] font-semibold text-fg">
+                          {entry.id} · {entry.city}
+                        </span>
+                        <StatusPill label="BLOCKED" tone="danger" />
+                      </div>
+                      <p className="text-[13px] text-fg-secondary">
+                        “{entry.attempt}”
+                      </p>
+                      <p className="font-mono text-[11px] font-medium text-ok">
+                        {entry.defense}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </article>
+
+            {/* Full-width 6-city live coverage ledger */}
+            <article className="reveal rounded-2xl border border-border-strong bg-surface p-6 lg:col-span-12 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+                <h3 className="text-[17px] font-semibold text-fg">
+                  Six-city live coverage
+                </h3>
+                <span className="inline-flex items-center gap-2 rounded-full border border-ok/30 bg-ok-soft px-3 py-1 font-mono text-[12px] font-semibold text-ok">
+                  <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} />
+                  11/11 tables RLS locked · 0 policies
+                </span>
+              </div>
+
+              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                {CITY_LEDGER.map((row) => (
+                  <div
+                    key={row.city}
+                    className="rounded-xl border border-border bg-surface-2 p-4"
+                  >
+                    <p className="text-[14px] font-semibold text-fg">{row.city}</p>
+                    <p className="mt-2 font-mono text-[26px] font-bold leading-none text-fg tabular-nums">
+                      {row.open}
+                      <span className="text-[14px] font-medium text-fg-muted">
+                        /{row.total}
+                      </span>
+                    </p>
+                    <p className="mt-2 font-mono text-[11px] text-fg-muted tabular-nums">
+                      open · {row.cuisines} cuisines
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </article>
+          </div>
         </div>
       </section>
 
-      {/* ─── Dark Espresso Conversion Band (cta.gallery contrast rhythm) ──────── */}
-      <section id="connect" className="bg-espresso text-paper">
-        <div className="mx-auto grid max-w-[1440px] items-center gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:py-20">
+      {/* ─── 5. ELECTRIC TANDOR FLAME CTA BAND ─────────────────────────────── */}
+      <section id="connect" className="bg-flame text-white">
+        <div className="mx-auto grid max-w-[1520px] items-center gap-10 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:py-24">
           <div className="reveal space-y-5 lg:col-span-6">
-            <h2 className="font-serif text-[40px] leading-[1.06] tracking-[-0.02em] text-paper sm:text-[52px]">
-              Connect Claude, Cursor, or your own agent
+            <h2 className="text-[clamp(2.4rem,5vw,4rem)] font-bold leading-[1.02] tracking-[-0.03em] text-white">
+              Plug into Claude, Cursor, or any MCP client.
             </h2>
-            <p className="max-w-lg text-[15px] leading-[1.6] text-paper/70">
-              Mint a fresh scoped bearer token in one request and connect over
-              Streamable HTTP. Zero LLM quota used by external MCP clients.
+            <p className="max-w-lg text-[17px] leading-[1.6] text-white/90">
+              Generate a scoped bearer token in one HTTP call. External MCP
+              clients never consume your Groq LLM quota.
             </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
                 href="/login"
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-[14px] font-medium text-paper transition-colors hover:bg-accent-hover"
+                className="inline-flex h-12 items-center rounded-xl bg-bg px-6 text-[15px] font-semibold text-fg transition-transform duration-150 hover:bg-surface-2 active:scale-[0.97]"
               >
-                Create account
+                Create free account
               </Link>
               <Link
                 href="/settings"
-                className="inline-flex h-11 items-center rounded-xl border border-paper/20 px-5 text-[14px] font-medium text-paper transition-colors hover:bg-paper/10"
+                className="inline-flex h-12 items-center rounded-xl border border-white/35 px-6 text-[15px] font-semibold text-white transition-colors hover:bg-white/15"
               >
                 Manage tokens
               </Link>
             </div>
-            <p className="font-mono text-[11px] text-paper/50">
-              Free Vercel Hobby · Supabase Free · Groq Free · No card required
-            </p>
           </div>
 
-          <div className="reveal rounded-2xl border border-paper/12 bg-espresso-surface p-5 lg:col-span-6">
-            <div className="flex items-center justify-between border-b border-paper/10 pb-3">
-              <span className="font-mono text-[11px] text-paper/60">
+          <div className="reveal rounded-2xl bg-bg p-6 text-fg shadow-[0_24px_60px_rgba(0,0,0,0.28)] lg:col-span-6">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <span className="font-mono text-[12px] font-medium text-fg-secondary">
                 POST /api/eval/token
               </span>
               <button
                 type="button"
                 onClick={copyCurl}
-                className="inline-flex items-center gap-1.5 rounded-md border border-paper/15 px-2.5 py-1 font-mono text-[11px] text-paper/80 transition-colors hover:bg-paper/10"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-3 py-1.5 font-mono text-[12px] font-medium text-fg transition-colors hover:bg-surface-3"
               >
                 {copiedCurl ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-ok" strokeWidth={2} />
+                    <Check className="h-3.5 w-3.5 text-ok" strokeWidth={2.2} />
                     Copied
                   </>
                 ) : (
                   <>
-                    <Copy className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    <Copy className="h-3.5 w-3.5" strokeWidth={1.8} />
                     Copy curl
                   </>
                 )}
               </button>
             </div>
-            <pre className="mt-4 overflow-x-auto font-mono text-[12px] leading-relaxed text-paper/90">
+            <pre className="mt-4 overflow-x-auto font-mono text-[12px] leading-relaxed text-fg">
 {`curl -sS -X POST https://twiggy-genie-psi-gray.vercel.app/api/eval/token \\
   -H "Content-Type: application/json" \\
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'`}
             </pre>
-            <p className="mt-4 border-t border-paper/10 pt-3 font-mono text-[11px] text-paper/55">
-              MCP URL: https://twiggy-genie-psi-gray.vercel.app/mcp
+            <p className="mt-4 border-t border-border pt-3 font-mono text-[12px] text-fg-muted">
+              Endpoint: https://twiggy-genie-psi-gray.vercel.app/mcp
             </p>
           </div>
         </div>
       </section>
 
-      {/* ─── Architectural Colophon Footer (footer.design oversized wordmark) ─── */}
-      <footer className="overflow-hidden border-t border-line bg-paper pt-12 pb-6">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6">
-          <div className="grid gap-8 pb-12 sm:grid-cols-2 lg:grid-cols-4">
+      {/* ─── 6. MONUMENTAL OBSIDIAN FOOTER ─────────────────────────────────── */}
+      <footer className="overflow-hidden border-t border-border bg-bg pt-14 pb-8">
+        <div className="mx-auto max-w-[1520px] px-4 sm:px-6">
+          <div className="grid gap-10 pb-14 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-3">
               <BrandMark />
-              <p className="max-w-xs text-[13px] leading-relaxed text-ink-secondary">
-                Guarded conversational food ordering over Streamable HTTP MCP.
+              <p className="max-w-xs text-[14px] leading-relaxed text-fg-secondary">
+                Guarded food ordering over Streamable HTTP MCP.
               </p>
             </div>
 
-            <div className="space-y-2 text-[13px]">
-              <p className="font-medium text-ink">Product</p>
-              <ul className="space-y-1.5 text-ink-secondary">
-                <li><Link href="/" className="hover:text-ink">Concierge</Link></li>
-                <li><Link href="/orders" className="hover:text-ink">Live orders</Link></li>
-                <li><Link href="/settings" className="hover:text-ink">Profile and tokens</Link></li>
-                <li><Link href="/login" className="hover:text-ink">Sign in</Link></li>
+            <div className="space-y-2.5 text-[14px]">
+              <p className="font-semibold text-fg">App</p>
+              <ul className="space-y-2 text-fg-secondary">
+                <li><Link href="/" className="hover:text-fg">Concierge</Link></li>
+                <li><Link href="/orders" className="hover:text-fg">Live orders</Link></li>
+                <li><Link href="/settings" className="hover:text-fg">Profile & tokens</Link></li>
+                <li><Link href="/login" className="hover:text-fg">Sign in</Link></li>
               </ul>
             </div>
 
-            <div className="space-y-2 text-[13px]">
-              <p className="font-medium text-ink">Endpoints</p>
-              <ul className="space-y-1.5 font-mono text-[12px] text-ink-secondary">
+            <div className="space-y-2.5 text-[14px]">
+              <p className="font-semibold text-fg">Endpoints</p>
+              <ul className="space-y-2 font-mono text-[13px] text-fg-secondary">
                 <li>/mcp</li>
                 <li>/api/eval/token</li>
                 <li>/api/health</li>
@@ -605,9 +643,9 @@ RETURNING *;`}
               </ul>
             </div>
 
-            <div className="space-y-2 text-[13px]">
-              <p className="font-medium text-ink">Stack</p>
-              <ul className="space-y-1.5 font-mono text-[12px] text-ink-secondary">
+            <div className="space-y-2.5 text-[14px]">
+              <p className="font-semibold text-fg">Stack</p>
+              <ul className="space-y-2 font-mono text-[13px] text-fg-secondary">
                 <li>Next.js 16 + Drizzle</li>
                 <li>Supabase Postgres (RLS)</li>
                 <li>MCP SDK v2 + mcp-handler</li>
@@ -616,25 +654,23 @@ RETURNING *;`}
             </div>
           </div>
 
-          <div className="border-t border-line pt-6">
+          <div className="border-t border-border pt-6">
             <p
               aria-hidden="true"
-              className="select-none font-serif text-[clamp(3.2rem,14vw,12rem)] leading-[0.86] tracking-[-0.03em] text-ink/10"
+              className="select-none text-[clamp(3.6rem,17vw,15rem)] font-bold leading-[0.82] tracking-[-0.05em] text-white/[0.06]"
             >
-              Twiggy Genie
+              Twiggy<span className="text-flame/40">.</span>
             </p>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-ink-muted">
-              <span>Built for India AI Open — Round 2</span>
-              <span>
-                <a
-                  href="https://github.com/P1Manav/twiggy-genie"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-ink"
-                >
-                  github.com/P1Manav/twiggy-genie
-                </a>
-              </span>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 font-mono text-[12px] text-fg-muted">
+              <span>India AI Open · Round 2</span>
+              <a
+                href="https://github.com/P1Manav/twiggy-genie"
+                target="_blank"
+                rel="noreferrer"
+                className="transition-colors hover:text-fg"
+              >
+                github.com/P1Manav/twiggy-genie
+              </a>
             </div>
           </div>
         </div>

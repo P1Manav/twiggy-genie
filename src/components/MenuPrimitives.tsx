@@ -19,35 +19,29 @@ export interface DishCardData {
   prep_minutes: number;
 }
 
-/**
- * Tactile rubber-stamp status badge (designspells-inspired kitchen ticket detail).
- */
-export function StampBadge({
+export function StatusPill({
   label,
   tone = "neutral",
 }: {
   label: string;
-  tone?: "ok" | "danger" | "warn" | "accent" | "neutral";
+  tone?: "ok" | "danger" | "warn" | "flame" | "neutral";
 }) {
   const styles: Record<typeof tone, string> = {
-    ok: "border-ok/60 text-ok bg-ok-soft/60",
-    danger: "border-danger/60 text-danger bg-danger-soft/60",
-    warn: "border-warn/60 text-warn bg-warn-soft/60",
-    accent: "border-accent/60 text-accent bg-accent-soft/60",
-    neutral: "border-line-strong text-ink-secondary bg-paper",
+    ok: "bg-ok-soft text-ok border-ok/30",
+    danger: "bg-danger-soft text-danger border-danger/30",
+    warn: "bg-warn-soft text-warn border-warn/30",
+    flame: "bg-flame-soft text-flame border-flame/35",
+    neutral: "bg-surface-2 text-fg-secondary border-border",
   };
   return (
     <span
-      className={`animate-stamp inline-flex items-center rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-[0.06em] uppercase ${styles[tone]}`}
+      className={`animate-stamp inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tracking-[0.04em] uppercase ${styles[tone]}`}
     >
       {label}
     </span>
   );
 }
 
-/**
- * Authentic Indian FSSAI-style dietary classification mark.
- */
 export function VegMark({
   type,
   jain,
@@ -71,33 +65,32 @@ export function VegMark({
   return (
     <span className="inline-flex items-center gap-1.5" title={jain ? "Jain friendly" : type}>
       <span
-        className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] border ${color}`}
+        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border ${color}`}
       >
-        <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+        <span className={`h-2 w-2 rounded-full ${dot}`} />
       </span>
       {jain && (
-        <span className="font-mono text-[10px] font-medium text-ok">Jain</span>
+        <span className="rounded bg-ok-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ok">
+          JAIN
+        </span>
       )}
     </span>
   );
 }
 
-/**
- * Restrained 5-step spice meter (replaces noisy flame emojis).
- */
 export function SpiceMeter({ level }: { level: number }) {
   const clamped = Math.max(0, Math.min(5, Math.round(level)));
   return (
     <span
-      className="inline-flex items-center gap-0.5"
+      className="inline-flex items-center gap-1"
       title={`Spice level ${clamped} of 5`}
       aria-label={`Spice level ${clamped} of 5`}
     >
       {[1, 2, 3, 4, 5].map((n) => (
         <span
           key={n}
-          className={`h-1.5 w-1.5 rounded-full ${
-            n <= clamped ? "bg-accent" : "bg-line-strong"
+          className={`h-2 w-2 rounded-full ${
+            n <= clamped ? "bg-flame" : "bg-surface-3"
           }`}
         />
       ))}
@@ -105,9 +98,6 @@ export function SpiceMeter({ level }: { level: number }) {
   );
 }
 
-/**
- * Printed-menu dish card with click-to-copy ID and tactile Added check feedback.
- */
 export function DishCard({
   dish,
   onAdd,
@@ -135,49 +125,46 @@ export function DishCard({
   }
 
   return (
-    <article className="group flex flex-col justify-between rounded-xl border border-line bg-surface p-3.5 transition-[border-color,transform] duration-150 hover:border-line-strong">
-      <div className="space-y-2">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 space-y-1">
+    <article className="group flex flex-col justify-between rounded-xl border border-border bg-surface-2 p-4 transition-[border-color,background-color] duration-150 hover:border-flame/50 hover:bg-surface-3/70">
+      <div className="space-y-2.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1.5">
             <div className="flex items-center gap-2">
               <VegMark type={dish.veg_type} jain={dish.jain_friendly} />
               <button
                 type="button"
                 onClick={handleCopyId}
                 title="Copy dish ID"
-                className="font-mono text-[10px] text-ink-muted transition-colors hover:text-ink"
+                className="font-mono text-[11px] text-fg-muted transition-colors hover:text-fg"
               >
                 {copiedId ? "copied" : dish.id}
               </button>
             </div>
-            <h3 className="truncate text-[14px] font-medium leading-snug text-ink">
+            <h3 className="truncate text-[15px] font-semibold leading-snug text-fg">
               {dish.name}
             </h3>
           </div>
-          <span className="shrink-0 font-mono text-[15px] font-medium text-ink tabular-nums">
+          <span className="shrink-0 font-mono text-[17px] font-semibold text-fg tabular-nums">
             ₹{dish.price}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-ink-secondary">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-fg-secondary">
           <span className="truncate font-medium">{dish.restaurant_name}</span>
-          <span className="text-ink-muted">{dish.cuisine}</span>
-          <span className="inline-flex items-center gap-1 tabular-nums">
-            <Star className="h-3 w-3 fill-ink-secondary text-ink-secondary" strokeWidth={1.2} />
+          <span className="text-fg-muted">· {dish.cuisine}</span>
+          <span className="inline-flex items-center gap-1 font-medium text-fg tabular-nums">
+            <Star className="h-3.5 w-3.5 fill-flame text-flame" strokeWidth={1.2} />
             {dish.rating.toFixed(1)}
           </span>
         </div>
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5">
-        <div className="flex items-center gap-3 text-[11px] text-ink-muted">
-          <span className="inline-flex items-center gap-1.5">
-            <span>Heat</span>
-            <SpiceMeter level={dish.spice_level} />
-          </span>
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3">
+        <div className="flex items-center gap-3.5 text-[12px] text-fg-muted">
+          <SpiceMeter level={dish.spice_level} />
           {dish.eta_minutes !== undefined && (
-            <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-              <Clock className="h-3 w-3" strokeWidth={1.6} />
+            <span className="inline-flex items-center gap-1 font-mono tabular-nums text-fg-secondary">
+              <Clock className="h-3.5 w-3.5 text-fg-muted" strokeWidth={1.7} />
               {dish.eta_minutes}m
             </span>
           )}
@@ -188,20 +175,20 @@ export function DishCard({
             type="button"
             disabled={busy}
             onClick={handleAdd}
-            className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[12px] font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.96] disabled:opacity-50 ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.96] disabled:opacity-50 ${
               justAdded
-                ? "border-ok bg-ok text-paper"
-                : "border-line-strong bg-paper text-ink hover:border-accent hover:bg-accent hover:text-paper"
+                ? "bg-ok text-white"
+                : "bg-flame text-white hover:bg-flame-hover"
             }`}
           >
             {justAdded ? (
               <>
-                <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
                 <span>Added</span>
               </>
             ) : (
               <>
-                <Plus className="h-3.5 w-3.5" strokeWidth={1.8} />
+                <Plus className="h-3.5 w-3.5" strokeWidth={2.2} />
                 <span>Add</span>
               </>
             )}
@@ -210,7 +197,7 @@ export function DishCard({
       </div>
 
       {dish.allergens.length > 0 && (
-        <p className="mt-2 font-mono text-[10px] text-ink-muted">
+        <p className="mt-2.5 font-mono text-[11px] text-fg-muted">
           Contains: {dish.allergens.join(", ")}
         </p>
       )}
@@ -226,9 +213,6 @@ const ROUTE_STAGES = [
   { key: "DELIVERED", label: "Delivered" },
 ] as const;
 
-/**
- * Signature detail: perforated kitchen order ticket with connected delivery route line.
- */
 export function RouteTracker({
   status,
   etaMinutes,
@@ -251,44 +235,41 @@ export function RouteTracker({
   const cancelled = status === "CANCELLED";
 
   return (
-    <div
-      className="animate-rise overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-[0_2px_10px_rgba(31,27,22,0.03)]"
-      style={{ ["--notch-bg" as string]: "#f7f4ee" }}
-    >
+    <div className="animate-rise rounded-2xl border border-border-strong bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-mono text-[11px] text-ink-muted">{orderId}</p>
-          <h3 className="mt-0.5 text-[16px] font-medium text-ink">
+          <p className="font-mono text-[11px] text-fg-muted">{orderId}</p>
+          <h3 className="mt-0.5 text-[17px] font-semibold text-fg">
             {restaurantName}
           </h3>
         </div>
-        <div className="flex flex-col items-end gap-1">
-          <StampBadge
+        <div className="flex flex-col items-end gap-1.5">
+          <StatusPill
             label={status.replaceAll("_", " ")}
             tone={
               cancelled
                 ? "danger"
                 : status === "DELIVERED"
                   ? "ok"
-                  : "accent"
+                  : "flame"
             }
           />
-          <p className="font-mono text-[12px] text-ink-secondary tabular-nums">
+          <p className="font-mono text-[13px] font-medium text-fg-secondary tabular-nums">
             ₹{total} · {etaMinutes} min ETA
           </p>
         </div>
       </div>
 
       {cancelled ? (
-        <p className="mt-4 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-[13px] text-danger">
-          This order was cancelled. No further updates will arrive.
+        <p className="mt-4 rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-[14px] text-danger">
+          Order cancelled. No further updates will arrive.
         </p>
       ) : (
         <div className="mt-6">
           <div className="relative flex items-center justify-between">
-            <div className="absolute right-2 left-2 top-1/2 h-[2px] -translate-y-1/2 bg-line" />
+            <div className="absolute right-2 left-2 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-surface-3" />
             <div
-              className="absolute left-2 top-1/2 h-[2px] -translate-y-1/2 bg-accent transition-[transform] duration-500"
+              className="absolute left-2 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-flame transition-[transform] duration-500"
               style={{
                 width: "calc(100% - 16px)",
                 transformOrigin: "left center",
@@ -301,19 +282,19 @@ export function RouteTracker({
               return (
                 <div
                   key={stage.key}
-                  className="relative z-10 flex h-5 w-5 items-center justify-center rounded-full bg-surface"
+                  className="relative z-10 flex h-6 w-6 items-center justify-center rounded-full bg-surface"
                 >
                   {isLast ? (
                     <MapPin
-                      className={`h-4 w-4 ${reached ? "text-accent" : "text-ink-muted"}`}
-                      strokeWidth={1.8}
+                      className={`h-4 w-4 ${reached ? "text-flame" : "text-fg-muted"}`}
+                      strokeWidth={2}
                     />
                   ) : (
                     <span
-                      className={`h-2.5 w-2.5 rounded-full border-2 transition-colors ${
+                      className={`h-3 w-3 rounded-full border-2 transition-colors ${
                         reached
-                          ? "border-accent bg-accent"
-                          : "border-line-strong bg-surface"
+                          ? "border-flame bg-flame"
+                          : "border-border-strong bg-surface-2"
                       }`}
                     />
                   )}
@@ -322,7 +303,7 @@ export function RouteTracker({
             })}
           </div>
 
-          <div className="mt-2 grid grid-cols-5 gap-1 text-[11px]">
+          <div className="mt-2.5 grid grid-cols-5 gap-1 text-[11px]">
             {ROUTE_STAGES.map((stage, i) => (
               <span
                 key={stage.key}
@@ -332,7 +313,7 @@ export function RouteTracker({
                     : i === ROUTE_STAGES.length - 1
                       ? "text-right"
                       : "text-center"
-                } ${i <= idx ? "font-medium text-ink" : "text-ink-muted"}`}
+                } ${i <= idx ? "font-semibold text-fg" : "text-fg-muted"}`}
               >
                 {stage.label}
               </span>
@@ -341,17 +322,17 @@ export function RouteTracker({
         </div>
       )}
 
-      <div className="kot-tear mt-5 flex flex-wrap items-center justify-between gap-2 pt-3 text-[12px] text-ink-muted">
-        <span className="font-mono text-[11px]">
+      <div className="ticket-seam mt-5 flex flex-wrap items-center justify-between gap-2 pt-3 text-[12px] text-fg-muted">
+        <span className="font-mono">
           {timeline && timeline.length > 0
             ? `Updated ${new Date(timeline[timeline.length - 1]!.at).toLocaleTimeString()}`
-            : "SSE live stream active"}
+            : "SSE live tracking connected"}
         </span>
         {onCancel && (status === "PLACED" || status === "ACCEPTED") && (
           <button
             type="button"
             onClick={onCancel}
-            className="font-medium text-danger transition-colors hover:underline"
+            className="font-semibold text-danger transition-colors hover:underline"
           >
             Cancel order
           </button>

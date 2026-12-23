@@ -2,43 +2,51 @@
 
 @theme inline {
   --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-serif), ui-serif, Georgia, serif;
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 
-  --color-paper: #f7f4ee;
-  --color-paper-deep: #ede7db;
-  --color-surface: #fdfbf7;
-  --color-raised: #efe9df;
-  --color-espresso: #181410;
-  --color-espresso-surface: #221c17;
-  --color-ink: #1f1b16;
-  --color-ink-secondary: #5e554a;
-  --color-ink-muted: #756c60;
-  --color-line: rgba(31, 27, 22, 0.1);
-  --color-line-strong: rgba(31, 27, 22, 0.18);
-  --color-accent: #b8401e;
-  --color-accent-hover: #9e3517;
-  --color-accent-soft: #f7ebe6;
-  --color-ok: #1f6a44;
-  --color-ok-soft: #eaf4ee;
-  --color-danger: #b42318;
-  --color-danger-soft: #fbeaeb;
-  --color-warn: #8a520a;
-  --color-warn-soft: #fbf3e6;
+  /* Bold Dark-First Obsidian + Crisp Chalk + Tandoor Flame Palette (60-30-10) */
+  --color-bg: #0b0b0d;
+  --color-surface: #141417;
+  --color-surface-2: #1c1c21;
+  --color-surface-3: #25252c;
+  --color-fg: #f5f5f2;
+  --color-fg-secondary: #b4b4bc;
+  --color-fg-muted: #84848e;
+  --color-border: rgba(255, 255, 255, 0.09);
+  --color-border-strong: rgba(255, 255, 255, 0.17);
+
+  /* High-contrast Light Band Tokens (Dark -> Light -> Flame -> Dark rhythm) */
+  --color-chalk: #ffffff;
+  --color-chalk-2: #f4f4f2;
+  --color-chalk-ink: #0d0d0f;
+  --color-chalk-muted: #52525b;
+  --color-chalk-border: rgba(13, 13, 15, 0.1);
+
+  /* Primary Energy Accent (Food!) */
+  --color-flame: #ff4d1c;
+  --color-flame-hover: #e54012;
+  --color-flame-soft: rgba(255, 77, 28, 0.14);
+
+  /* Semantic Safety Colors */
+  --color-ok: #22c55e;
+  --color-ok-soft: rgba(34, 197, 94, 0.14);
+  --color-warn: #f59e0b;
+  --color-warn-soft: rgba(245, 158, 11, 0.14);
+  --color-danger: #ef4444;
+  --color-danger-soft: rgba(239, 68, 68, 0.14);
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 html {
   scroll-behavior: smooth;
 }
 
-html,
 body {
-  background-color: var(--color-paper);
-  color: var(--color-ink);
+  background-color: var(--color-bg);
+  color: var(--color-fg);
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -46,76 +54,60 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle architectural dot-grid ledger strictly inside showcase surfaces */
-.paper-grid {
-  background-image: radial-gradient(rgba(31, 27, 22, 0.085) 1px, transparent 1px);
-  background-size: 20px 20px;
+/* Tactile micro film-grain overlay strictly for dark hero depth (visual-direction Q2 2026) */
+.dark-grain {
+  background-image:
+    radial-gradient(ellipse 80% 60% at 72% 40%, rgba(255, 77, 28, 0.16), transparent 65%),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
 }
 
-/* Perforated Kitchen Order Ticket (KOT) tear seam with circular side notches */
-.kot-tear {
-  position: relative;
-  border-top: 1px dashed rgba(31, 27, 22, 0.18);
+/* Perforated dark ticket seam */
+.ticket-seam {
+  border-top: 1px dashed rgba(255, 255, 255, 0.16);
 }
 
-.kot-tear::before,
-.kot-tear::after {
-  content: "";
-  position: absolute;
-  top: -8px;
-  width: 16px;
-  height: 16px;
-  border-radius: 9999px;
-  background-color: var(--notch-bg, #f7f4ee);
-  border: 1px solid rgba(31, 27, 22, 0.1);
+/* Streaming text cursor (21st.dev agent-ui-design) */
+@keyframes caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
 }
 
-.kot-tear::before {
-  left: -29px;
+.stream-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background-color: var(--color-flame);
+  animation: caret-blink 900ms step-end infinite;
 }
 
-.kot-tear::after {
-  right: -29px;
-}
-
-/* Tactile ink stamp entrance (designspells-inspired physical detail) */
-@keyframes stamp-in {
-  0% {
-    opacity: 0;
-    transform: rotate(-8deg) scale(1.25);
-  }
-  100% {
-    opacity: 1;
-    transform: rotate(-3deg) scale(1);
-  }
+@keyframes stamp-pop {
+  0% { opacity: 0; transform: scale(1.18); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 .animate-stamp {
-  animation: stamp-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: stamp-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .animate-rise {
-  animation: rise-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: rise-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Scroll-triggered reveal choreography (GPU transform/opacity only) */
 .reveal {
   opacity: 0;
-  transform: translateY(14px);
+  transform: translateY(18px);
   transition:
-    opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .reveal-visible {
@@ -123,13 +115,21 @@ body {
   transform: translateY(0);
 }
 
+/* Bold infinite city marquee on accent strip */
+@keyframes marquee-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 26s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  .animate-rise,
-  .animate-stamp,
-  .reveal {
+  html { scroll-behavior: auto; }
+  .animate-rise, .animate-stamp, .animate-marquee, .stream-caret, .reveal {
     animation: none;
     transition: none;
     opacity: 1;
@@ -137,17 +137,7 @@ body {
   }
 }
 
-/* Subtle editorial scrollbars */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(31, 27, 22, 0.16);
-  border-radius: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); }
+::-webkit-scrollbar-track { background: transparent; }
