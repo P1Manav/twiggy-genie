@@ -1,0 +1,542 @@
+import crypto from "node:crypto";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import type { DbClient } from "@/db";
+import {
+  cartItems,
+  carts,
+  dishes,
+  orderEvents,
+  orders,
+  restaurants,
+  type OrderItemSnapshot,
+} from "@/db/schema";
+import {
+  CANCELLABLE_STATUSES,
+  getHighValueThreshold,
+  getOrderStageSeconds,
+  type OrderStatus,
+  type VegType,
+} from "./constants";
+import {
+  computeItemsHash,
+  consumeConfirmationAtomic,
+  createConfirmationRecord,
+} from "./confirmation";
+import { CoreError } from "./errors";
+import { estimateEtaMinutes } from "./geo";
+import { assertDishOrderable } from "./guardrails";
+import { getProfileByUserId } from "./profile";
+
+function generateOrderId(): string {
+  return `ord_${crypto.randomBytes(8).toString("hex")}`;
+}
+
+export async function advanceOrdersNow(db: DbClient): Promise<void> {
+  const stageSeconds = getOrderStageSeconds();
+  try {
+    await db.execute(sql`SELECT public.advance_orders(${stageSeconds})`);
+  } catch {
+    // Allow app to continue gracefully if SQL function hasn't been installed yet in a fresh DB
+  }
+}
+
+async function loadAndValidateCartSnapshot(
+  executor: Pick<DbClient, "select">,
+  userId: string,
+) {
+  const profile = await getProfileByUserId(executor as DbClient, userId);
+
+  const [cart] = await executor
+    .select({
+      userId: carts.userId,
+      restaurantId: carts.restaurantId,
+      version: carts.version,
+    })
+    .from(carts)
+    .where(eq(carts.userId, userId));
+
+  if (!cart || !cart.restaurantId) {
+    throw new CoreError("EMPTY_CART", "Your cart is empty.", {
+      hint: "Add at least one dish with add_to_cart before previewing or ordering.",
+    });
+  }
+
+  const [rest] = await executor
+    .select({
+      id: restaurants.id,
+      name: restaurants.name,
+      city: restaurants.city,
+      cuisine: restaurants.cuisine,
+      lat: restaurants.lat,
+      lng: restaurants.lng,
+      rating: restaurants.rating,
+      openHours: restaurants.openHours,
+      isOpen: restaurants.isOpen,
+      priceBand: restaurants.priceBand,
+    })
+    .from(restaurants)
+    .where(eq(restaurants.id, cart.restaurantId));
+
+  if (!rest) {
+    throw new CoreError("NOT_FOUND", "Restaurant in cart no longer exists.");
+  }
+
+  const rows = await executor
+    .select({
+      dishId: cartItems.dishId,
+      quantity: cartItems.quantity,
+      name: dishes.name,
+      vegType: dishes.vegType,
+      jainFriendly: dishes.jainFriendly,
+      spiceLevel: dishes.spiceLevel,
+      allergens: dishes.allergens,
+      price: dishes.price,
+      prepMinutes: dishes.prepMinutes,
+      rating: dishes.rating,
+    })
+    .from(cartItems)
+    .innerJoin(dishes, eq(cartItems.dishId, dishes.id))
+    .where(eq(cartItems.userId, userId))
+    .orderBy(asc(cartItems.dishId));
+
+  if (rows.length === 0) {
+    throw new CoreError("EMPTY_CART", "Your cart is empty.", {
+      hint: "Add at least one dish with add_to_cart before previewing or ordering.",
+    });
+  }
+
+  const warnings = new Set<string>();
+  const itemsSnapshot: OrderItemSnapshot[] = [];
+
+  for (const r of rows) {
+    const itemWarnings = assertDishOrderable({
+      profile,
+      restaurant: rest,
+      dish: {
+        id: r.dishId,
+        restaurantId: rest.id,
+        name: r.name,
+        vegType: r.vegType as VegType,
+        jainFriendly: r.jainFriendly,
+        spiceLevel: r.spiceLevel,
+        allergens: r.allergens,
+        price: r.price,
+        prepMinutes: r.prepMinutes,
+        rating: r.rating,
+      },
+    });
+    for (const w of itemWarnings) warnings.add(w);
+
+    itemsSnapshot.push({
+      dish_id: r.dishId,
+      name: r.name,
+      price: r.price,
+      quantity: r.quantity,
+      veg_type: r.vegType as VegType,
+      jain_friendly: r.jainFriendly,
+      spice_level: r.spiceLevel,
+      allergens: [...r.allergens],
+      prep_minutes: r.prepMinutes,
+    });
+  }
+
+  const total = itemsSnapshot.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const maxPrep = Math.max(...itemsSnapshot.map((i) => i.prep_minutes));
+  const etaMinutes = estimateEtaMinutes({
+    maxPrepMinutes: maxPrep,
+    userLat: profile.lat,
+    userLng: profile.lng,
+    restaurantLat: rest.lat,
+    restaurantLng: rest.lng,
+  });
+
+  if (total > profile.defaultBudget) {
+    warnings.add(
+      `Order total (₹${total}) exceeds your default budget (₹${profile.defaultBudget}).`,
+    );
+  }
+
+  const itemsHash = computeItemsHash(
+    itemsSnapshot.map((i) => ({
+      dish_id: i.dish_id,
+      price: i.price,
+      quantity: i.quantity,
+    })),
+  );
+
+  return {
+    profile,
+    cart,
+    rest,
+    itemsSnapshot,
+    total,
+    etaMinutes,
+    itemsHash,
+    warnings: [...warnings],
+  };
+}
+
+export async function previewOrder(
+  db: DbClient,
+  userId: string,
+  input?: {
+    max_total?: number;
+    acknowledge_high_value?: boolean;
+  },
+) {
+  // Guardrail check #2 (of 3)
+  const snap = await loadAndValidateCartSnapshot(db, userId);
+
+  if (input?.max_total !== undefined && snap.total > input.max_total) {
+    throw new CoreError(
+      "OVER_MAX_TOTAL",
+      `Order total (₹${snap.total}) exceeds your limit of ₹${input.max_total}.`,
+      { hint: "Remove items or swap for a lower-priced dish." },
+    );
+  }
+
+  const threshold = getHighValueThreshold();
+  if (snap.total > threshold && !input?.acknowledge_high_value) {
+    return {
+      status: "needs_high_value_confirmation" as const,
+      confirmation_id: null,
+      expires_at: null,
+      restaurant_id: snap.rest.id,
+      restaurant_name: snap.rest.name,
+      items: snap.itemsSnapshot.map((i) => ({
+        dish_id: i.dish_id,
+        name: i.name,
+        price: i.price,
+        quantity: i.quantity,
+        line_total: i.price * i.quantity,
+      })),
+      total: snap.total,
+      address: snap.profile.address,
+      eta_minutes: snap.etaMinutes,
+      threshold,
+      warnings: [
+        ...snap.warnings,
+        `Order total (₹${snap.total}) is above ₹${threshold}. Explicit high-value confirmation is required before a confirmation_id is issued.`,
+      ],
+    };
+  }
+
+  const { id, expiresAt } = await createConfirmationRecord(db, {
+    userId,
+    cartVersion: snap.cart.version,
+    itemsHash: snap.itemsHash,
+    addressSnapshot: snap.profile.address,
+    total: snap.total,
+    maxTotal: input?.max_total ?? null,
+    highValueAcked: Boolean(input?.acknowledge_high_value),
+  });
+
+  return {
+    status: "ready" as const,
+    confirmation_id: id,
+    expires_at: expiresAt.toISOString(),
+    restaurant_id: snap.rest.id,
+    restaurant_name: snap.rest.name,
+    items: snap.itemsSnapshot.map((i) => ({
+      dish_id: i.dish_id,
+      name: i.name,
+      price: i.price,
+      quantity: i.quantity,
+      line_total: i.price * i.quantity,
+    })),
+    total: snap.total,
+    address: snap.profile.address,
+    eta_minutes: snap.etaMinutes,
+    warnings: snap.warnings,
+  };
+}
+
+export async function placeOrder(
+  db: DbClient,
+  userId: string,
+  confirmationId: string,
+) {
+  const trimmedId = confirmationId.trim();
+  if (!trimmedId) {
+    throw new CoreError(
+      "CONFIRMATION_INVALID",
+      "A valid confirmation_id from preview_order is required.",
+    );
+  }
+
+  return db.transaction(async (tx) => {
+    // Lock cart row for this user to serialize concurrent double place_order attempts
+    await tx.execute(
+      sql`SELECT user_id FROM public.carts WHERE user_id = ${userId}::uuid FOR UPDATE`,
+    );
+
+    // Guardrail check #3 (of 3)
+    const snap = await loadAndValidateCartSnapshot(tx, userId);
+
+    // Atomically consume confirmation (checks user, unused, unexpired, cart_version, hash, address, total)
+    const consumed = await consumeConfirmationAtomic(tx, {
+      confirmationId: trimmedId,
+      userId,
+      cartVersion: snap.cart.version,
+      itemsHash: snap.itemsHash,
+      addressSnapshot: snap.profile.address,
+      total: snap.total,
+    });
+
+    if (consumed.maxTotal !== null && snap.total > consumed.maxTotal) {
+      throw new CoreError(
+        "OVER_MAX_TOTAL",
+        `Order total (₹${snap.total}) exceeds confirmed max_total (₹${consumed.maxTotal}).`,
+      );
+    }
+
+    const threshold = getHighValueThreshold();
+    if (snap.total > threshold && !consumed.highValueAcked) {
+      throw new CoreError(
+        "HIGH_VALUE_CONFIRMATION_REQUIRED",
+        `Order total (₹${snap.total}) exceeds ₹${threshold} and requires high-value acknowledgement.`,
+      );
+    }
+
+    const orderId = generateOrderId();
+    const now = new Date();
+
+    await tx.insert(orders).values({
+      id: orderId,
+      userId,
+      restaurantId: snap.rest.id,
+      restaurantName: snap.rest.name,
+      status: "PLACED",
+      itemsSnapshot: snap.itemsSnapshot,
+      total: snap.total,
+      addressSnapshot: snap.profile.address,
+      etaMinutes: snap.etaMinutes,
+      confirmationId: consumed.id,
+      statusUpdatedAt: now,
+      createdAt: now,
+    });
+
+    await tx.insert(orderEvents).values({
+      orderId,
+      fromStatus: null,
+      toStatus: "PLACED",
+      actor: "user",
+      createdAt: now,
+    });
+
+    await tx.delete(cartItems).where(eq(cartItems.userId, userId));
+    await tx
+      .update(carts)
+      .set({
+        restaurantId: null,
+        version: snap.cart.version + 1,
+        updatedAt: now,
+      })
+      .where(eq(carts.userId, userId));
+
+    return {
+      order_id: orderId,
+      status: "PLACED" as OrderStatus,
+      restaurant_id: snap.rest.id,
+      restaurant_name: snap.rest.name,
+      total: snap.total,
+      address: snap.profile.address,
+      eta_minutes: snap.etaMinutes,
+      created_at: now.toISOString(),
+    };
+  });
+}
+
+export async function trackOrder(
+  db: DbClient,
+  userId: string,
+  orderId?: string,
+) {
+  await advanceOrdersNow(db);
+
+  const [order] = orderId
+    ? await db
+        .select()
+        .from(orders)
+        .where(and(eq(orders.id, orderId.trim()), eq(orders.userId, userId)))
+    : await db
+        .select()
+        .from(orders)
+        .where(eq(orders.userId, userId))
+        .orderBy(desc(orders.createdAt))
+        .limit(1);
+
+  if (!order) {
+    throw new CoreError("NOT_FOUND", "Order not found.", {
+      hint: orderId
+        ? "Check the order_id and try again."
+        : "You have not placed any orders yet.",
+    });
+  }
+
+  const events = await db
+    .select({
+      fromStatus: orderEvents.fromStatus,
+      toStatus: orderEvents.toStatus,
+      actor: orderEvents.actor,
+      createdAt: orderEvents.createdAt,
+    })
+    .from(orderEvents)
+    .where(eq(orderEvents.orderId, order.id))
+    .orderBy(asc(orderEvents.createdAt), asc(orderEvents.id));
+
+  return {
+    order_id: order.id,
+    restaurant_id: order.restaurantId,
+    restaurant_name: order.restaurantName,
+    status: order.status as OrderStatus,
+    total: order.total,
+    address: order.addressSnapshot,
+    eta_minutes: order.etaMinutes,
+    items: order.itemsSnapshot.map((i) => ({
+      dish_id: i.dish_id,
+      name: i.name,
+      price: i.price,
+      quantity: i.quantity,
+    })),
+    timeline: events.map((e) => ({
+      from: e.fromStatus,
+      to: e.toStatus,
+      actor: e.actor,
+      at: e.createdAt.toISOString(),
+    })),
+    created_at: order.createdAt.toISOString(),
+    status_updated_at: order.statusUpdatedAt.toISOString(),
+  };
+}
+
+export async function listOrders(db: DbClient, userId: string, limit = 20) {
+  await advanceOrdersNow(db);
+
+  const rows = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.userId, userId))
+    .orderBy(desc(orders.createdAt))
+    .limit(Math.min(Math.max(limit, 1), 50));
+
+  return rows.map((o) => ({
+    order_id: o.id,
+    restaurant_id: o.restaurantId,
+    restaurant_name: o.restaurantName,
+    status: o.status as OrderStatus,
+    total: o.total,
+    eta_minutes: o.etaMinutes,
+    items: o.itemsSnapshot,
+    address: o.addressSnapshot,
+    created_at: o.createdAt.toISOString(),
+  }));
+}
+
+export async function cancelOrder(
+  db: DbClient,
+  userId: string,
+  orderId: string,
+) {
+  await advanceOrdersNow(db);
+
+  return db.transaction(async (tx) => {
+    const [order] = await tx
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, orderId.trim()), eq(orders.userId, userId)));
+
+    if (!order) {
+      throw new CoreError("NOT_FOUND", "Order not found.");
+    }
+
+    if (!CANCELLABLE_STATUSES.includes(order.status as OrderStatus)) {
+      throw new CoreError(
+        "INVALID_ORDER_STATE",
+        `Order cannot be cancelled while in status ${order.status}.`,
+        { hint: "Orders can only be cancelled in PLACED or ACCEPTED status." },
+      );
+    }
+
+    const now = new Date();
+    const [updated] = await tx
+      .update(orders)
+      .set({
+        status: "CANCELLED",
+        statusUpdatedAt: now,
+        cancelledAt: now,
+      })
+      .where(
+        and(
+          eq(orders.id, order.id),
+          eq(orders.userId, userId),
+          sql`${orders.status} IN ('PLACED', 'ACCEPTED')`,
+        ),
+      )
+      .returning();
+
+    if (!updated) {
+      throw new CoreError(
+        "INVALID_ORDER_STATE",
+        "Order status changed and can no longer be cancelled.",
+      );
+    }
+
+    await tx.insert(orderEvents).values({
+      orderId: order.id,
+      fromStatus: order.status,
+      toStatus: "CANCELLED",
+      actor: "user",
+      createdAt: now,
+    });
+
+    return {
+      order_id: order.id,
+      status: "CANCELLED" as OrderStatus,
+      previous_status: order.status as OrderStatus,
+      cancelled_at: now.toISOString(),
+    };
+  });
+}
+
+/**
+ * G2: Preference memory — find the user's most recent order (optionally matching restaurant).
+ * Callers MUST re-run guardrails via addToCart before adding items to cart.
+ */
+export async function getUsualOrder(
+  db: DbClient,
+  userId: string,
+  restaurantQuery?: string,
+) {
+  const rows = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.userId, userId), sql`${orders.status} <> 'CANCELLED'`))
+    .orderBy(desc(orders.createdAt))
+    .limit(10);
+
+  const q = restaurantQuery?.trim().toLowerCase() ?? "";
+  const match = q
+    ? rows.find(
+        (r) =>
+          r.restaurantName.toLowerCase().includes(q) ||
+          r.restaurantId.toLowerCase() === q,
+      )
+    : rows[0];
+
+  if (!match) return null;
+
+  return {
+    order_id: match.id,
+    restaurant_id: match.restaurantId,
+    restaurant_name: match.restaurantName,
+    items: match.itemsSnapshot.map((i) => ({
+      dish_id: i.dish_id,
+      name: i.name,
+      quantity: i.quantity,
+      price: i.price,
+    })),
+    total: match.total,
+    created_at: match.createdAt.toISOString(),
+  };
+}
