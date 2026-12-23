@@ -120,5 +120,5 @@ describe.skipIf(!baseUrl)("MCP HTTP endpoint integration", () => {
       7,
     );
     expect(JSON.parse(cancelled.result.content[0].text).status).toBe("CANCELLED");
-  });
+  }, 60_000);
 });
