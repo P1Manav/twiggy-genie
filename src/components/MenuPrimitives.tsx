@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Clock, MapPin, Plus, Star } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertCircle, Check, Clock, MapPin, Plus, Star } from "lucide-react";
 
 export interface DishCardData {
   id: string;
@@ -104,26 +104,53 @@ export function DishCard({
   dish,
   onAdd,
   busy,
+  inCartQty,
 }: {
   dish: DishCardData;
-  onAdd?: (dish: DishCardData) => void;
+  onAdd?: (dish: DishCardData) => boolean | void | Promise<boolean | void>;
   busy?: boolean;
+  inCartQty?: number;
 }) {
+  const [adding, setAdding] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
+  const addTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  function handleAdd() {
-    if (!onAdd) return;
-    onAdd(dish);
-    setJustAdded(true);
-    setTimeout(() => setJustAdded(false), 1100);
+  useEffect(() => {
+    return () => {
+      if (addTimerRef.current) clearTimeout(addTimerRef.current);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  async function handleAdd() {
+    if (!onAdd || adding || busy) return;
+    setAdding(true);
+    try {
+      const result = await onAdd(dish);
+      if (result !== false) {
+        setJustAdded(true);
+        if (addTimerRef.current) clearTimeout(addTimerRef.current);
+        addTimerRef.current = setTimeout(() => setJustAdded(false), 1100);
+      }
+    } catch {
+      // Caller surfaces the failure; keep button ready without flashing "Added".
+    } finally {
+      setAdding(false);
+    }
   }
 
-  function handleCopyId() {
-    void navigator.clipboard.writeText(dish.id).then(() => {
+  async function handleCopyId() {
+    if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(dish.id);
       setCopiedId(true);
-      setTimeout(() => setCopiedId(false), 900);
-    });
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedId(false), 900);
+    } catch {
+      // Clipboard permission denied or unavailable; fail quietly.
+    }
   }
 
   return (
@@ -131,16 +158,22 @@ export function DishCard({
       <div className="space-y-2.5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1.5">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <VegMark type={dish.veg_type} jain={dish.jain_friendly} />
               <button
                 type="button"
-                onClick={handleCopyId}
+                onClick={() => void handleCopyId()}
+                aria-label={`Copy dish ID ${dish.id}`}
                 title="Copy dish ID"
-                className="font-mono text-[11px] text-fg-muted transition-colors hover:text-saffron"
+                className="rounded px-1 font-mono text-[11px] text-fg-muted transition-colors hover:text-saffron"
               >
-                {copiedId ? "copied" : dish.id}
+                {copiedId ? "Copied" : dish.id}
               </button>
+              {inCartQty !== undefined && inCartQty > 0 && (
+                <span className="rounded-md border border-saffron/35 bg-saffron-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-saffron tabular-nums">
+                  {inCartQty} in cart
+                </span>
+              )}
             </div>
             <h3 className="truncate text-[15px] font-semibold leading-snug text-fg">
               {dish.name}
@@ -175,8 +208,8 @@ export function DishCard({
         {onAdd && (
           <button
             type="button"
-            disabled={busy}
-            onClick={handleAdd}
+            disabled={busy || adding}
+            onClick={() => void handleAdd()}
             className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition-all duration-150 active:scale-[0.96] disabled:opacity-50 ${
               justAdded
                 ? "bg-ok text-white shadow-[0_6px_18px_-6px_rgba(22,179,100,0.7)]"
@@ -191,7 +224,7 @@ export function DishCard({
             ) : (
               <>
                 <Plus className="h-3.5 w-3.5" strokeWidth={2.2} />
-                <span>Add</span>
+                <span>{adding ? "Adding..." : "Add"}</span>
               </>
             )}
           </button>
@@ -199,21 +232,24 @@ export function DishCard({
       </div>
 
       {dish.allergens.length > 0 && (
-        <p className="mt-2.5 font-mono text-[11px] text-fg-muted">
-          Contains {dish.allergens.join(", ")}
+        <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-warn/30 bg-warn-soft/55 px-2.5 py-1 font-mono text-[11px] text-warn">
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+          <span>Contains {dish.allergens.join(", ")}</span>
         </p>
       )}
     </article>
   );
 }
 
-const ROUTE_STAGES = [
+export const ROUTE_STAGES = [
   { key: "PLACED", label: "Placed" },
   { key: "ACCEPTED", label: "Accepted" },
   { key: "PREPARING", label: "Preparing" },
   { key: "OUT_FOR_DELIVERY", label: "En route" },
   { key: "DELIVERED", label: "Delivered" },
 ] as const;
+
+export type RouteStageKey = (typeof ROUTE_STAGES)[number]["key"];
 
 export function RouteTracker({
   status,
@@ -223,6 +259,7 @@ export function RouteTracker({
   total,
   timeline,
   onCancel,
+  cancelling = false,
 }: {
   status: string;
   etaMinutes: number;
@@ -230,24 +267,34 @@ export function RouteTracker({
   orderId: string;
   total: number;
   timeline?: Array<{ to: string; at: string }>;
-  onCancel?: () => void;
+  onCancel?: () => void | Promise<void>;
+  cancelling?: boolean;
 }) {
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
   const idx = ROUTE_STAGES.findIndex((s) => s.key === status);
-  const progressPct = idx < 0 ? 0 : (idx / (ROUTE_STAGES.length - 1)) * 100;
+  const progressPct = idx < 0 ? 0 : Math.round((idx / (ROUTE_STAGES.length - 1)) * 100);
   const cancelled = status === "CANCELLED";
+  const canCancel = Boolean(onCancel) && (status === "PLACED" || status === "ACCEPTED");
+  const statusLabel = status.replaceAll("_", " ");
+
+  async function handleConfirmCancel() {
+    if (!onCancel || cancelling) return;
+    await onCancel();
+    setConfirmingCancel(false);
+  }
 
   return (
     <div className="glass-panel animate-rise rounded-2xl p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="font-mono text-[11px] text-fg-muted">{orderId}</p>
-          <h3 className="mt-0.5 text-[17px] font-semibold text-fg">
+          <h3 className="mt-0.5 truncate text-[17px] font-semibold text-fg">
             {restaurantName}
           </h3>
         </div>
         <div className="flex flex-col items-end gap-1.5">
           <StatusPill
-            label={status.replaceAll("_", " ")}
+            label={statusLabel}
             tone={
               cancelled
                 ? "danger"
@@ -256,9 +303,10 @@ export function RouteTracker({
                   : "flame"
             }
           />
-          <p className="font-mono text-[13px] font-medium text-fg-secondary tabular-nums">
-            ₹{total} / {etaMinutes} min ETA
-          </p>
+          <div className="flex items-center gap-3 font-mono text-[13px] font-medium text-fg-secondary tabular-nums">
+            <span>₹{total}</span>
+            <span className="text-fg-muted">{etaMinutes} min ETA</span>
+          </div>
         </div>
       </div>
 
@@ -267,7 +315,14 @@ export function RouteTracker({
           Order cancelled. No further updates will arrive.
         </p>
       ) : (
-        <div className="mt-6">
+        <div
+          className="mt-6"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progressPct}
+          aria-label={`Order progress: ${statusLabel}`}
+        >
           <div className="relative flex items-center justify-between">
             <div className="absolute right-2 left-2 top-1/2 h-[4px] -translate-y-1/2 rounded-full bg-bg-deep shadow-[inset_0_1px_2px_rgba(0,0,0,0.8)]" />
             <div
@@ -305,7 +360,7 @@ export function RouteTracker({
             })}
           </div>
 
-          <div className="mt-2.5 grid grid-cols-5 gap-1 text-[11px]">
+          <div className="mt-2.5 grid grid-cols-5 gap-1 text-[10px] leading-tight sm:text-[11px]">
             {ROUTE_STAGES.map((stage, i) => (
               <span
                 key={stage.key}
@@ -330,14 +385,35 @@ export function RouteTracker({
             ? `Updated ${new Date(timeline[timeline.length - 1]!.at).toLocaleTimeString()}`
             : "Live tracking connected"}
         </span>
-        {onCancel && (status === "PLACED" || status === "ACCEPTED") && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="font-semibold text-danger transition-colors hover:underline"
-          >
-            Cancel order
-          </button>
+        {canCancel && (
+          confirmingCancel ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={cancelling}
+                onClick={() => void handleConfirmCancel()}
+                className="rounded-lg border border-danger/50 bg-danger px-2.5 py-1 text-[12px] font-semibold text-white transition-colors hover:bg-danger/90 disabled:opacity-60"
+              >
+                {cancelling ? "Cancelling..." : "Confirm cancel"}
+              </button>
+              <button
+                type="button"
+                disabled={cancelling}
+                onClick={() => setConfirmingCancel(false)}
+                className="rounded-lg border border-border px-2.5 py-1 text-[12px] font-medium text-fg-secondary transition-colors hover:border-border-strong hover:text-fg disabled:opacity-50"
+              >
+                Keep
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmingCancel(true)}
+              className="rounded-md px-1.5 py-0.5 font-semibold text-danger transition-colors hover:underline"
+            >
+              Cancel order
+            </button>
+          )
         )}
       </div>
     </div>
