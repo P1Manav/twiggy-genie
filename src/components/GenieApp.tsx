@@ -629,7 +629,7 @@ export function GenieApp() {
       />
 
       {/* Three-Panel Frosted Cockpit */}
-      <div className="relative mx-auto grid w-full max-w-[1520px] flex-1 gap-4 p-3 sm:p-4 lg:grid-cols-[268px_1fr_348px]">
+      <main id="main-content" className="relative mx-auto grid w-full max-w-[1520px] flex-1 gap-4 p-3 sm:p-4 lg:grid-cols-[268px_1fr_348px]">
         {/* LEFT SIDEBAR: Guardrails & Quick Actions */}
         <aside className="glass-panel hidden flex-col gap-5 rounded-3xl p-4 lg:flex">
           <div className="space-y-2.5">
@@ -1268,7 +1268,7 @@ export function GenieApp() {
             </div>
           )}
         </aside>
-      </div>
+      </main>
     </div>
   );
 }

@@ -122,7 +122,7 @@ export default function LoginPage() {
       </div>
 
       {/* Right frosted glass form column */}
-      <main className="relative flex flex-col justify-center px-5 py-12 sm:px-10 lg:col-span-6">
+      <main id="main-content" className="relative flex flex-col justify-center px-5 py-12 sm:px-10 lg:col-span-6">
         <div className="mx-auto w-full max-w-md">
           <div className="mb-8 flex items-center justify-between lg:justify-end">
             <Link href="/" className="lg:hidden">

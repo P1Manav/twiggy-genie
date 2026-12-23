@@ -50,28 +50,88 @@ export function AppHeader({ profileSummary, authed, rightSlot }: AppHeaderProps)
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-40 h-16 border-b border-border bg-[#120c0a]/72 shadow-[0_8px_32px_-12px_rgba(0,0,0,0.75)] backdrop-blur-xl">
-      <div className="mx-auto flex h-full max-w-[1520px] items-center justify-between gap-4 px-4 sm:px-6">
-        <div className="flex items-center gap-6">
-          <Link href="/" className="shrink-0">
-            <BrandMark />
-          </Link>
+    <header className="sticky top-0 z-40 min-h-16 border-b border-border bg-[#120c0a]/72 shadow-[0_8px_32px_-12px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:h-16">
+      <div className="mx-auto max-w-[1520px] px-4 sm:h-full sm:px-6">
+        <div className="flex min-h-16 items-center justify-between gap-3 sm:h-full">
+          <div className="flex items-center gap-6">
+            <Link href="/" className="shrink-0 rounded-lg">
+              <BrandMark />
+            </Link>
 
-          <nav className="hidden items-center gap-1 sm:flex" aria-label="Primary">
+            <nav className="hidden items-center gap-1 sm:flex" aria-label="Primary">
+              {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+                const active = pathname === href;
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex h-9 items-center gap-2 rounded-lg px-3.5 text-[14px] font-medium transition-all ${
+                      active
+                        ? "border border-border-strong bg-surface-2/85 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.14)]"
+                        : "text-fg-secondary hover:bg-surface/65 hover:text-fg"
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4 w-4 ${active ? "text-flame" : "text-fg-muted"}`}
+                      strokeWidth={1.7}
+                    />
+                    <span>{label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            {profileSummary ? (
+              <div
+                title={profileSummary}
+                className="recessed-well hidden max-w-[240px] items-center gap-2 rounded-lg px-3 py-1.5 font-mono text-[12px] text-fg-secondary md:flex lg:max-w-[320px]"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-ok" strokeWidth={1.9} />
+                <span className="truncate">{profileSummary}</span>
+              </div>
+            ) : (
+              <span className="recessed-well hidden items-center gap-2 rounded-lg px-3 py-1.5 font-mono text-[12px] text-fg-secondary md:inline-flex">
+                <span className="h-2 w-2 rounded-full bg-ok shadow-[0_0_8px_rgba(22,179,100,0.9)]" />
+                /mcp live
+              </span>
+            )}
+
+            {rightSlot}
+
+            {authed === false && (
+              <Link
+                href="/login"
+                className="ember-btn flex h-9 items-center rounded-lg px-4 text-[14px] font-semibold text-white"
+              >
+                Sign in
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {authed === true ? (
+          <nav
+            className="flex items-center gap-1.5 border-t border-border/70 py-2 sm:hidden"
+            aria-label="Mobile primary"
+          >
             {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
               const active = pathname === href;
               return (
                 <Link
                   key={href}
                   href={href}
-                  className={`flex h-9 items-center gap-2 rounded-lg px-3.5 text-[14px] font-medium transition-all ${
+                  aria-current={active ? "page" : undefined}
+                  className={`flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium transition-all ${
                     active
                       ? "border border-border-strong bg-surface-2/85 text-fg shadow-[inset_0_1px_0_rgba(255,232,204,0.14)]"
                       : "text-fg-secondary hover:bg-surface/65 hover:text-fg"
                   }`}
                 >
                   <Icon
-                    className={`h-4 w-4 ${active ? "text-flame" : "text-fg-muted"}`}
+                    className={`h-3.5 w-3.5 shrink-0 ${active ? "text-flame" : "text-fg-muted"}`}
                     strokeWidth={1.7}
                   />
                   <span>{label}</span>
@@ -79,32 +139,16 @@ export function AppHeader({ profileSummary, authed, rightSlot }: AppHeaderProps)
               );
             })}
           </nav>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {profileSummary ? (
-            <div className="recessed-well hidden items-center gap-2 rounded-lg px-3 py-1.5 font-mono text-[12px] text-fg-secondary xl:flex">
-              <ShieldCheck className="h-3.5 w-3.5 text-ok" strokeWidth={1.9} />
-              <span>{profileSummary}</span>
-            </div>
-          ) : (
-            <span className="recessed-well hidden items-center gap-2 rounded-lg px-3 py-1.5 font-mono text-[12px] text-fg-secondary md:inline-flex">
-              <span className="h-2 w-2 rounded-full bg-ok shadow-[0_0_8px_rgba(22,179,100,0.9)]" />
-              /mcp live
-            </span>
-          )}
-
-          {rightSlot}
-
-          {authed === false && (
-            <Link
-              href="/login"
-              className="ember-btn flex h-9 items-center rounded-lg px-4 text-[14px] font-semibold text-white"
-            >
-              Sign in
-            </Link>
-          )}
-        </div>
+        ) : authed === null ? (
+          <div
+            className="flex items-center gap-1.5 border-t border-border/40 py-2 sm:hidden"
+            aria-hidden="true"
+          >
+            <div className="h-[38px] flex-1 rounded-lg bg-surface/40" />
+            <div className="h-[38px] flex-1 rounded-lg bg-surface/40" />
+            <div className="h-[38px] flex-1 rounded-lg bg-surface/40" />
+          </div>
+        ) : null}
       </div>
     </header>
   );

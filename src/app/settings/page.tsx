@@ -190,7 +190,7 @@ export default function SettingsPage() {
         }
       />
 
-      <main className="relative mx-auto max-w-[1200px] space-y-8 px-4 py-10 sm:px-6">
+      <main id="main-content" className="relative mx-auto max-w-[1200px] space-y-8 px-4 py-10 sm:px-6">
         <div>
           <h1 className="text-[clamp(2rem,4vw,3rem)] font-bold leading-tight tracking-[-0.03em] text-fg">
             Settings

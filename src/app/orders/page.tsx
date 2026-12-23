@@ -116,7 +116,7 @@ export default function OrdersPage() {
       <div className="depth-grid pointer-events-none fixed inset-0 opacity-40" aria-hidden="true" />
       <AppHeader authed={error !== "Sign in to view your orders."} />
 
-      <main className="relative mx-auto max-w-[1200px] space-y-8 px-4 py-10 sm:px-6">
+      <main id="main-content" className="relative mx-auto max-w-[1200px] space-y-8 px-4 py-10 sm:px-6">
         <div>
           <h1 className="text-[clamp(2rem,4vw,3rem)] font-bold leading-tight tracking-[-0.03em] text-fg">
             Orders

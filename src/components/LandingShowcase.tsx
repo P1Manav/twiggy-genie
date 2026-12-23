@@ -225,6 +225,7 @@ export function LandingShowcase() {
       <ScrollProgressRail />
       <AppHeader authed={false} />
 
+      <main id="main-content">
       {/* ─── 1. FULL-BLEED FEAST HERO WITH DRIFT, EMBERS & 3D TILT TICKET STACK ─── */}
       <section className="relative overflow-hidden bg-[#110b09]">
         {/* Slow breathing cinematic Indian feast photography */}
@@ -750,6 +751,7 @@ RETURNING *;`}
           </SpotlightPanel>
         </div>
       </section>
+      </main>
 
       {/* ─── 6. ATMOSPHERIC MONUMENTAL FOOTER ─── */}
       <footer className="canvas-atmosphere relative overflow-hidden border-t border-border pt-14 pb-8">
