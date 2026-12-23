@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -22,6 +22,10 @@ export const metadata: Metadata = {
     "Order across 6 Indian cities with diet, allergen, budget, and confirmation guardrails enforced in server code.",
 };
 
+export const viewport: Viewport = {
+  themeColor: "#110b09",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -33,6 +37,12 @@ export default function RootLayout({
       className={`dark ${bricolage.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-screen bg-bg text-fg antialiased selection:bg-flame selection:text-white">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-saffron focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-chalk-ink focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
         {/* Global subtle tactile film grain overlay for physical material depth */}
         <div className="grain-overlay" aria-hidden="true" />
         {children}

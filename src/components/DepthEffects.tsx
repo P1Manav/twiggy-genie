@@ -1,24 +1,35 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 /**
- * 2px glowing saffron-to-ember progress bar tracking page scroll position.
+ * 2px glowing saffron-to-ember progress bar tracking page scroll position without React re-renders.
  */
 export function ScrollProgressRail() {
-  const [pct, setPct] = useState(0);
+  const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let raf = 0;
+    const update = () => {
+      const el = barRef.current;
+      if (!el) return;
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - doc.clientHeight;
+      const pct = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      el.style.transform = `scaleX(${pct})`;
+    };
     const onScroll = () => {
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const doc = document.documentElement;
-        const max = doc.scrollHeight - doc.clientHeight;
-        setPct(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0);
-      });
+      raf = requestAnimationFrame(update);
     };
-    onScroll();
+    update();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       cancelAnimationFrame(raf);
@@ -32,8 +43,9 @@ export function ScrollProgressRail() {
       aria-hidden="true"
     >
       <div
+        ref={barRef}
         className="scroll-rail h-full origin-left"
-        style={{ transform: `scaleX(${pct})` }}
+        style={{ transform: "scaleX(0)" }}
       />
     </div>
   );
@@ -97,6 +109,7 @@ export function SpotlightPanel({
   const ref = useRef<HTMLElement | null>(null);
 
   function handleMove(e: React.PointerEvent<HTMLElement>) {
+    if (e.pointerType !== "mouse" || prefersReducedMotion()) return;
     const el = ref.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -129,6 +142,7 @@ export function TiltDeck({
   const ref = useRef<HTMLDivElement>(null);
 
   function handleMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerType !== "mouse" || prefersReducedMotion()) return;
     const el = ref.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -148,7 +162,7 @@ export function TiltDeck({
       ref={ref}
       onPointerMove={handleMove}
       onPointerLeave={handleLeave}
-      className={`transition-transform duration-300 ease-out will-change-transform ${className}`}
+      className={`tilt-deck transition-transform duration-300 ease-out will-change-transform ${className}`}
     >
       {children}
     </div>
