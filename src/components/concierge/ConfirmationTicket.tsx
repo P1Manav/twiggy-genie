@@ -59,13 +59,13 @@ export const ConfirmationTicket = memo(function ConfirmationTicket({
         </li>
       </ul>
 
-      {preview.warnings.length > 0 && (
+      {preview.warnings.length > 0 ? (
         <ul className="mt-3 space-y-1 text-[12px] font-medium text-[#9a3412]">
           {preview.warnings.map((w, idx) => (
             <li key={idx}>{w}</li>
           ))}
         </ul>
-      )}
+      ) : null}
 
       <div className="mt-5 flex flex-wrap gap-2.5">
         {preview.status === "needs_high_value_confirmation" ? (
@@ -88,7 +88,7 @@ export const ConfirmationTicket = memo(function ConfirmationTicket({
             }}
             className="ember-btn h-10 rounded-xl px-5 text-[14px] font-semibold text-white disabled:opacity-50"
           >
-            Place order — ₹{preview.total}
+            Place order (₹{preview.total})
           </button>
         )}
         <button

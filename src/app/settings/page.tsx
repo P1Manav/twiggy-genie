@@ -12,7 +12,7 @@ const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"] 
 const DIETS = ["veg", "jain", "eggetarian", "nonveg"] as const;
 const DIET_LABELS: Record<(typeof DIETS)[number], string> = {
   veg: "Vegetarian",
-  jain: "Jain (no root veg / onion / garlic)",
+  jain: "Jain (no root veg, onion, or garlic)",
   eggetarian: "Eggetarian",
   nonveg: "Non-vegetarian",
 };
@@ -484,7 +484,7 @@ export default function SettingsPage() {
                                 : [...profile.allergens, a],
                             })
                           }
-                          className={`h-8 rounded-lg border px-3 font-mono text-[12px] font-semibold transition-all ${
+                          className={`h-9 rounded-lg border px-3 font-mono text-[12px] font-semibold transition-all ${
                             active
                               ? "border-danger bg-danger text-white shadow-[0_6px_16px_-6px_rgba(240,68,56,0.75)]"
                               : "border-border bg-bg/55 text-fg-secondary hover:border-border-strong hover:text-fg"
@@ -511,7 +511,7 @@ export default function SettingsPage() {
                               allergens: profile.allergens.filter((x) => x !== a),
                             })
                           }
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-saffron/45 bg-saffron-soft px-2.5 font-mono text-[12px] font-semibold text-saffron transition-colors hover:border-danger/60 hover:bg-danger-soft hover:text-danger"
+                          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-saffron/45 bg-saffron-soft px-2.5 font-mono text-[12px] font-semibold text-saffron transition-colors hover:border-danger/60 hover:bg-danger-soft hover:text-danger"
                         >
                           <span>{a}</span>
                           <X className="h-3 w-3" strokeWidth={2.2} />
@@ -666,7 +666,7 @@ export default function SettingsPage() {
                               disabled={Boolean(revokingId)}
                               onClick={() => void revokeToken(t.id)}
                               aria-label={`Revoke ${t.label}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-fg-muted transition-colors hover:border-danger hover:text-danger disabled:opacity-50"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-fg-muted transition-colors hover:border-danger hover:text-danger disabled:opacity-50"
                             >
                               <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
                             </button>

@@ -350,7 +350,7 @@ export function LandingShowcase() {
                       )
                     }
                     aria-label="Previous sample prompt"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-md text-fg-secondary transition-colors hover:bg-surface-2 hover:text-fg"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-fg-secondary transition-colors hover:bg-surface-2 hover:text-fg"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2} />
                   </button>
@@ -360,7 +360,7 @@ export function LandingShowcase() {
                       setIntentIdx((prev) => (prev + 1) % ROTATING_INTENTS.length)
                     }
                     aria-label="Next sample prompt"
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-md text-fg-secondary transition-colors hover:bg-surface-2 hover:text-fg"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-fg-secondary transition-colors hover:bg-surface-2 hover:text-fg"
                   >
                     <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} />
                   </button>
@@ -554,7 +554,7 @@ export function LandingShowcase() {
                       type="button"
                       aria-pressed={diet === d}
                       onClick={() => setDiet(d)}
-                      className={`h-8 rounded-lg px-3 font-mono text-[12px] font-semibold transition-all ${
+                      className={`h-9 rounded-lg px-3 font-mono text-[12px] font-semibold transition-all ${
                         diet === d
                           ? "bg-fg text-bg shadow-[0_4px_14px_rgba(0,0,0,0.45)]"
                           : "recessed-well text-fg-secondary hover:text-fg"
@@ -577,7 +577,7 @@ export function LandingShowcase() {
                         type="button"
                         aria-pressed={active}
                         onClick={() => toggleAllergen(al)}
-                        className={`h-8 rounded-lg px-3 font-mono text-[12px] font-semibold transition-all ${
+                        className={`h-9 rounded-lg px-3 font-mono text-[12px] font-semibold transition-all ${
                           active
                             ? "border border-danger/60 bg-danger text-white shadow-[0_6px_16px_-6px_rgba(240,68,56,0.75)]"
                             : "recessed-well text-fg-secondary hover:text-fg"
@@ -587,20 +587,20 @@ export function LandingShowcase() {
                       </button>
                     );
                   })}
-                  {safeCount < SANDBOX_DISHES.length && (
+                  {safeCount < SANDBOX_DISHES.length ? (
                     <button
                       type="button"
                       onClick={resetSandboxFilters}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-strong bg-surface-2/80 px-2.5 font-mono text-[11px] font-semibold text-saffron transition-colors hover:border-saffron/50 hover:text-fg"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border-strong bg-surface-2/80 px-2.5 font-mono text-[11px] font-semibold text-saffron transition-colors hover:border-saffron/50 hover:text-fg"
                     >
                       <RotateCcw className="h-3 w-3" strokeWidth={2} />
                       Reset filters
                     </button>
-                  )}
+                  ) : null}
                 </div>
               </div>
 
-              {safeCount === 0 && (
+              {safeCount === 0 ? (
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warn/35 bg-warn-soft/75 px-3.5 py-2.5 text-[13px] text-warn">
                   <span>All 6 sample dishes are blocked by your active rules.</span>
                   <button
@@ -611,7 +611,7 @@ export function LandingShowcase() {
                     Reset filters
                   </button>
                 </div>
-              )}
+              ) : null}
 
               <ul className="ticket-seam divide-y divide-border pt-2">
                 {SANDBOX_DISHES.map((dish) => {

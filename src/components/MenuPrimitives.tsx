@@ -210,7 +210,7 @@ export function DishCard({
             type="button"
             disabled={busy || adding}
             onClick={() => void handleAdd()}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition-all duration-150 active:scale-[0.96] disabled:opacity-50 ${
+            className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold transition-all duration-150 active:scale-[0.96] disabled:opacity-50 ${
               justAdded
                 ? "bg-ok text-white shadow-[0_6px_18px_-6px_rgba(22,179,100,0.7)]"
                 : "ember-btn text-white"
@@ -392,7 +392,7 @@ export function RouteTracker({
                 type="button"
                 disabled={cancelling}
                 onClick={() => void handleConfirmCancel()}
-                className="rounded-lg border border-danger/50 bg-danger px-2.5 py-1 text-[12px] font-semibold text-white transition-colors hover:bg-danger/90 disabled:opacity-60"
+                className="h-9 rounded-lg border border-danger/50 bg-danger px-3 text-[12px] font-semibold text-white transition-colors hover:bg-danger/90 disabled:opacity-60"
               >
                 {cancelling ? "Cancelling..." : "Confirm cancel"}
               </button>
@@ -400,7 +400,7 @@ export function RouteTracker({
                 type="button"
                 disabled={cancelling}
                 onClick={() => setConfirmingCancel(false)}
-                className="rounded-lg border border-border px-2.5 py-1 text-[12px] font-medium text-fg-secondary transition-colors hover:border-border-strong hover:text-fg disabled:opacity-50"
+                className="h-9 rounded-lg border border-border px-3 text-[12px] font-medium text-fg-secondary transition-colors hover:border-border-strong hover:text-fg disabled:opacity-50"
               >
                 Keep
               </button>
@@ -409,7 +409,7 @@ export function RouteTracker({
             <button
               type="button"
               onClick={() => setConfirmingCancel(true)}
-              className="rounded-md px-1.5 py-0.5 font-semibold text-danger transition-colors hover:underline"
+              className="min-h-9 rounded-md px-2 py-1 font-semibold text-danger transition-colors hover:underline"
             >
               Cancel order
             </button>

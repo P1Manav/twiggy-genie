@@ -11,7 +11,7 @@ const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"] 
 const DIETS = ["veg", "jain", "eggetarian", "nonveg"] as const;
 const DIET_LABELS: Record<(typeof DIETS)[number], string> = {
   veg: "Vegetarian",
-  jain: "Jain (no root veg / onion / garlic)",
+  jain: "Jain (no root veg, onion, or garlic)",
   eggetarian: "Eggetarian",
   nonveg: "Non-vegetarian",
 };
@@ -166,7 +166,7 @@ export default function LoginPage() {
                 type="button"
                 aria-pressed={mode === "login"}
                 onClick={() => switchMode("login")}
-                className={`h-8 rounded-lg px-4 font-semibold transition-all ${
+                className={`h-9 rounded-lg px-4 font-semibold transition-all ${
                   mode === "login"
                     ? "ember-btn text-white"
                     : "text-fg-secondary hover:text-fg"
@@ -178,7 +178,7 @@ export default function LoginPage() {
                 type="button"
                 aria-pressed={mode === "signup"}
                 onClick={() => switchMode("signup")}
-                className={`h-8 rounded-lg px-4 font-semibold transition-all ${
+                className={`h-9 rounded-lg px-4 font-semibold transition-all ${
                   mode === "signup"
                     ? "ember-btn text-white"
                     : "text-fg-secondary hover:text-fg"
@@ -252,7 +252,7 @@ export default function LoginPage() {
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   aria-pressed={showPassword}
-                  className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-fg-muted transition-colors hover:text-fg"
+                  className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-fg-muted transition-colors hover:text-fg"
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" strokeWidth={1.8} />
@@ -334,7 +334,7 @@ export default function LoginPage() {
                           type="button"
                           aria-pressed={active}
                           onClick={() => toggleAllergen(a)}
-                          className={`h-8 rounded-lg border px-3 font-mono text-[12px] font-semibold transition-all ${
+                          className={`h-9 rounded-lg border px-3 font-mono text-[12px] font-semibold transition-all ${
                             active
                               ? "border-danger bg-danger text-white shadow-[0_6px_16px_-6px_rgba(240,68,56,0.75)]"
                               : "border-border bg-bg/60 text-fg-secondary hover:border-border-strong hover:text-fg"

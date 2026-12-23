@@ -59,20 +59,20 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
                 <span>{message.error}</span>
               </span>
-              {message.retryPrompt && (
+              {message.retryPrompt ? (
                 <button
                   type="button"
                   onClick={() => onRetry(message.retryPrompt!)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-danger/35 bg-bg px-3 text-[12px] font-semibold text-fg hover:bg-surface-2"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-danger/35 bg-bg px-3 text-[12px] font-semibold text-fg hover:bg-surface-2"
                 >
                   <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.8} />
                   Retry
                 </button>
-              )}
+              ) : null}
             </div>
           )}
 
-          {message.dishes && message.dishes.length > 0 && (
+          {message.dishes && message.dishes.length > 0 ? (
             <div className="grid gap-3.5 sm:grid-cols-2">
               {message.dishes.map((d) => (
                 <DishCard
@@ -84,9 +84,9 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                 />
               ))}
             </div>
-          )}
+          ) : null}
 
-          {message.tools && message.tools.length > 0 && (
+          {message.tools && message.tools.length > 0 ? (
             <details className="recessed-well group min-w-0 rounded-2xl px-3.5 py-2.5">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-2 select-none">
                 <span className="inline-flex items-center gap-2 font-mono text-[12px] text-fg-secondary">
@@ -124,16 +124,16 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                         />
                       </div>
                     </div>
-                    {t.args && Object.keys(t.args).length > 0 && (
+                    {t.args && Object.keys(t.args).length > 0 ? (
                       <pre className="mt-1.5 min-w-0 max-w-full overflow-x-auto text-fg-muted">
                         {JSON.stringify(t.args)}
                       </pre>
-                    )}
+                    ) : null}
                   </li>
                 ))}
               </ul>
             </details>
-          )}
+          ) : null}
         </div>
       )}
     </div>

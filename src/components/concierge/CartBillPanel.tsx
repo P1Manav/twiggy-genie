@@ -48,7 +48,7 @@ export const CartBillPanel = memo(function CartBillPanel({
   className = "",
 }: CartBillPanelProps) {
   return (
-    <aside className={`glass-panel min-h-0 flex-col overflow-y-auto rounded-3xl p-4 ${className}`}>
+    <aside className={`glass-panel min-h-0 min-w-0 flex-col overflow-y-auto rounded-3xl p-4 ${className}`}>
       <div className="recessed-well hidden rounded-xl p-1 text-[13px] lg:flex" role="tablist" aria-label="Order and MCP panel">
         {(
           [
@@ -140,7 +140,7 @@ export const CartBillPanel = memo(function CartBillPanel({
                         type="button"
                         onClick={() => onUpdateItem(item.dish_id, item.quantity - 1)}
                         aria-label={`Decrease quantity of ${item.name}`}
-                        className="recessed-well flex h-7 w-7 items-center justify-center rounded-lg text-fg hover:border-border-strong"
+                        className="recessed-well flex h-9 w-9 items-center justify-center rounded-lg text-fg hover:border-border-strong"
                       >
                         <Minus className="h-3.5 w-3.5" strokeWidth={2} />
                       </button>
@@ -151,7 +151,7 @@ export const CartBillPanel = memo(function CartBillPanel({
                         type="button"
                         onClick={() => onUpdateItem(item.dish_id, item.quantity + 1)}
                         aria-label={`Increase quantity of ${item.name}`}
-                        className="recessed-well flex h-7 w-7 items-center justify-center rounded-lg text-fg hover:border-border-strong"
+                        className="recessed-well flex h-9 w-9 items-center justify-center rounded-lg text-fg hover:border-border-strong"
                       >
                         <Plus className="h-3.5 w-3.5" strokeWidth={2} />
                       </button>
@@ -167,20 +167,20 @@ export const CartBillPanel = memo(function CartBillPanel({
                     ₹{cart.total}
                   </span>
                 </div>
-                {cart.eta_minutes !== null && (
+                {cart.eta_minutes !== null ? (
                   <p className="font-mono text-[12px] text-fg-muted tabular-nums">
                     ETA {cart.eta_minutes} min, no tax or fee
                   </p>
-                )}
+                ) : null}
               </div>
 
-              {cart.warnings.length > 0 && (
+              {cart.warnings.length > 0 ? (
                 <ul className="space-y-1 rounded-xl border border-warn/30 bg-warn-soft p-3 text-[12px] text-warn">
                   {cart.warnings.map((w, i) => (
                     <li key={i}>{w}</li>
                   ))}
                 </ul>
-              )}
+              ) : null}
 
               <button
                 type="button"
