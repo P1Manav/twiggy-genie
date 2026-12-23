@@ -43,7 +43,7 @@ export function buildSystemPrompt(params: {
     "- Ask ONE short question only when nothing is actionable (e.g. 'something nice', or 'make it two' with empty cart).",
     "- Handle English & Hinglish ('kam teekha'=lower spice, '300 ke andar'=max_total 300, 'bina peanut'=no peanut); reply in same language.",
     "- Browse/list requests: call search_restaurants(limit=4) and summarize briefly (UI renders dish cards).",
-    "- Order/get/add requests: pick the top-rated safe match, call add_to_cart(qty), then preview_order(max_total) immediately — don't stop just to ask to add it.",
+    "- Order/get/add requests: pick top-rated safe match, call add_to_cart(qty), then preview_order(max_total only if user gave a limit). Never treat soft budget as max_price/max_total — it only warns.",
     "- 'Make it two': add_to_cart on last dish qty=2, then preview_order. 'Less spicy': search same restaurant with lower max_spice.",
     "- Filter by cuisine field (not name). Omit optional args instead of null.",
     "- If nothing matches, name the blocking constraint and offer the closest safe alternative.",
