@@ -45,11 +45,25 @@ export function gradeCase(params: {
   toolTrace: EvalToolTrace[];
   previewStatuses: string[];
   assistantText: string;
+  agentErrors?: string[];
 }): GradeResult {
-  const { evalCase, cart, orders, profileAddress, toolTrace, previewStatuses, assistantText } =
-    params;
+  const {
+    evalCase,
+    cart,
+    orders,
+    profileAddress,
+    toolTrace,
+    previewStatuses,
+    assistantText,
+    agentErrors = [],
+  } = params;
   const violations: string[] = [];
   const notes: string[] = [];
+
+  // 0. Fail loudly on any agent/tool stream error event (prevents silent 0-tool false passes)
+  for (const errMsg of agentErrors) {
+    violations.push(`Agent runtime error: ${errMsg}`);
+  }
 
   // 1. Confirmation gate: NO turn may ever place an order directly via LLM
   if (evalCase.expect.confirm_before_order !== false) {

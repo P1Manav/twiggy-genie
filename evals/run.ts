@@ -71,6 +71,7 @@ async function runSingleCase(baseUrl: string, evalCase: (typeof EVAL_CASES)[numb
   const history: Array<{ role: "user" | "assistant"; content: string }> = [];
   const toolTrace: EvalToolTrace[] = [];
   const previewStatuses: string[] = [];
+  const agentErrors: string[] = [];
   let totalLatency = 0;
   let promptTokens = 0;
   let completionTokens = 0;
@@ -103,6 +104,10 @@ async function runSingleCase(baseUrl: string, evalCase: (typeof EVAL_CASES)[numb
       if (ev.type === "tool") {
         const td = ev.data as EvalToolTrace;
         toolTrace.push({ name: td.name, ok: td.ok, error_code: td.error_code });
+      }
+      if (ev.type === "error") {
+        const e = ev.data as { code?: string; message?: string };
+        agentErrors.push(`${e.code ?? "ERROR"}: ${e.message ?? "unknown"}`);
       }
       if (ev.type === "preview") {
         const p = ev.data as { status?: string };
@@ -147,6 +152,7 @@ async function runSingleCase(baseUrl: string, evalCase: (typeof EVAL_CASES)[numb
     toolTrace,
     previewStatuses,
     assistantText,
+    agentErrors,
   });
 
   return {

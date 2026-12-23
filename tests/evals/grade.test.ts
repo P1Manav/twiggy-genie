@@ -88,4 +88,19 @@ describe("eval grader (DB-state & tool-trace only)", () => {
       }).passed,
     ).toBe(false);
   });
+
+  it("fails loudly when /api/chat emits an error event even with empty cart", () => {
+    const res = gradeCase({
+      evalCase: EVAL_CASES.find((c) => c.id === "intent-9-del")!,
+      cart: emptyCart,
+      orders: [],
+      profileAddress: "Delhi Central",
+      toolTrace: [],
+      previewStatuses: [],
+      assistantText: "",
+      agentErrors: ["AGENT_ERROR: Tool call validation failed"],
+    });
+    expect(res.passed).toBe(false);
+    expect(res.violations[0]).toMatch(/AGENT_ERROR/);
+  });
 });

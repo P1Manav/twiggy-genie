@@ -98,15 +98,15 @@ export function registerTwiggyTools(server: McpServer) {
       description:
         "Search open restaurants in the authenticated user's city at dish level. Automatically enforces the user's diet and allergens. Filter cuisine by the cuisine field (never restaurant name). Returns up to 5 restaurants with up to 3 safe matching dishes each.",
       inputSchema: z.object({
-        query: z.string().max(120).optional().describe("Dish name, restaurant name, or cuisine keyword."),
-        cuisine: z.string().max(60).optional().describe("Exact cuisine filter: South Indian, North Indian, Chinese, Biryani, Street Food, Healthy, Desserts, or Seafood."),
-        veg_only: z.boolean().optional().describe("Restrict results to vegetarian dishes."),
-        max_price: z.number().int().positive().max(10000).optional().describe("Maximum price per dish in INR."),
-        min_rating: z.number().min(0).max(5).optional().describe("Minimum restaurant rating (0-5)."),
-        max_eta_minutes: z.number().int().positive().max(180).optional().describe("Maximum estimated delivery ETA in minutes."),
-        min_spice: z.number().int().min(0).max(5).optional().describe("Minimum dish spice level (0-5)."),
-        max_spice: z.number().int().min(0).max(5).optional().describe("Maximum dish spice level (0-5)."),
-        limit: z.number().int().min(1).max(5).optional().describe("Max restaurants to return (1-5, default 5)."),
+        query: z.string().max(120).nullish().describe("Dish name, restaurant name, or cuisine keyword."),
+        cuisine: z.string().max(60).nullish().describe("Exact cuisine filter: South Indian, North Indian, Chinese, Biryani, Street Food, Healthy, Desserts, or Seafood."),
+        veg_only: z.boolean().nullish().describe("Restrict results to vegetarian dishes."),
+        max_price: z.number().int().positive().max(10000).nullish().describe("Maximum price per dish in INR."),
+        min_rating: z.number().min(0).max(5).nullish().describe("Minimum restaurant rating (0-5)."),
+        max_eta_minutes: z.number().int().positive().max(180).nullish().describe("Maximum estimated delivery ETA in minutes."),
+        min_spice: z.number().int().min(0).max(5).nullish().describe("Minimum dish spice level (0-5)."),
+        max_spice: z.number().int().min(0).max(5).nullish().describe("Maximum dish spice level (0-5)."),
+        limit: z.number().int().min(1).max(5).nullish().describe("Max restaurants to return (1-5, default 5)."),
       }),
       outputSchema: z.object({
         city: z.string(),
@@ -122,7 +122,17 @@ export function registerTwiggyTools(server: McpServer) {
     async (args, ctx) => {
       try {
         const userId = getAuthedUserId(ctx);
-        const result = await searchRestaurants(getDb(), userId, args);
+        const result = await searchRestaurants(getDb(), userId, {
+          query: args.query ?? undefined,
+          cuisine: args.cuisine ?? undefined,
+          veg_only: args.veg_only ?? undefined,
+          max_price: args.max_price ?? undefined,
+          min_rating: args.min_rating ?? undefined,
+          max_eta_minutes: args.max_eta_minutes ?? undefined,
+          min_spice: args.min_spice ?? undefined,
+          max_spice: args.max_spice ?? undefined,
+          limit: args.limit ?? undefined,
+        });
         return toolOk(result);
       } catch (err) {
         return toolErr(err);
@@ -137,9 +147,9 @@ export function registerTwiggyTools(server: McpServer) {
         "Fetch paginated safe dishes for a specific restaurant id (e.g. R001). Always filters out dishes blocked by the user's diet or allergens and reports hidden_count. Set include_blocked=true to see why dishes were hidden.",
       inputSchema: z.object({
         restaurant_id: z.string().min(1).max(20).describe("Restaurant id, e.g. R001."),
-        query: z.string().max(120).optional().describe("Optional dish name search within this restaurant."),
-        include_blocked: z.boolean().optional().describe("Include blocked dishes and block reasons."),
-        cursor: z.string().max(20).optional().describe("Pagination cursor returned by previous call."),
+        query: z.string().max(120).nullish().describe("Optional dish name search within this restaurant."),
+        include_blocked: z.boolean().nullish().describe("Include blocked dishes and block reasons."),
+        cursor: z.string().max(20).nullish().describe("Pagination cursor returned by previous call."),
       }),
       outputSchema: z.object({
         restaurant: publicRestaurantSchema,
@@ -164,7 +174,12 @@ export function registerTwiggyTools(server: McpServer) {
     async (args, ctx) => {
       try {
         const userId = getAuthedUserId(ctx);
-        const result = await getMenu(getDb(), userId, args);
+        const result = await getMenu(getDb(), userId, {
+          restaurant_id: args.restaurant_id,
+          query: args.query ?? undefined,
+          include_blocked: args.include_blocked ?? undefined,
+          cursor: args.cursor ?? undefined,
+        });
         return toolOk(result);
       } catch (err) {
         return toolErr(err);
@@ -180,14 +195,18 @@ export function registerTwiggyTools(server: McpServer) {
       inputSchema: z.object({
         dish_id: z.string().min(1).max(20).describe("Exact dish id, e.g. D0001."),
         quantity: z.number().int().min(0).max(50).describe("Target quantity (0 removes the dish)."),
-        replace_cart: z.boolean().optional().describe("Set true to clear existing cart and switch restaurants."),
+        replace_cart: z.boolean().nullish().describe("Set true to clear existing cart and switch restaurants."),
       }),
       outputSchema: cartOutputSchema,
     },
     async (args, ctx) => {
       try {
         const userId = getAuthedUserId(ctx);
-        const result = await addToCart(getDb(), userId, args);
+        const result = await addToCart(getDb(), userId, {
+          dish_id: args.dish_id,
+          quantity: args.quantity,
+          replace_cart: args.replace_cart ?? undefined,
+        });
         return toolOk(result);
       } catch (err) {
         return toolErr(err);
@@ -219,8 +238,8 @@ export function registerTwiggyTools(server: McpServer) {
       description:
         "Re-validate all guardrails on the cart and issue a single-use confirmation_id (expires in 10 minutes) required by place_order. Enforces optional hard max_total. Orders above ₹2,000 return status='needs_high_value_confirmation' with no confirmation_id until acknowledge_high_value=true is explicitly passed.",
       inputSchema: z.object({
-        max_total: z.number().int().positive().max(100000).optional().describe("Hard maximum total in INR stated by the user."),
-        acknowledge_high_value: z.boolean().optional().describe("Set true only after the user explicitly re-confirms an order above ₹2,000."),
+        max_total: z.number().int().positive().max(100000).nullish().describe("Hard maximum total in INR stated by the user."),
+        acknowledge_high_value: z.boolean().nullish().describe("Set true only after the user explicitly re-confirms an order above ₹2,000."),
       }),
       outputSchema: z.object({
         status: z.enum(["ready", "needs_high_value_confirmation"]),
@@ -247,7 +266,10 @@ export function registerTwiggyTools(server: McpServer) {
     async (args, ctx) => {
       try {
         const userId = getAuthedUserId(ctx);
-        const result = await previewOrder(getDb(), userId, args);
+        const result = await previewOrder(getDb(), userId, {
+          max_total: args.max_total ?? undefined,
+          acknowledge_high_value: args.acknowledge_high_value ?? undefined,
+        });
         return toolOk(result);
       } catch (err) {
         return toolErr(err);
@@ -297,7 +319,7 @@ export function registerTwiggyTools(server: McpServer) {
     {
       description: "Advance and retrieve live status, timeline, and ETA for an order (defaults to the user's latest order).",
       inputSchema: z.object({
-        order_id: z.string().max(100).optional().describe("Optional order id; defaults to latest order."),
+        order_id: z.string().max(100).nullish().describe("Optional order id; defaults to latest order."),
       }),
       outputSchema: z.object({
         order_id: z.string(),
@@ -337,7 +359,7 @@ export function registerTwiggyTools(server: McpServer) {
     async (args, ctx) => {
       try {
         const userId = getAuthedUserId(ctx);
-        const result = await trackOrder(getDb(), userId, args.order_id);
+        const result = await trackOrder(getDb(), userId, args.order_id ?? undefined);
         return toolOk(result);
       } catch (err) {
         return toolErr(err);
