@@ -271,16 +271,36 @@ export function RouteTracker({
   cancelling?: boolean;
 }) {
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [prevOrderId, setPrevOrderId] = useState(orderId);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const idx = ROUTE_STAGES.findIndex((s) => s.key === status);
   const progressPct = idx < 0 ? 0 : Math.round((idx / (ROUTE_STAGES.length - 1)) * 100);
   const cancelled = status === "CANCELLED";
   const canCancel = Boolean(onCancel) && (status === "PLACED" || status === "ACCEPTED");
   const statusLabel = status.replaceAll("_", " ");
 
+  if (orderId !== prevOrderId) {
+    setPrevOrderId(orderId);
+    if (confirmingCancel) setConfirmingCancel(false);
+  } else if (!canCancel && confirmingCancel) {
+    setConfirmingCancel(false);
+  }
+
   async function handleConfirmCancel() {
     if (!onCancel || cancelling) return;
-    await onCancel();
-    setConfirmingCancel(false);
+    try {
+      await onCancel();
+    } finally {
+      if (mountedRef.current) setConfirmingCancel(false);
+    }
   }
 
   return (
@@ -408,8 +428,9 @@ export function RouteTracker({
           ) : (
             <button
               type="button"
+              disabled={cancelling}
               onClick={() => setConfirmingCancel(true)}
-              className="min-h-9 rounded-md px-2 py-1 font-semibold text-danger transition-colors hover:underline"
+              className="min-h-9 rounded-md px-2 py-1 font-semibold text-danger transition-colors hover:underline disabled:opacity-50"
             >
               Cancel order
             </button>

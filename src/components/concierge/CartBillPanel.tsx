@@ -20,7 +20,7 @@ interface CartBillPanelProps {
   onRefreshCart: () => void;
   onUpdateItem: (dishId: string, quantity: number) => void;
   onManualPreview: () => void;
-  onCancelOrder: (orderId: string) => void;
+  onCancelOrder: (orderId: string) => Promise<void> | void;
   onCopyMcpUrl: () => void;
   mobilePreviewSlot?: React.ReactNode;
   conflictSlot?: React.ReactNode;
@@ -200,6 +200,7 @@ export const CartBillPanel = memo(function CartBillPanel({
         <div className="space-y-3 lg:mt-4">
           {activeOrder ? (
             <RouteTracker
+              key={activeOrder.order_id}
               orderId={activeOrder.order_id}
               restaurantName={activeOrder.restaurant_name}
               status={activeOrder.status}

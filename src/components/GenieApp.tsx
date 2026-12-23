@@ -557,7 +557,7 @@ export function GenieApp() {
 
   const handleCancelOrder = useCallback(
     (orderId: string) => {
-      void streamChat({
+      return streamChat({
         action: "cancel",
         order_id: orderId,
       });
@@ -895,6 +895,7 @@ export function GenieApp() {
 
               {activeOrder && (
                 <RouteTracker
+                  key={activeOrder.order_id}
                   orderId={activeOrder.order_id}
                   restaurantName={activeOrder.restaurant_name}
                   status={activeOrder.status}

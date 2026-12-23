@@ -424,6 +424,7 @@ export default function OrdersPage() {
                 {selected && (
                   <div className="min-w-0 space-y-4 md:col-span-7">
                     <RouteTracker
+                      key={selected.order_id}
                       orderId={selected.order_id}
                       restaurantName={selected.restaurant_name}
                       status={
@@ -439,7 +440,7 @@ export default function OrdersPage() {
                           : []
                       }
                       cancelling={cancellingId === selected.order_id}
-                      onCancel={() => void cancel(selected.order_id)}
+                      onCancel={() => cancel(selected.order_id)}
                     />
 
                     <section className="ticket-float receipt-edge rounded-t-2xl p-6 pb-8 text-[14px]">
