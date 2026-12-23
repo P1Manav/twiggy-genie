@@ -42,7 +42,7 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
               {message.content ? (
                 <FormattedText text={message.content} />
               ) : (
-                <div className="min-w-[180px] space-y-2 py-0.5">
+                <div className="min-w-[180px] space-y-2 py-0.5" role="status" aria-live="polite">
                   <span className="font-mono text-[12px] text-fg-muted">
                     {statusLine ?? "Thinking"}
                   </span>

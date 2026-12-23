@@ -100,7 +100,7 @@ export const ComposerBar = memo(function ComposerBar({
         )}
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1.5 text-[12px] text-fg-muted">
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-1.5" role={listening ? "status" : undefined} aria-live={listening ? "polite" : undefined}>
           {listening ? (
             <>
               <span className="h-2 w-2 animate-pulse rounded-full bg-flame motion-reduce:animate-none" />

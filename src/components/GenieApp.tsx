@@ -68,6 +68,7 @@ export function GenieApp() {
   const [mobileView, setMobileView] = useState<"chat" | "bill" | "track" | "rules">("chat");
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
 
+  const mountedRef = useRef(true);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef(true);
   const endRef = useRef<HTMLDivElement>(null);
@@ -90,6 +91,7 @@ export function GenieApp() {
   busyRef.current = busy;
 
   useEffect(() => {
+    mountedRef.current = true;
     setQuickPrompts(getTimePrompts());
     const w = window as unknown as {
       SpeechRecognition?: SpeechRecognitionCtor;
@@ -99,8 +101,18 @@ export function GenieApp() {
       setSpeechSupported(true);
     }
     return () => {
+      mountedRef.current = false;
       abortRef.current?.abort();
-      recognitionRef.current?.stop();
+      if (recognitionRef.current) {
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onend = null;
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // ignore already-stopped recognition
+        }
+      }
       if (mcpTimerRef.current) clearTimeout(mcpTimerRef.current);
     };
   }, []);
@@ -557,9 +569,12 @@ export function GenieApp() {
     if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) return;
     try {
       await navigator.clipboard.writeText(MCP_URL);
+      if (!mountedRef.current) return;
       setCopiedMcp(true);
       if (mcpTimerRef.current) clearTimeout(mcpTimerRef.current);
-      mcpTimerRef.current = setTimeout(() => setCopiedMcp(false), 1800);
+      mcpTimerRef.current = setTimeout(() => {
+        if (mountedRef.current) setCopiedMcp(false);
+      }, 1800);
     } catch {
       // Clipboard unavailable or denied; fail quietly.
     }
@@ -600,14 +615,14 @@ export function GenieApp() {
                 type="button"
                 disabled={busy}
                 onClick={handleConfirmSwitch}
-                className="ember-btn h-8 rounded-lg px-3 text-[12px] font-semibold text-white disabled:opacity-50"
+                className="ember-btn h-9 rounded-lg px-3.5 text-[12px] font-semibold text-white disabled:opacity-50"
               >
                 Replace cart
               </button>
               <button
                 type="button"
                 onClick={handleCancelSwitch}
-                className="h-8 rounded-lg border border-border-strong bg-bg/70 px-3 text-[12px] font-medium text-fg-secondary hover:text-fg"
+                className="h-9 rounded-lg border border-border-strong bg-bg/70 px-3.5 text-[12px] font-medium text-fg-secondary hover:text-fg"
               >
                 Keep current
               </button>
@@ -672,6 +687,7 @@ export function GenieApp() {
           id="main-content"
           className="relative mx-auto flex w-full max-w-[1520px] flex-1 items-center justify-center px-4 py-12 sm:px-6"
         >
+          <h1 className="sr-only">Twiggy Genie Concierge</h1>
           <div className="glass-panel w-full max-w-lg space-y-4 rounded-3xl p-6 sm:p-8" aria-busy="true" aria-label="Loading workspace">
             <div className="flex items-center justify-between">
               <div className="h-4 w-32 rounded-full bg-surface-3/80" />
@@ -783,6 +799,9 @@ export function GenieApp() {
               onScroll={handleChatScroll}
               className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-6 sm:px-6"
             >
+              {messages.length > 0 ? (
+                <h1 className="sr-only">Twiggy Genie Concierge</h1>
+              ) : null}
               {messages.length === 0 && (
                 <div className="mx-auto flex max-w-2xl flex-col items-start justify-center py-4 sm:py-10">
                   <div className="dish-photo-frame relative mb-6 h-40 w-full overflow-hidden rounded-3xl border border-border-strong shadow-[0_24px_50px_-18px_rgba(0,0,0,0.8)] sm:mb-7 sm:h-44">

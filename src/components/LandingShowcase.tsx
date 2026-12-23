@@ -533,7 +533,11 @@ export function LandingShowcase() {
               .
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2 font-mono text-[13px] font-medium text-chalk-ink tabular-nums">
-              <span className="rounded-xl border border-black/10 bg-white/85 px-3.5 py-2 shadow-[0_8px_20px_-10px_rgba(26,17,13,0.22)]">
+              <span
+                role="status"
+                aria-live="polite"
+                className="rounded-xl border border-black/10 bg-white/85 px-3.5 py-2 shadow-[0_8px_20px_-10px_rgba(26,17,13,0.22)]"
+              >
                 {safeCount} of {SANDBOX_DISHES.length} dishes allowed
               </span>
               <span className="text-chalk-muted">Deterministic server checks</span>
