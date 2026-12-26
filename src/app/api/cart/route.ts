@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { addToCart, viewCart } from "@/core";
+import { addToCart, clearCart, viewCart } from "@/core";
 import { getDb } from "@/db";
 import { requireRequestUser } from "@/lib/auth";
 import { jsonError } from "@/lib/http";
@@ -36,6 +36,16 @@ export async function POST(req: Request) {
     }
     const cart = await addToCart(getDb(), user.userId, parsed.data);
     return NextResponse.json(cart);
+  } catch (err) {
+    return jsonError(err);
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const user = await requireRequestUser(req);
+    const cart = await clearCart(getDb(), user.userId);
+    return NextResponse.json({ cart });
   } catch (err) {
     return jsonError(err);
   }

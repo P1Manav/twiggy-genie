@@ -20,6 +20,9 @@ const sessionStateSchema = z
     extra_allergens: z.array(z.string()).default([]),
     stricter_diet: z.enum(["veg", "jain", "eggetarian", "nonveg"]).optional(),
     max_total: z.number().int().positive().max(100000).optional(),
+    min_spice: z.number().int().min(0).max(5).optional(),
+    max_spice: z.number().int().min(0).max(5).optional(),
+    max_eta_minutes: z.number().int().positive().max(180).optional(),
     last_dish_id: z.string().optional(),
     last_restaurant_id: z.string().optional(),
     pending_confirmation: z
@@ -48,7 +51,14 @@ const chatBodySchema = z.object({
     .default([]),
   state: sessionStateSchema.optional(),
   action: z
-    .enum(["confirm_order", "acknowledge_high_value", "track", "cancel", "usual"])
+    .enum([
+      "confirm_order",
+      "acknowledge_high_value",
+      "track",
+      "cancel",
+      "usual",
+      "clear_cart",
+    ])
     .optional(),
   confirmation_id: z.string().optional(),
   order_id: z.string().optional(),
@@ -95,6 +105,7 @@ export async function POST(req: Request) {
               undefined,
             orderId: parsed.data.order_id,
             maxTotal: baseState.max_total,
+            state: baseState,
             emit,
           });
           return;
@@ -155,6 +166,17 @@ export async function POST(req: Request) {
             sessionId,
             action: fastPath,
             orderId: parsed.data.order_id,
+            emit,
+          });
+          return;
+        }
+
+        if (fastPath === "clear_cart") {
+          await runDirectConfirmOrAction({
+            userId: user.userId,
+            sessionId,
+            action: "clear_cart",
+            state: tightenedState,
             emit,
           });
           return;
