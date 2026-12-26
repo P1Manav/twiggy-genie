@@ -43,6 +43,20 @@ describe("confirmation gate & fast paths", () => {
     expect(classifyFastPath("where is my order?", false)).toBe("track");
     expect(classifyFastPath("cancel my order", false)).toBe("cancel");
   });
+
+  it("routes clear_cart phrases without LLM and rejects ambiguous/chained text", () => {
+    expect(classifyFastPath("clear cart", false)).toBe("clear_cart");
+    expect(classifyFastPath("Empty Cart!", false)).toBe("clear_cart");
+    expect(classifyFastPath("clear my cart", true)).toBe("clear_cart");
+    expect(classifyFastPath("empty my cart", false)).toBe("clear_cart");
+    expect(classifyFastPath("cart khali karo", false)).toBe("clear_cart");
+    expect(classifyFastPath("khali karo cart", false)).toBe("clear_cart");
+
+    // Chained or negated requests MUST fall back to agent
+    expect(classifyFastPath("clear cart and add dosa", false)).toBe("agent");
+    expect(classifyFastPath("don't clear cart", false)).toBe("agent");
+    expect(classifyFastPath("yes clear cart and order biryani", true)).toBe("agent");
+  });
 });
 
 describe("session constraint tightening", () => {
@@ -69,6 +83,113 @@ describe("session constraint tightening", () => {
     expect(s2.max_total).toBe(300);
     expect(s2.extra_allergens).toContain("peanut");
   });
+
+  it("extracts spice bounds with mild-before-spicy precedence and clamps conflicts", () => {
+    const mild = extractTightenedState(
+      "kam teekha paneer please",
+      "veg",
+      [],
+      { extra_allergens: [] },
+    );
+    expect(mild.max_spice).toBe(2);
+    expect(mild.min_spice).toBeUndefined();
+
+    for (const phrase of ["less spicy", "not spicy", "non spicy", "mild", "no spice", "not extra spicy"]) {
+      const res = extractTightenedState(phrase, "veg", [], { extra_allergens: [] });
+      expect(res.max_spice, phrase).toBe(2);
+      expect(res.min_spice, phrase).toBeUndefined();
+    }
+
+    for (const phrase of ["extra spicy", "bahut teekha", "very spicy", "super spicy"]) {
+      const res = extractTightenedState(phrase, "veg", [], { extra_allergens: [] });
+      expect(res.min_spice, phrase).toBe(4);
+      expect(res.max_spice, phrase).toBeUndefined();
+    }
+
+    // Conflict resolution: extra spicy then kam teekha -> min_spice clamped <= max_spice
+    const sSpicy = extractTightenedState("bahut teekha", "veg", [], { extra_allergens: [] });
+    const sTurnedMild = extractTightenedState("actually less spicy", "veg", [], sSpicy);
+    expect(sTurnedMild.max_spice).toBe(2);
+    expect(sTurnedMild.min_spice).toBe(2);
+
+    // Conflict resolution: mild then extra spicy -> max_spice never loosened, min_spice clamped
+    const sTurnedHot = extractTightenedState("make it extra spicy", "veg", [], mild);
+    expect(sTurnedHot.max_spice).toBe(2);
+    expect(sTurnedHot.min_spice).toBe(2);
+  });
+
+  it("extracts ETA bounds monotonically without polluting max_total", () => {
+    const s1 = extractTightenedState(
+      "fast under 30 min please",
+      "veg",
+      [],
+      { extra_allergens: [] },
+    );
+    expect(s1.max_eta_minutes).toBe(30);
+    expect(s1.max_total).toBeUndefined();
+
+    const s2 = extractTightenedState(
+      "within 25 mins and 20 min ke andar",
+      "veg",
+      [],
+      s1,
+    );
+    expect(s2.max_eta_minutes).toBe(20);
+
+    // Trying to loosen ETA to 45 mins does not override 20
+    const s3 = extractTightenedState("under 45 minutes", "veg", [], s2);
+    expect(s3.max_eta_minutes).toBe(20);
+
+    // Combined budget + ETA
+    const combo = extractTightenedState(
+      "veg under 300 and fast under 20 minutes",
+      "nonveg",
+      [],
+      { extra_allergens: [] },
+    );
+    expect(combo.max_total).toBe(300);
+    expect(combo.max_eta_minutes).toBe(20);
+
+    // Hyphenated ETA must not leak into max_total
+    const hyphen = extractTightenedState(
+      "under 30-min and 25-min ke andar",
+      "veg",
+      [],
+      { extra_allergens: [] },
+    );
+    expect(hyphen.max_eta_minutes).toBe(25);
+    expect(hyphen.max_total).toBeUndefined();
+  });
+
+  it("extracts Hinglish and English onion/garlic allergens in either order without duplicates or false positives", () => {
+    const s1 = extractTightenedState(
+      "no onion, no garlic, bina lahsun, bina pyaz, bina pyaj",
+      "veg",
+      [],
+      { extra_allergens: [] },
+    );
+    expect(s1.extra_allergens).toEqual(["onion", "garlic"]);
+
+    for (const phrase of [
+      "no garlic and onion",
+      "without garlic or onion",
+      "no onion and garlic",
+      "bina lahsun pyaz",
+      "bina pyaz aur lahsun",
+    ]) {
+      const s = extractTightenedState(phrase, "veg", [], { extra_allergens: [] });
+      expect(s.extra_allergens, phrase).toContain("onion");
+      expect(s.extra_allergens, phrase).toContain("garlic");
+    }
+
+    const sFalse = extractTightenedState(
+      "garlic naan and onion dosa please",
+      "veg",
+      [],
+      { extra_allergens: [] },
+    );
+    expect(sFalse.extra_allergens).toEqual([]);
+  });
 });
 
 describe("LLM tool exclusion & Groq budget", () => {
@@ -77,24 +198,47 @@ describe("LLM tool exclusion & Groq budget", () => {
     expect(LLM_ALLOWED_TOOLS.has("acknowledge_high_value")).toBe(false);
     expect(LLM_ALLOWED_TOOLS.has("preview_order")).toBe(true);
     expect(LLM_ALLOWED_TOOLS.has("search_restaurants")).toBe(true);
+    expect(LLM_ALLOWED_TOOLS.has("curate_meal_combo")).toBe(true);
+    expect(LLM_ALLOWED_TOOLS.has("find_safe_alternatives")).toBe(true);
   });
 
-  it("keeps system prompt compact (well under 600 tokens)", () => {
-    const prompt = buildSystemPrompt({
-      profile: {
-        userId: "u1",
-        city: "Bengaluru",
-        address: "Bengaluru Central",
-        lat: 12.97,
-        lng: 77.59,
-        diet: "veg",
-        allergens: ["peanut"],
-        defaultBudget: 500,
-      },
+  it("keeps system prompt compact (well under 600 tokens / 2000 chars)", () => {
+    const profile = {
+      userId: "u1",
+      city: "Bengaluru",
+      address: "Bengaluru Central",
+      lat: 12.97,
+      lng: 77.59,
+      diet: "veg" as const,
+      allergens: ["peanut"],
+      defaultBudget: 500,
+    };
+
+    const promptEmpty = buildSystemPrompt({
+      profile,
       state: { extra_allergens: [] },
       cartSummary: "empty",
     });
-    // Rough upper bound: 1 token <= ~4 chars, so <2000 chars guarantees <600 tokens
-    expect(prompt.length).toBeLessThan(2000);
+    expect(promptEmpty.length).toBeLessThan(2000);
+
+    const promptFull = buildSystemPrompt({
+      profile,
+      state: {
+        extra_allergens: ["onion", "garlic"],
+        stricter_diet: "jain",
+        max_total: 400,
+        min_spice: 1,
+        max_spice: 2,
+        max_eta_minutes: 25,
+        last_dish_id: "D0012",
+        last_restaurant_id: "R003",
+      },
+      cartSummary: "Spice Garden (R003): 2x Paneer Tikka (D0012, ₹240) | total=₹480 | eta=22m",
+    });
+    expect(promptFull.length).toBeLessThan(2000);
+    expect(promptFull).toContain("curate_meal_combo");
+    expect(promptFull).toContain("find_safe_alternatives");
+    expect(promptFull).toContain("spice=1..2");
+    expect(promptFull).toContain("max_eta=25m");
   });
 });

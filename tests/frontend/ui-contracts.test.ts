@@ -82,13 +82,20 @@ import {
 import { CartBillPanel } from "@/components/concierge/CartBillPanel";
 import { ChatMessageBubble } from "@/components/concierge/ChatMessageBubble";
 import { CockpitSidebar } from "@/components/concierge/CockpitSidebar";
+import { CommandPalette } from "@/components/concierge/CommandPalette";
 import { ComposerBar } from "@/components/concierge/ComposerBar";
 import { ConfirmationTicket } from "@/components/concierge/ConfirmationTicket";
+import { MealComboModal } from "@/components/concierge/MealComboModal";
+import { MenuExplorerModal } from "@/components/concierge/MenuExplorerModal";
+import { TelemetryDrawer } from "@/components/concierge/TelemetryDrawer";
 import {
   SAFETY_TRAP_DEMOS,
   type ActiveOrder,
+  type BudgetOptimizationData,
   type CartData,
   type ChatMessage,
+  type CityInsightsData,
+  type ComboResultData,
   type PreviewData,
   type SessionState,
 } from "@/components/concierge/types";
@@ -690,5 +697,465 @@ describe("AppHeader, page shells, and concierge subcomponents SSR contracts", ()
     expect(composerHtml).toContain('aria-pressed="true"');
     expect(composerHtml).toContain("Listening for voice input...");
     expect(composerHtml).toContain("Repeat usual");
+  });
+
+  it("renders AppHeader optional quick actions and CockpitSidebar spice/ETA constraint pills", () => {
+    mockState.pathname = "/";
+    const headerWithActionsHtml = renderHtml(
+      React.createElement(AppHeader, {
+        authed: true,
+        profileSummary: "Bengaluru, veg, ₹500",
+        onOpenExplorer: vi.fn(),
+        onOpenCombo: vi.fn(),
+        onOpenTelemetry: vi.fn(),
+        onOpenCommandPalette: vi.fn(),
+      }),
+    );
+    assertCleanMarkup(headerWithActionsHtml);
+    expect(headerWithActionsHtml).toContain("Explore");
+    expect(headerWithActionsHtml).toContain("Combo");
+    expect(headerWithActionsHtml).toContain("Telemetry");
+    expect(headerWithActionsHtml).toContain("Search");
+    expect(headerWithActionsHtml).toContain('aria-label="Explore kitchens and menus"');
+    expect(headerWithActionsHtml).toContain('aria-label="Curate meal combo"');
+    expect(headerWithActionsHtml).toContain('aria-label="Open agent telemetry"');
+    expect(headerWithActionsHtml).toContain('aria-label="Open command palette"');
+
+    const sidebarWithConstraintsHtml = renderHtml(
+      React.createElement(CockpitSidebar, {
+        quickPrompts: [{ label: "Mild thali", prompt: "Mild veg thali under 350" }],
+        busy: false,
+        onSendPrompt: vi.fn(),
+        profileSummary: "Bengaluru, veg, ₹500",
+        agentState: {
+          extra_allergens: [],
+          min_spice: 2,
+          max_spice: 4,
+          max_eta_minutes: 30,
+        },
+        onOpenExplorer: vi.fn(),
+        onOpenComboBuilder: vi.fn(),
+        onOpenTelemetry: vi.fn(),
+        onOpenCommandPalette: vi.fn(),
+      }),
+    );
+    assertCleanMarkup(sidebarWithConstraintsHtml);
+    expect(sidebarWithConstraintsHtml).toContain("Spice ≥2");
+    expect(sidebarWithConstraintsHtml).toContain("Spice ≤4");
+    expect(sidebarWithConstraintsHtml).toContain("ETA ≤30m");
+    expect(sidebarWithConstraintsHtml).toContain("Explore");
+    expect(sidebarWithConstraintsHtml).toContain("Combo");
+    expect(sidebarWithConstraintsHtml).toContain("Agent telemetry");
+  });
+
+  it("renders CartBillPanel Clear Cart, Budget Utilization bar, and Budget Optimizer swaps", () => {
+    const budgetOpt: BudgetOptimizationData = {
+      current_total: 462,
+      target_budget: 400,
+      within_budget: false,
+      same_restaurant_swaps: [
+        {
+          replace_dish_id: "D0051",
+          replace_dish_name: "Veg Manchurian",
+          replace_price: 231,
+          with_dish: {
+            id: "D0052",
+            restaurant_id: "R002",
+            name: "Veg Fried Rice",
+            veg_type: "veg",
+            jain_friendly: false,
+            spice_level: 1,
+            allergens: ["soy"],
+            price: 151,
+            prep_minutes: 12,
+            rating: 4.3,
+          },
+          savings_per_unit: 80,
+        },
+      ],
+      cheaper_city_picks: [],
+      warnings: ["Cart total exceeds target budget."],
+    };
+
+    const html = renderHtml(
+      React.createElement(CartBillPanel, {
+        rightTab: "bill",
+        onTabChange: vi.fn(),
+        itemCount: 2,
+        authed: true,
+        cart: SAMPLE_CART,
+        cartError: null,
+        busy: false,
+        activeOrder: null,
+        copiedMcp: false,
+        mcpUrl: "https://twiggy-genie-psi-gray.vercel.app/mcp",
+        onRefreshCart: vi.fn(),
+        onUpdateItem: vi.fn(),
+        onManualPreview: vi.fn(),
+        onCancelOrder: vi.fn(),
+        onCopyMcpUrl: vi.fn(),
+        defaultBudget: 500,
+        maxTotal: 400,
+        onClearCart: vi.fn(),
+        onOptimizeBudget: vi.fn(),
+        onApplySwap: vi.fn(),
+        budgetOptimization: budgetOpt,
+      }),
+    );
+    assertCleanMarkup(html);
+    expect(html).toContain("Clear cart");
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain('aria-label="Budget utilization"');
+    expect(html).toContain("Budget ₹400");
+    expect(html).toContain("+₹62 over");
+    expect(html).toContain("Optimize budget");
+    expect(html).toContain("Save toward ₹400");
+    expect(html).toContain("Veg Fried Rice");
+    expect(html).toContain("Save ₹80/unit");
+    expect(html).toContain("Swap");
+  });
+
+  it("keeps ConfirmationTicket SSR-safe across future and past expires_at without leaking hydration-unstable countdowns", () => {
+    const futureHtml = renderHtml(
+      React.createElement(ConfirmationTicket, {
+        preview: {
+          ...SAMPLE_PREVIEW_READY,
+          expires_at: "2099-01-01T00:10:00.000Z",
+        },
+        busy: false,
+        onAcknowledgeHighValue: vi.fn(),
+        onConfirmOrder: vi.fn(),
+        onEditCart: vi.fn(),
+        onRefreshPreview: vi.fn(),
+      }),
+    );
+    assertCleanMarkup(futureHtml);
+    expect(futureHtml).toContain("Place order (₹462)");
+    expect(futureHtml).not.toContain("Expired — refresh preview");
+    expect(futureHtml).not.toMatch(/\b\d{2}:\d{2}\b/);
+
+    const pastHtml = renderHtml(
+      React.createElement(ConfirmationTicket, {
+        preview: {
+          ...SAMPLE_PREVIEW_READY,
+          expires_at: "2020-01-01T00:00:00.000Z",
+        },
+        busy: false,
+        onAcknowledgeHighValue: vi.fn(),
+        onConfirmOrder: vi.fn(),
+        onEditCart: vi.fn(),
+        onRefreshPreview: vi.fn(),
+      }),
+    );
+    assertCleanMarkup(pastHtml);
+    expect(pastHtml).toContain("Place order (₹462)");
+    expect(pastHtml).not.toContain("Expired — refresh preview");
+    expect(pastHtml).not.toMatch(/\b\d{2}:\d{2}\b/);
+  });
+
+  it("renders MenuExplorerModal, MealComboModal, CommandPalette, and TelemetryDrawer SSR contracts cleanly", () => {
+    expect(
+      renderHtml(
+        React.createElement(MenuExplorerModal, {
+          open: false,
+          onClose: vi.fn(),
+          onAddDish: vi.fn(),
+        }),
+      ),
+    ).toBe("");
+    expect(
+      renderHtml(
+        React.createElement(MealComboModal, {
+          open: false,
+          onClose: vi.fn(),
+        }),
+      ),
+    ).toBe("");
+    expect(
+      renderHtml(
+        React.createElement(CommandPalette, {
+          open: false,
+          onClose: vi.fn(),
+        }),
+      ),
+    ).toBe("");
+    expect(
+      renderHtml(
+        React.createElement(TelemetryDrawer, {
+          open: false,
+          onClose: vi.fn(),
+        }),
+      ),
+    ).toBe("");
+
+    const explorerHtml = renderHtml(
+      React.createElement(MenuExplorerModal, {
+        open: true,
+        onClose: vi.fn(),
+        onAddDish: vi.fn(),
+        defaultMaxPrice: 450,
+      }),
+    );
+    assertCleanMarkup(explorerHtml);
+    expect(explorerHtml).toContain('role="dialog"');
+    expect(explorerHtml).toContain('aria-modal="true"');
+    expect(explorerHtml).toContain("Kitchen &amp; menu explorer");
+    expect(explorerHtml).toContain('aria-label="Search dishes or kitchens"');
+    expect(explorerHtml).toContain("Filter");
+    expect(explorerHtml).toContain("Safe kitchens (0)");
+    expect(explorerHtml).not.toContain("restaurant.description");
+
+    const comboHtml = renderHtml(
+      React.createElement(MealComboModal, {
+        open: true,
+        onClose: vi.fn(),
+        defaultBudget: 650,
+      }),
+    );
+    assertCleanMarkup(comboHtml);
+    expect(comboHtml).toContain('role="dialog"');
+    expect(comboHtml).toContain('aria-modal="true"');
+    expect(comboHtml).toContain("Smart meal combo builder");
+    expect(comboHtml).toContain('value="650"');
+    expect(comboHtml).toContain('aria-label="Servings count"');
+    expect(comboHtml).toContain("Curate combo");
+
+    const paletteHtml = renderHtml(
+      React.createElement(CommandPalette, {
+        open: true,
+        onClose: vi.fn(),
+        onOpenExplorer: vi.fn(),
+        onOpenComboBuilder: vi.fn(),
+        onOpenTelemetry: vi.fn(),
+        onClearCart: vi.fn(),
+        onRefreshPreview: vi.fn(),
+        onSendPrompt: vi.fn(),
+        hasCartItems: true,
+      }),
+    );
+    assertCleanMarkup(paletteHtml);
+    expect(paletteHtml).toContain('role="dialog"');
+    expect(paletteHtml).toContain('aria-modal="true"');
+    expect(paletteHtml).toContain('role="listbox"');
+    expect(paletteHtml).toContain('role="option"');
+    expect(paletteHtml).toContain("Explore kitchens &amp; menus");
+    expect(paletteHtml).toContain("Build meal combo");
+    expect(paletteHtml).toContain("Agent telemetry");
+    expect(paletteHtml).toContain("Clear cart");
+    expect(paletteHtml).toContain("Refresh order preview");
+
+    const telemetryHtml = renderHtml(
+      React.createElement(TelemetryDrawer, {
+        open: true,
+        onClose: vi.fn(),
+      }),
+    );
+    assertCleanMarkup(telemetryHtml);
+    expect(telemetryHtml).toContain('role="dialog"');
+    expect(telemetryHtml).toContain('aria-modal="true"');
+    expect(telemetryHtml).toContain("Agent telemetry");
+    expect(telemetryHtml).toContain('aria-label="Refresh telemetry"');
+    expect(telemetryHtml).toContain('aria-label="Close telemetry drawer"');
+  });
+
+  it("enforces source-level contracts for GenieApp persistence/wiring, Orders hub, and Settings MCP onboarding", () => {
+    const root = process.cwd();
+    const genieSrc = fs.readFileSync(
+      path.join(root, "src/components/GenieApp.tsx"),
+      "utf8",
+    );
+    expect(genieSrc).toContain('typeof window !== "undefined"');
+    expect(genieSrc).toContain("window.sessionStorage");
+    expect(genieSrc).toContain("clearStoredSession");
+    expect(genieSrc).toContain("cart_version");
+    expect(genieSrc).toContain('fetch("/api/cart", { method: "DELETE" })');
+    expect(genieSrc).toContain('"/api/cart/optimize"');
+    expect(genieSrc).toContain("<MenuExplorerModal");
+    expect(genieSrc).toContain("<MealComboModal");
+    expect(genieSrc).toContain("<CommandPalette");
+    expect(genieSrc).toContain("<TelemetryDrawer");
+    expect(genieSrc).toContain("onRefreshPreview={manualPreview}");
+    expect(genieSrc).toMatch(
+      /ev\.type === "cart"[\s\S]{0,160}setPreview\(null\)/,
+    );
+    expect(genieSrc).toMatch(
+      /pending_confirmation === null[\s\S]{0,120}setPreview\(null\)/,
+    );
+    expect(genieSrc).toMatch(/new EventSource\([\s\S]*?\[activeOrder\?\.order_id\]\)/);
+
+    expect(genieSrc).toContain('"/api/cart/combo"');
+    expect(genieSrc).toContain('"/api/discover/insights"');
+    expect(genieSrc).toContain('ev.type === "combo"');
+    expect(genieSrc).toContain("onAddCombo={handleAddCombo}");
+    expect(genieSrc).toContain("cityInsights={cityInsights}");
+
+    const comboModalSrc = fs.readFileSync(
+      path.join(root, "src/components/concierge/MealComboModal.tsx"),
+      "utf8",
+    );
+    expect(comboModalSrc).toContain('"/api/cart/combo"');
+    expect(comboModalSrc).toContain("DIFFERENT_RESTAURANT");
+
+    const explorerSrc = fs.readFileSync(
+      path.join(root, "src/components/concierge/MenuExplorerModal.tsx"),
+      "utf8",
+    );
+    expect(explorerSrc).not.toMatch(/setSelectedRestId\(\([^)]*\)\s*=>/);
+    expect(explorerSrc).toMatch(
+      /data\.restaurants\.length > 0[\s\S]*?else\s*\{[\s\S]*?setMenuData\(null\)/,
+    );
+
+    const ordersSrc = fs.readFileSync(
+      path.join(root, "src/app/orders/page.tsx"),
+      "utf8",
+    );
+    expect(ordersSrc).toContain('"/api/orders/analytics"');
+    expect(ordersSrc).toContain("/reorder");
+    expect(ordersSrc).toContain("/receipt");
+    expect(ordersSrc).toContain("Status timeline");
+    expect(ordersSrc).toContain("Reorder safe items");
+    expect(ordersSrc).toContain("Download .md");
+
+    const settingsSrc = fs.readFileSync(
+      path.join(root, "src/app/settings/page.tsx"),
+      "utf8",
+    );
+    expect(settingsSrc).toContain("Claude Desktop");
+    expect(settingsSrc).toContain("Cursor");
+    expect(settingsSrc).toContain("MCP Inspector");
+    expect(settingsSrc).toContain("Changing your delivery city");
+  });
+
+  it("renders M5B ChatMessageBubble combo card, CartBillPanel split bill control, and CockpitSidebar City Pulse cleanly", () => {
+    const sampleCombo: ComboResultData = {
+      restaurant: {
+        id: "R002",
+        name: "Wok Express",
+        city: "Bengaluru",
+        cuisine: "Chinese",
+        rating: 4.4,
+        open_hours: "11:00-23:00",
+        is_open: true,
+        price_band: 2,
+        eta_minutes: 24,
+      },
+      items: [
+        {
+          dish: {
+            id: "D0051",
+            restaurant_id: "R002",
+            name: "Veg Manchurian",
+            veg_type: "veg",
+            jain_friendly: false,
+            spice_level: 2,
+            allergens: ["gluten", "soy"],
+            price: 231,
+            prep_minutes: 15,
+            rating: 4.4,
+          },
+          quantity: 1,
+          line_total: 231,
+        },
+        {
+          dish: {
+            id: "D0052",
+            restaurant_id: "R002",
+            name: "Veg Fried Rice",
+            veg_type: "veg",
+            jain_friendly: false,
+            spice_level: 1,
+            allergens: ["soy"],
+            price: 151,
+            prep_minutes: 12,
+            rating: 4.3,
+          },
+          quantity: 1,
+          line_total: 151,
+        },
+      ],
+      total: 382,
+      budget: 450,
+      budget_remaining: 68,
+      servings: 2,
+      eta_minutes: 24,
+      warnings: [],
+    };
+
+    const comboBubbleHtml = renderHtml(
+      React.createElement(ChatMessageBubble, {
+        message: {
+          id: "m-combo",
+          role: "assistant",
+          content: "Here is a safe Chinese meal combo within ₹450.",
+          combo: sampleCombo,
+        },
+        isStreaming: false,
+        statusLine: null,
+        busy: false,
+        onRetry: vi.fn(),
+        onAddDish: vi.fn(),
+        onAddCombo: vi.fn(),
+      }),
+    );
+    assertCleanMarkup(comboBubbleHtml);
+    expect(comboBubbleHtml).toContain("Curated meal combo");
+    expect(comboBubbleHtml).toContain("Wok Express");
+    expect(comboBubbleHtml).toContain("24m ETA");
+    expect(comboBubbleHtml).toContain("2 servings");
+    expect(comboBubbleHtml).toContain("Veg Manchurian");
+    expect(comboBubbleHtml).toContain("₹231");
+    expect(comboBubbleHtml).toContain("Add whole combo (₹382)");
+    expect(comboBubbleHtml).not.toContain("restaurant.description");
+
+    const splitBillHtml = renderHtml(
+      React.createElement(CartBillPanel, {
+        rightTab: "bill",
+        onTabChange: vi.fn(),
+        itemCount: 2,
+        authed: true,
+        cart: SAMPLE_CART,
+        cartError: null,
+        busy: false,
+        activeOrder: null,
+        copiedMcp: false,
+        mcpUrl: "https://twiggy-genie-psi-gray.vercel.app/mcp",
+        onRefreshCart: vi.fn(),
+        onUpdateItem: vi.fn(),
+        onManualPreview: vi.fn(),
+        onCancelOrder: vi.fn(),
+        onCopyMcpUrl: vi.fn(),
+      }),
+    );
+    assertCleanMarkup(splitBillHtml);
+    expect(splitBillHtml).toContain("Split bill");
+    expect(splitBillHtml).toContain('aria-label="Split bill among diners"');
+    expect(splitBillHtml).toContain("₹462 / person");
+
+    const cityInsights: CityInsightsData = {
+      city: "Bengaluru",
+      open_restaurants: 14,
+      closed_restaurants: 2,
+      total_dishes: 180,
+      safe_dishes: 112,
+      cuisines: [],
+      price_stats: { min: 90, avg: 240, max: 520 },
+      fastest_eta_minutes: 18,
+      top_restaurants: [],
+      warnings: [],
+    };
+    const pulseSidebarHtml = renderHtml(
+      React.createElement(CockpitSidebar, {
+        quickPrompts: [{ label: "Dinner under ₹350", prompt: "Dinner under 350" }],
+        busy: false,
+        onSendPrompt: vi.fn(),
+        profileSummary: "Bengaluru, veg, ₹500",
+        agentState: { extra_allergens: [] },
+        cityInsights,
+        onOpenExplorer: vi.fn(),
+      }),
+    );
+    assertCleanMarkup(pulseSidebarHtml);
+    expect(pulseSidebarHtml).toContain("City pulse · Bengaluru");
+    expect(pulseSidebarHtml).toContain("14 open kitchens · 112 safe dishes · 18m fastest");
   });
 });

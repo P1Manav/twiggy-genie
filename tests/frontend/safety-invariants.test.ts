@@ -88,6 +88,8 @@ describe("AGENTS.md safety & architecture invariants", () => {
       "preview_order",
       "track_order",
       "cancel_order",
+      "curate_meal_combo",
+      "find_safe_alternatives",
     ]);
   });
 
