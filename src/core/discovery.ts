@@ -1,12 +1,24 @@
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import type { DbClient } from "../db";
-import { dishes, restaurants } from "../db/schema";
-import { isEnforceOpenHoursEnabled, type VegType } from "./constants";
+import { cartItems, carts, dishes, restaurants } from "../db/schema";
+import {
+  CITIES,
+  DIETS,
+  getDefaultAddressForCity,
+  getHighValueThreshold,
+  isEnforceOpenHoursEnabled,
+  type Diet,
+  type VegType,
+} from "./constants";
 import { CoreError } from "./errors";
 import { estimateEtaMinutes } from "./geo";
 import {
+  checkAllergensForDish,
+  checkDietForDish,
   checkDishSafety,
   getUnknownAllergens,
+  isKnownAllergen,
+  normalizeAllergens,
   toPublicDish,
   toPublicRestaurant,
   type DishRecord,
@@ -1376,5 +1388,564 @@ export async function getCityFoodInsights(
     profile,
     restaurants: cityRests,
     dishes: cityDishes,
+  });
+}
+
+export interface SafetyMatrixCartItem {
+  dish: DishRecord;
+  quantity: number;
+}
+
+export interface SafetyMatrixResult {
+  constraints: {
+    city: string;
+    diet: Diet;
+    allergens: string[];
+    known_allergens: string[];
+    unknown_fail_closed_allergens: string[];
+    default_budget: number;
+  };
+  city_coverage: {
+    open_restaurants: number;
+    closed_restaurants: number;
+    total_dishes: number;
+    safe_dishes: number;
+    blocked_by_diet: number;
+    blocked_by_allergen: number;
+  };
+  cart: {
+    items_count: number;
+    total: number;
+    all_safe: boolean;
+    max_spice_in_cart: number | null;
+    allergens_present: string[];
+    budget_utilization_pct: number;
+    warnings: string[];
+  };
+}
+
+export interface DietaryPreviewInput {
+  city?: string;
+  diet?: Diet;
+  allergens?: string[];
+}
+
+export interface DietaryImpactSnapshot {
+  city: string;
+  diet: Diet;
+  allergens: string[];
+  open_restaurants: number;
+  closed_restaurants: number;
+  total_dishes: number;
+  safe_dishes: number;
+  blocked_by_diet: number;
+  blocked_by_allergen: number;
+  cuisines: number;
+}
+
+export interface DietaryCartConflict {
+  dish_id: string;
+  dish_name: string;
+  restaurant_name: string;
+  reason: string;
+}
+
+export interface DietaryImpactResult {
+  current: DietaryImpactSnapshot;
+  projected: DietaryImpactSnapshot;
+  delta: {
+    open_restaurants: number;
+    safe_dishes: number;
+    blocked_by_diet: number;
+    blocked_by_allergen: number;
+    cuisines: number;
+  };
+  cart_conflicts: DietaryCartConflict[];
+  warnings: string[];
+}
+
+function evaluateCityCoverageForProfile(params: {
+  profile: UserGuardrailProfile;
+  restaurants: RestaurantRecord[];
+  dishes: DishRecord[];
+  enforceOpenHours: boolean;
+  now: Date;
+}): DietaryImpactSnapshot {
+  const { profile, restaurants: allRests, dishes: allDishes, enforceOpenHours, now } =
+    params;
+
+  const cityRests = allRests.filter(
+    (r) => r.city.toLowerCase() === profile.city.toLowerCase(),
+  );
+  const dishesByRest = new Map<string, DishRecord[]>();
+  for (const d of allDishes) {
+    const list = dishesByRest.get(d.restaurantId) ?? [];
+    list.push(d);
+    dishesByRest.set(d.restaurantId, list);
+  }
+
+  let openRestaurants = 0;
+  let closedRestaurants = 0;
+  let totalDishes = 0;
+  let safeDishes = 0;
+  let blockedByDiet = 0;
+  let blockedByAllergen = 0;
+  const safeCuisines = new Set<string>();
+
+  for (const rest of cityRests) {
+    const restDishes = dishesByRest.get(rest.id) ?? [];
+    totalDishes += restDishes.length;
+
+    const openState = evaluateRestaurantOpen({
+      isOpenFlag: rest.isOpen,
+      openHours: rest.openHours,
+      enforceOpenHours,
+      now,
+    });
+    if (!openState.open) {
+      closedRestaurants += 1;
+      continue;
+    }
+
+    openRestaurants += 1;
+    let restHasSafeDish = false;
+
+    for (const dish of restDishes) {
+      const dietCheck = checkDietForDish(profile.diet, dish);
+      if (!dietCheck.allowed) {
+        blockedByDiet += 1;
+        continue;
+      }
+      const allergenCheck = checkAllergensForDish(
+        profile.allergens,
+        dish,
+        rest.cuisine,
+      );
+      if (!allergenCheck.allowed) {
+        blockedByAllergen += 1;
+        continue;
+      }
+      safeDishes += 1;
+      restHasSafeDish = true;
+    }
+
+    if (restHasSafeDish) {
+      safeCuisines.add(rest.cuisine);
+    }
+  }
+
+  return {
+    city: profile.city,
+    diet: profile.diet,
+    allergens: normalizeAllergens(profile.allergens),
+    open_restaurants: openRestaurants,
+    closed_restaurants: closedRestaurants,
+    total_dishes: totalDishes,
+    safe_dishes: safeDishes,
+    blocked_by_diet: blockedByDiet,
+    blocked_by_allergen: blockedByAllergen,
+    cuisines: safeCuisines.size,
+  };
+}
+
+export function computeSafetyMatrix(params: {
+  profile: UserGuardrailProfile;
+  restaurants: RestaurantRecord[];
+  dishes: DishRecord[];
+  cartRestaurant: RestaurantRecord | null;
+  cartItems: SafetyMatrixCartItem[];
+  enforceOpenHours?: boolean;
+  now?: Date;
+}): SafetyMatrixResult {
+  const {
+    profile,
+    restaurants: allRests,
+    dishes: allDishes,
+    cartRestaurant,
+    cartItems: currentCartItems,
+  } = params;
+  const enforceOpenHours = params.enforceOpenHours ?? isEnforceOpenHoursEnabled();
+  const now = params.now ?? new Date();
+
+  const normalizedAllergens = normalizeAllergens(profile.allergens);
+  const knownAllergens = normalizedAllergens.filter((a) => isKnownAllergen(a));
+  const unknownAllergens = getUnknownAllergens(normalizedAllergens);
+
+  const coverage = evaluateCityCoverageForProfile({
+    profile,
+    restaurants: allRests,
+    dishes: allDishes,
+    enforceOpenHours,
+    now,
+  });
+
+  const cartWarnings = new Set<string>();
+  let itemsCount = 0;
+  let total = 0;
+  let allSafe = true;
+  let maxSpiceInCart: number | null = null;
+  const rawCartAllergens: string[] = [];
+
+  if (currentCartItems.length > 0 && !cartRestaurant) {
+    allSafe = false;
+    cartWarnings.add("Restaurant for items in your cart was not found.");
+  }
+
+  for (const entry of currentCartItems) {
+    itemsCount += entry.quantity;
+    total += entry.dish.price * entry.quantity;
+    if (maxSpiceInCart === null || entry.dish.spiceLevel > maxSpiceInCart) {
+      maxSpiceInCart = entry.dish.spiceLevel;
+    }
+    rawCartAllergens.push(...entry.dish.allergens);
+
+    if (cartRestaurant) {
+      const check = evaluateDishOrderability({
+        profile,
+        restaurant: cartRestaurant,
+        dish: entry.dish,
+        enforceOpenHours,
+        now,
+      });
+      if (!check.safe) {
+        allSafe = false;
+        if (check.reason) cartWarnings.add(check.reason);
+      }
+      for (const w of check.warnings) {
+        cartWarnings.add(w);
+      }
+    }
+  }
+
+  if (currentCartItems.length > 0) {
+    for (const unknown of unknownAllergens) {
+      cartWarnings.add(
+        `Allergen "${unknown}" is not tagged in the dataset; matching names/cuisines are blocked conservatively.`,
+      );
+    }
+    if (total > profile.defaultBudget) {
+      cartWarnings.add(
+        `Cart total (₹${total}) exceeds your default budget (₹${profile.defaultBudget}).`,
+      );
+    }
+    const threshold = getHighValueThreshold();
+    if (total > threshold) {
+      cartWarnings.add(
+        `High-value order: total (₹${total}) exceeds ₹${threshold} and requires extra confirmation.`,
+      );
+    }
+  }
+
+  const budgetUtilizationPct =
+    profile.defaultBudget > 0 && total > 0
+      ? Math.round((total / profile.defaultBudget) * 100)
+      : 0;
+
+  return {
+    constraints: {
+      city: profile.city,
+      diet: profile.diet,
+      allergens: normalizedAllergens,
+      known_allergens: knownAllergens,
+      unknown_fail_closed_allergens: unknownAllergens,
+      default_budget: profile.defaultBudget,
+    },
+    city_coverage: {
+      open_restaurants: coverage.open_restaurants,
+      closed_restaurants: coverage.closed_restaurants,
+      total_dishes: coverage.total_dishes,
+      safe_dishes: coverage.safe_dishes,
+      blocked_by_diet: coverage.blocked_by_diet,
+      blocked_by_allergen: coverage.blocked_by_allergen,
+    },
+    cart: {
+      items_count: itemsCount,
+      total,
+      all_safe: allSafe,
+      max_spice_in_cart: maxSpiceInCart,
+      allergens_present: normalizeAllergens(rawCartAllergens),
+      budget_utilization_pct: budgetUtilizationPct,
+      warnings: [...cartWarnings],
+    },
+  };
+}
+
+function normalizeDietaryPreviewInput(
+  profile: UserGuardrailProfile,
+  input: DietaryPreviewInput,
+): UserGuardrailProfile {
+  let nextCity = profile.city;
+  let nextLat = profile.lat;
+  let nextLng = profile.lng;
+  let nextAddress = profile.address;
+
+  if (input.city !== undefined) {
+    const trimmedCity = input.city.trim();
+    const matchedCity = CITIES.find(
+      (c) => c.toLowerCase() === trimmedCity.toLowerCase(),
+    );
+    if (!matchedCity) {
+      throw new CoreError(
+        "VALIDATION_ERROR",
+        `Unsupported city "${input.city}". Choose one of: ${CITIES.join(", ")}.`,
+      );
+    }
+    nextCity = matchedCity;
+    if (matchedCity.toLowerCase() !== profile.city.toLowerCase()) {
+      const defaults = getDefaultAddressForCity(matchedCity);
+      nextLat = defaults.lat;
+      nextLng = defaults.lng;
+      nextAddress = defaults.address;
+    }
+  }
+
+  let nextDiet = profile.diet;
+  if (input.diet !== undefined) {
+    const normalizedDiet = String(input.diet).trim().toLowerCase();
+    const matchedDiet = DIETS.find((d) => d === normalizedDiet);
+    if (!matchedDiet) {
+      throw new CoreError(
+        "VALIDATION_ERROR",
+        `Unsupported diet "${input.diet}". Choose one of: ${DIETS.join(", ")}.`,
+      );
+    }
+    nextDiet = matchedDiet;
+  }
+
+  const nextAllergens =
+    input.allergens !== undefined
+      ? normalizeAllergens(input.allergens)
+      : normalizeAllergens(profile.allergens);
+
+  return {
+    ...profile,
+    city: nextCity,
+    address: nextAddress,
+    lat: nextLat,
+    lng: nextLng,
+    diet: nextDiet,
+    allergens: nextAllergens,
+  };
+}
+
+export function computeDietaryImpact(params: {
+  profile: UserGuardrailProfile;
+  input: DietaryPreviewInput;
+  restaurants: RestaurantRecord[];
+  dishes: DishRecord[];
+  cartRestaurant: RestaurantRecord | null;
+  cartItems: SafetyMatrixCartItem[];
+  enforceOpenHours?: boolean;
+  now?: Date;
+}): DietaryImpactResult {
+  const {
+    profile,
+    input,
+    restaurants: allRests,
+    dishes: allDishes,
+    cartRestaurant,
+    cartItems: currentCartItems,
+  } = params;
+  const enforceOpenHours = params.enforceOpenHours ?? isEnforceOpenHoursEnabled();
+  const now = params.now ?? new Date();
+
+  const projectedProfile = normalizeDietaryPreviewInput(profile, input);
+
+  const current = evaluateCityCoverageForProfile({
+    profile,
+    restaurants: allRests,
+    dishes: allDishes,
+    enforceOpenHours,
+    now,
+  });
+
+  const projected = evaluateCityCoverageForProfile({
+    profile: projectedProfile,
+    restaurants: allRests,
+    dishes: allDishes,
+    enforceOpenHours,
+    now,
+  });
+
+  const warnings = new Set<string>();
+  addUnknownAllergenWarnings(projectedProfile, warnings);
+
+  const cartConflicts: DietaryCartConflict[] = [];
+  if (currentCartItems.length > 0 && cartRestaurant) {
+    for (const entry of currentCartItems) {
+      const check = evaluateDishOrderability({
+        profile: projectedProfile,
+        restaurant: cartRestaurant,
+        dish: entry.dish,
+        enforceOpenHours,
+        now,
+      });
+      if (!check.safe) {
+        cartConflicts.push({
+          dish_id: entry.dish.id,
+          dish_name: entry.dish.name,
+          restaurant_name: cartRestaurant.name,
+          reason:
+            check.reason ??
+            "Blocked under projected dietary and allergen constraints.",
+        });
+      }
+    }
+  }
+
+  if (cartConflicts.length > 0) {
+    warnings.add(
+      `${cartConflicts.length} item(s) in your current cart would be blocked under these settings.`,
+    );
+  }
+  if (projected.open_restaurants === 0) {
+    warnings.add(`No restaurants are currently open in ${projected.city}.`);
+  } else if (projected.safe_dishes === 0) {
+    warnings.add(
+      `No dishes in open ${projected.city} restaurants match the projected dietary and allergen settings.`,
+    );
+  }
+
+  return {
+    current,
+    projected,
+    delta: {
+      open_restaurants: projected.open_restaurants - current.open_restaurants,
+      safe_dishes: projected.safe_dishes - current.safe_dishes,
+      blocked_by_diet: projected.blocked_by_diet - current.blocked_by_diet,
+      blocked_by_allergen:
+        projected.blocked_by_allergen - current.blocked_by_allergen,
+      cuisines: projected.cuisines - current.cuisines,
+    },
+    cart_conflicts: cartConflicts,
+    warnings: [...warnings],
+  };
+}
+
+async function loadUserCartForAudit(
+  db: DbClient,
+  userId: string,
+): Promise<{
+  cartRestaurant: RestaurantRecord | null;
+  cartItems: SafetyMatrixCartItem[];
+}> {
+  const [cart] = await db
+    .select({
+      userId: carts.userId,
+      restaurantId: carts.restaurantId,
+    })
+    .from(carts)
+    .where(eq(carts.userId, userId));
+
+  if (!cart || !cart.restaurantId) {
+    return { cartRestaurant: null, cartItems: [] };
+  }
+
+  const [cartRest] = await db
+    .select(restaurantPublicCols)
+    .from(restaurants)
+    .where(eq(restaurants.id, cart.restaurantId));
+
+  const rows = await db
+    .select({
+      quantity: cartItems.quantity,
+      id: dishes.id,
+      restaurantId: dishes.restaurantId,
+      name: dishes.name,
+      vegType: dishes.vegType,
+      jainFriendly: dishes.jainFriendly,
+      spiceLevel: dishes.spiceLevel,
+      allergens: dishes.allergens,
+      price: dishes.price,
+      prepMinutes: dishes.prepMinutes,
+      rating: dishes.rating,
+    })
+    .from(cartItems)
+    .innerJoin(dishes, eq(cartItems.dishId, dishes.id))
+    .where(eq(cartItems.userId, userId))
+    .orderBy(asc(cartItems.addedAt), asc(cartItems.dishId));
+
+  if (rows.length === 0) {
+    return { cartRestaurant: null, cartItems: [] };
+  }
+
+  return {
+    cartRestaurant: cartRest ?? null,
+    cartItems: rows.map((r) => ({
+      quantity: r.quantity,
+      dish: {
+        id: r.id,
+        restaurantId: r.restaurantId,
+        name: r.name,
+        vegType: r.vegType as VegType,
+        jainFriendly: r.jainFriendly,
+        spiceLevel: r.spiceLevel,
+        allergens: [...r.allergens],
+        price: r.price,
+        prepMinutes: r.prepMinutes,
+        rating: r.rating,
+      },
+    })),
+  };
+}
+
+export async function getSafetyMatrix(
+  db: DbClient,
+  userId: string,
+): Promise<SafetyMatrixResult> {
+  const profile = await getProfileByUserId(db, userId);
+  const [{ restaurants: cityRests, dishes: cityDishes }, cartData] =
+    await Promise.all([
+      loadCityRestaurantsAndDishes(db, profile.city),
+      loadUserCartForAudit(db, userId),
+    ]);
+
+  return computeSafetyMatrix({
+    profile,
+    restaurants: cityRests,
+    dishes: cityDishes,
+    cartRestaurant: cartData.cartRestaurant,
+    cartItems: cartData.cartItems,
+  });
+}
+
+export async function previewDietaryImpact(
+  db: DbClient,
+  userId: string,
+  input: DietaryPreviewInput,
+): Promise<DietaryImpactResult> {
+  const profile = await getProfileByUserId(db, userId);
+  const projectedProfile = normalizeDietaryPreviewInput(profile, input);
+
+  const sameCity =
+    projectedProfile.city.toLowerCase() === profile.city.toLowerCase();
+
+  const [currentData, projectedData, cartData] = await Promise.all([
+    loadCityRestaurantsAndDishes(db, profile.city),
+    sameCity
+      ? Promise.resolve(null)
+      : loadCityRestaurantsAndDishes(db, projectedProfile.city),
+    loadUserCartForAudit(db, userId),
+  ]);
+
+  const restMap = new Map<string, RestaurantRecord>();
+  for (const r of currentData.restaurants) restMap.set(r.id, r);
+  if (projectedData) {
+    for (const r of projectedData.restaurants) restMap.set(r.id, r);
+  }
+
+  const dishMap = new Map<string, DishRecord>();
+  for (const d of currentData.dishes) dishMap.set(d.id, d);
+  if (projectedData) {
+    for (const d of projectedData.dishes) dishMap.set(d.id, d);
+  }
+
+  return computeDietaryImpact({
+    profile,
+    input,
+    restaurants: [...restMap.values()],
+    dishes: [...dishMap.values()],
+    cartRestaurant: cartData.cartRestaurant,
+    cartItems: cartData.cartItems,
   });
 }

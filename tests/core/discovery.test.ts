@@ -6,11 +6,22 @@ import {
   compareOptions,
   computeCityInsightsFromData,
   computeCompareFromData,
+  computeDietaryImpact,
+  computeSafetyMatrix,
   curateMealCombo,
   findSafeAlternatives,
   getCityFoodInsights,
+  getSafetyMatrix,
+  previewDietaryImpact,
   rankAlternativesFromCandidates,
 } from "@/core/discovery";
+import {
+  cartItems,
+  carts,
+  dishes as dishesTable,
+  profiles as profilesTable,
+  restaurants as restaurantsTable,
+} from "@/db/schema";
 import { CoreError } from "@/core/errors";
 import type {
   DishRecord,
@@ -709,5 +720,358 @@ describe("DB entrypoint validation", () => {
     await expect(
       getCityFoodInsights(emptyDb, "missing"),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      getSafetyMatrix(emptyDb, "missing"),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      previewDietaryImpact(emptyDb, "missing", { diet: "veg" }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
+
+describe("computeSafetyMatrix & getSafetyMatrix", () => {
+  it("summarizes known vs unknown fail-closed allergens, city coverage, and empty cart", () => {
+    const profile = makeProfile({
+      city: "Bengaluru",
+      diet: "veg",
+      allergens: ["peanuts", "fish", "dairy"],
+      defaultBudget: 600,
+    });
+
+    const matrix = computeSafetyMatrix({
+      profile,
+      restaurants,
+      dishes,
+      cartRestaurant: null,
+      cartItems: [],
+      enforceOpenHours: false,
+    });
+
+    expect(matrix.constraints).toEqual({
+      city: "Bengaluru",
+      diet: "veg",
+      allergens: ["peanut", "fish", "dairy"],
+      known_allergens: ["peanut", "dairy"],
+      unknown_fail_closed_allergens: ["fish"],
+      default_budget: 600,
+    });
+    expect(matrix.city_coverage.open_restaurants).toBeGreaterThan(0);
+    expect(matrix.city_coverage.closed_restaurants).toBe(2);
+    expect(matrix.city_coverage.total_dishes).toBeGreaterThan(
+      matrix.city_coverage.safe_dishes,
+    );
+    expect(matrix.city_coverage.blocked_by_diet).toBeGreaterThan(0);
+    expect(matrix.city_coverage.blocked_by_allergen).toBeGreaterThan(0);
+
+    // Every dish in open restaurants is categorized into exactly one bucket
+    const openRestIds = new Set(
+      restaurants
+        .filter((r) => r.city === "Bengaluru" && r.isOpen)
+        .map((r) => r.id),
+    );
+    const openDishCount = dishes.filter((d) =>
+      openRestIds.has(d.restaurantId),
+    ).length;
+    expect(
+      matrix.city_coverage.safe_dishes +
+        matrix.city_coverage.blocked_by_diet +
+        matrix.city_coverage.blocked_by_allergen,
+    ).toBe(openDishCount);
+
+    expect(matrix.cart).toEqual({
+      items_count: 0,
+      total: 0,
+      all_safe: true,
+      max_spice_in_cart: null,
+      allergens_present: [],
+      budget_utilization_pct: 0,
+      warnings: [],
+    });
+    assertNoDescriptionAnywhere(matrix);
+  });
+
+  it("audits cart safety, max spice, allergens_present, budget utilization, and flags unsafe/over-budget items", () => {
+    const openRest = restaurants.find(
+      (r) => r.city === "Bengaluru" && r.isOpen,
+    )!;
+    const restDishes = dishes.filter((d) => d.restaurantId === openRest.id);
+    const vegSafeDish = restDishes.find(
+      (d) => d.vegType === "veg" && d.allergens.length === 0,
+    )!;
+    const unsafeNonVegDish = restDishes.find((d) => d.vegType === "nonveg")!;
+
+    const profile = makeProfile({
+      city: "Bengaluru",
+      diet: "veg",
+      allergens: ["peanut"],
+      defaultBudget: 300,
+    });
+
+    const safeMatrix = computeSafetyMatrix({
+      profile,
+      restaurants,
+      dishes,
+      cartRestaurant: openRest,
+      cartItems: [{ dish: vegSafeDish, quantity: 2 }],
+      enforceOpenHours: false,
+    });
+    expect(safeMatrix.cart.items_count).toBe(2);
+    expect(safeMatrix.cart.total).toBe(vegSafeDish.price * 2);
+    expect(safeMatrix.cart.all_safe).toBe(true);
+    expect(safeMatrix.cart.max_spice_in_cart).toBe(vegSafeDish.spiceLevel);
+    expect(safeMatrix.cart.budget_utilization_pct).toBe(
+      Math.round(((vegSafeDish.price * 2) / 300) * 100),
+    );
+
+    const unsafeMatrix = computeSafetyMatrix({
+      profile,
+      restaurants,
+      dishes,
+      cartRestaurant: openRest,
+      cartItems: [
+        { dish: vegSafeDish, quantity: 1 },
+        { dish: unsafeNonVegDish, quantity: 2 },
+      ],
+      enforceOpenHours: false,
+    });
+    expect(unsafeMatrix.cart.items_count).toBe(3);
+    expect(unsafeMatrix.cart.all_safe).toBe(false);
+    expect(unsafeMatrix.cart.max_spice_in_cart).toBe(
+      Math.max(vegSafeDish.spiceLevel, unsafeNonVegDish.spiceLevel),
+    );
+    expect(unsafeMatrix.cart.warnings.some((w) => /vegetarian/i.test(w))).toBe(
+      true,
+    );
+    assertNoDescriptionAnywhere(unsafeMatrix);
+  });
+
+  it("getSafetyMatrix queries DB without selecting description and returns full matrix", async () => {
+    const openRest = restaurants.find(
+      (r) => r.city === "Bengaluru" && r.isOpen,
+    )!;
+    const safeDish = dishes.find(
+      (d) =>
+        d.restaurantId === openRest.id &&
+        d.vegType === "veg" &&
+        !d.allergens.includes("peanut"),
+    )!;
+    const profileRow = {
+      userId: "00000000-0000-0000-0000-000000000001",
+      city: "Bengaluru",
+      address: "Bengaluru Central",
+      lat: 12.9716,
+      lng: 77.5946,
+      diet: "veg",
+      allergens: ["peanut"],
+      defaultBudget: 500,
+    };
+
+    const stubDb = {
+      select: (cols?: Record<string, unknown>) => ({
+        from: (table: unknown) => {
+          const resolve = async () => {
+            if (table === profilesTable) return [profileRow];
+            if (table === restaurantsTable) {
+              expect(cols && "description" in cols).toBe(false);
+              return restaurants.filter((r) => r.city === "Bengaluru");
+            }
+            if (table === dishesTable) {
+              return dishes.filter(
+                (d) => restById.get(d.restaurantId)?.city === "Bengaluru",
+              );
+            }
+            if (table === carts) {
+              return [
+                {
+                  userId: profileRow.userId,
+                  restaurantId: openRest.id,
+                  version: 1,
+                },
+              ];
+            }
+            if (table === cartItems) {
+              return [{ quantity: 2, ...safeDish }];
+            }
+            return [];
+          };
+          return {
+            where: () => {
+              const p = resolve();
+              return Object.assign(p, { orderBy: () => resolve() });
+            },
+            innerJoin: () => ({
+              where: () => ({
+                orderBy: () => resolve(),
+              }),
+            }),
+          };
+        },
+      }),
+    } as unknown as DbClient;
+
+    const matrix = await getSafetyMatrix(stubDb, profileRow.userId);
+    expect(matrix.constraints.city).toBe("Bengaluru");
+    expect(matrix.cart.items_count).toBe(2);
+    expect(matrix.cart.all_safe).toBe(true);
+    expect(matrix.city_coverage.safe_dishes).toBeGreaterThan(0);
+    assertNoDescriptionAnywhere(matrix);
+  });
+});
+
+describe("computeDietaryImpact & previewDietaryImpact", () => {
+  it("projects diet, allergen, and city changes read-only and detects cart conflicts", () => {
+    const openBlrRest = restaurants.find(
+      (r) =>
+        r.city === "Bengaluru" &&
+        r.isOpen &&
+        dishes.some((d) => d.restaurantId === r.id && d.vegType === "nonveg") &&
+        dishes.some(
+          (d) =>
+            d.restaurantId === r.id &&
+            d.vegType === "veg" &&
+            !d.jainFriendly &&
+            d.allergens.includes("dairy"),
+        ),
+    )!;
+    const nonVegDish = dishes.find(
+      (d) => d.restaurantId === openBlrRest.id && d.vegType === "nonveg",
+    )!;
+    const dairyNonJainVegDish = dishes.find(
+      (d) =>
+        d.restaurantId === openBlrRest.id &&
+        d.vegType === "veg" &&
+        !d.jainFriendly &&
+        d.allergens.includes("dairy"),
+    )!;
+
+    const profile = makeProfile({
+      city: "Bengaluru",
+      diet: "nonveg",
+      allergens: [],
+    });
+
+    // 1. Tighten diet to jain + dairy + fish allergens
+    const impactTighten = computeDietaryImpact({
+      profile,
+      input: { diet: "jain", allergens: ["dairy", "fish"] },
+      restaurants,
+      dishes,
+      cartRestaurant: openBlrRest,
+      cartItems: [
+        { dish: nonVegDish, quantity: 1 },
+        { dish: dairyNonJainVegDish, quantity: 1 },
+      ],
+      enforceOpenHours: false,
+    });
+
+    expect(impactTighten.current.diet).toBe("nonveg");
+    expect(impactTighten.projected.diet).toBe("jain");
+    expect(impactTighten.projected.allergens).toEqual(["dairy", "fish"]);
+    expect(impactTighten.delta.safe_dishes).toBeLessThan(0);
+    expect(impactTighten.delta.blocked_by_diet).toBeGreaterThan(0);
+    expect(impactTighten.delta.blocked_by_allergen).toBeGreaterThan(0);
+    expect(impactTighten.cart_conflicts).toHaveLength(2);
+    expect(
+      impactTighten.warnings.some((w) => /current cart would be blocked/i.test(w)),
+    ).toBe(true);
+    expect(
+      impactTighten.warnings.some((w) => /"fish" is not tagged/i.test(w)),
+    ).toBe(true);
+
+    // 2. Switch city case-insensitively to Mumbai -> cart in Bengaluru conflicts
+    const impactCity = computeDietaryImpact({
+      profile,
+      input: { city: " mumbai " },
+      restaurants,
+      dishes,
+      cartRestaurant: openBlrRest,
+      cartItems: [{ dish: nonVegDish, quantity: 1 }],
+      enforceOpenHours: false,
+    });
+    expect(impactCity.projected.city).toBe("Mumbai");
+    expect(impactCity.projected.total_dishes).toBeGreaterThan(0);
+    expect(impactCity.cart_conflicts).toHaveLength(1);
+    expect(impactCity.cart_conflicts[0]!.reason).toMatch(/outside your city/i);
+    assertNoDescriptionAnywhere(impactTighten);
+    assertNoDescriptionAnywhere(impactCity);
+  });
+
+  it("previewDietaryImpact never calls DB mutations and validates city/diet inputs", async () => {
+    const profileRow = {
+      userId: "00000000-0000-0000-0000-000000000001",
+      city: "Bengaluru",
+      address: "Bengaluru Central",
+      lat: 12.9716,
+      lng: 77.5946,
+      diet: "nonveg",
+      allergens: [],
+      defaultBudget: 500,
+    };
+
+    let mutated = false;
+    const readOnlyStubDb = {
+      select: (cols?: Record<string, unknown>) => ({
+        from: (table: unknown) => {
+          const resolve = async () => {
+            if (table === profilesTable) return [profileRow];
+            if (table === restaurantsTable) {
+              expect(cols && "description" in cols).toBe(false);
+              return restaurants;
+            }
+            if (table === dishesTable) return dishes;
+            if (table === carts) return [];
+            if (table === cartItems) return [];
+            return [];
+          };
+          return {
+            where: () => {
+              const p = resolve();
+              return Object.assign(p, { orderBy: () => resolve() });
+            },
+            innerJoin: () => ({
+              where: () => ({
+                orderBy: () => resolve(),
+              }),
+            }),
+          };
+        },
+      }),
+      update: () => {
+        mutated = true;
+        throw new Error("previewDietaryImpact must be read-only");
+      },
+      insert: () => {
+        mutated = true;
+        throw new Error("previewDietaryImpact must be read-only");
+      },
+      delete: () => {
+        mutated = true;
+        throw new Error("previewDietaryImpact must be read-only");
+      },
+    } as unknown as DbClient;
+
+    const preview = await previewDietaryImpact(
+      readOnlyStubDb,
+      profileRow.userId,
+      { city: "delhi", diet: "veg", allergens: ["peanut"] },
+    );
+    expect(mutated).toBe(false);
+    expect(preview.current.city).toBe("Bengaluru");
+    expect(preview.projected.city).toBe("Delhi");
+    expect(preview.projected.diet).toBe("veg");
+    expect(preview.projected.allergens).toEqual(["peanut"]);
+    expect(preview.projected.cuisines).toBeGreaterThan(0);
+
+    await expect(
+      previewDietaryImpact(readOnlyStubDb, profileRow.userId, {
+        city: "Atlantis",
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+
+    await expect(
+      previewDietaryImpact(readOnlyStubDb, profileRow.userId, {
+        diet: "keto" as never,
+      }),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 });

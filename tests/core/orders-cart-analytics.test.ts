@@ -21,6 +21,7 @@ import type {
   UserGuardrailProfile,
 } from "@/core/guardrails";
 import {
+  advanceUserOrderStage,
   formatOrderReceiptMarkdown,
   getOrderReceipt,
   reorderOrder,
@@ -31,6 +32,7 @@ import {
   carts,
   confirmations,
   dishes,
+  orderEvents,
   orders,
   profiles,
   restaurants,
@@ -126,6 +128,22 @@ function assertNoDescriptionKey(value: unknown): void {
  * Minimal Drizzle-compatible table-aware stub DB for testing core transaction & guardrail logic
  * without faking business outcomes.
  */
+function extractSqlParamValues(node: unknown): unknown[] {
+  if (node === null || node === undefined) return [];
+  if (typeof node !== "object") return [];
+  const obj = node as Record<string, unknown>;
+  const out: unknown[] = [];
+  if ("value" in obj && "encoder" in obj) {
+    out.push(obj.value);
+  }
+  if (Array.isArray(obj.queryChunks)) {
+    for (const chunk of obj.queryChunks) {
+      out.push(...extractSqlParamValues(chunk));
+    }
+  }
+  return out;
+}
+
 function createTableStubDb(state: {
   profile?: Record<string, unknown> | null;
   cart?: { userId: string; restaurantId: string | null; version: number } | null;
@@ -133,22 +151,42 @@ function createTableStubDb(state: {
   dishRows?: DishRecord[];
   restaurantRows?: RestaurantRecord[];
   orderRows?: Array<Record<string, unknown>>;
+  orderEventRows?: Array<Record<string, unknown>>;
+  enforceOrderScope?: boolean;
 }) {
   let txCalled = false;
+  let forUpdateCalled = false;
+  let executeCalls = 0;
   let cartState = state.cart ? { ...state.cart } : null;
   let cartItemsState = (state.cartItemRows ?? []).map((c) => ({ ...c }));
   let confirmationsDeleted = 0;
 
   const dishRows = state.dishRows ?? [];
   const restRows = state.restaurantRows ?? [];
-  const orderRows = state.orderRows ?? [];
+  const orderRows = (state.orderRows ?? []).map((o) => ({ ...o }));
+  const orderEventRows = (state.orderEventRows ?? []).map((e) => ({ ...e }));
+
+  function filterOrdersByWhere(whereArg: unknown) {
+    if (!state.enforceOrderScope) return orderRows.map((o) => ({ ...o }));
+    const params = extractSqlParamValues(whereArg);
+    return orderRows
+      .filter(
+        (o) =>
+          (!params[0] || o.id === params[0]) &&
+          (!params[1] || o.userId === params[1]),
+      )
+      .map((o) => ({ ...o }));
+  }
 
   function makeExecutor() {
     return {
-      execute: async () => [],
+      execute: async () => {
+        executeCalls += 1;
+        return [];
+      },
       select: (cols?: Record<string, unknown>) => ({
         from: (table: unknown) => {
-          const resolveWhere = async () => {
+          const resolveWhere = async (whereArg?: unknown) => {
             if (table === profiles) {
               return state.profile ? [state.profile] : [];
             }
@@ -162,7 +200,10 @@ function createTableStubDb(state: {
               return dishRows;
             }
             if (table === orders) {
-              return orderRows;
+              return filterOrdersByWhere(whereArg);
+            }
+            if (table === orderEvents) {
+              return orderEventRows;
             }
             if (table === cartItems) {
               if (cols && "name" in cols) {
@@ -186,15 +227,19 @@ function createTableStubDb(state: {
           };
 
           return {
-            where: () => {
-              const p = resolveWhere();
+            where: (whereArg?: unknown) => {
+              const p = resolveWhere(whereArg);
               return Object.assign(p, {
-                orderBy: () => resolveWhere(),
+                orderBy: () => resolveWhere(whereArg),
+                for: (mode: string) => {
+                  if (mode === "update") forUpdateCalled = true;
+                  return resolveWhere(whereArg);
+                },
               });
             },
             innerJoin: () => ({
-              where: () => ({
-                orderBy: () => resolveWhere(),
+              where: (whereArg?: unknown) => ({
+                orderBy: () => resolveWhere(whereArg),
               }),
             }),
           };
@@ -212,19 +257,41 @@ function createTableStubDb(state: {
       }),
       update: (table: unknown) => ({
         set: (values: Record<string, unknown>) => ({
-          where: async () => {
-            if (table === carts && cartState) {
-              cartState = {
-                ...cartState,
-                ...(values.restaurantId !== undefined
-                  ? { restaurantId: values.restaurantId as string | null }
-                  : {}),
-                ...(values.version !== undefined
-                  ? { version: values.version as number }
-                  : {}),
-              };
-            }
-            return [];
+          where: (whereArg?: unknown) => {
+            const applyUpdate = async () => {
+              if (table === carts && cartState) {
+                cartState = {
+                  ...cartState,
+                  ...(values.restaurantId !== undefined
+                    ? { restaurantId: values.restaurantId as string | null }
+                    : {}),
+                  ...(values.version !== undefined
+                    ? { version: values.version as number }
+                    : {}),
+                };
+                return [];
+              }
+              if (table === orders) {
+                const params = extractSqlParamValues(whereArg);
+                const matched = state.enforceOrderScope
+                  ? orderRows.filter(
+                      (o) =>
+                        o.id === params[0] &&
+                        o.userId === params[1] &&
+                        (!params[2] || o.status === params[2]),
+                    )
+                  : orderRows;
+                for (const o of matched) {
+                  Object.assign(o, values);
+                }
+                return matched;
+              }
+              return [];
+            };
+            const p = applyUpdate();
+            return Object.assign(p, {
+              returning: () => p,
+            });
           },
         }),
       }),
@@ -255,6 +322,13 @@ function createTableStubDb(state: {
                     quantity: item.quantity as number,
                   });
                 }
+              }
+            } else if (table === orderEvents) {
+              for (const ev of arr) {
+                orderEventRows.push({
+                  id: orderEventRows.length + 1,
+                  ...ev,
+                });
               }
             }
           };
@@ -304,9 +378,13 @@ function createTableStubDb(state: {
     db,
     getState: () => ({
       txCalled,
+      forUpdateCalled,
+      executeCalls,
       cartState,
       cartItemsState,
       confirmationsDeleted,
+      orderRows,
+      orderEventRows,
     }),
   };
 }
@@ -1162,5 +1240,140 @@ describe("computeOrderAnalyticsFromRows & computeAgentUsageFromLogs", () => {
         { name: "view_cart", calls: 1, ok_count: 1, err_count: 0 },
       ],
     });
+  });
+});
+
+describe("advanceUserOrderStage", () => {
+  const userA = "00000000-0000-0000-0000-00000000000a";
+  const userB = "00000000-0000-0000-0000-00000000000b";
+
+  function makeOrderRow(overrides?: Partial<Record<string, unknown>>) {
+    const createdAt = new Date("2026-12-26T08:00:00.000Z");
+    return {
+      id: "ord_stage_1",
+      userId: userA,
+      restaurantId: "R001",
+      restaurantName: "Green Leaf",
+      status: "PLACED",
+      itemsSnapshot: [
+        {
+          dish_id: "D1",
+          name: "Masala Dosa",
+          price: 120,
+          quantity: 2,
+          veg_type: "veg",
+          jain_friendly: false,
+          spice_level: 2,
+          allergens: [],
+          prep_minutes: 15,
+        },
+      ],
+      total: 240,
+      addressSnapshot: "Bengaluru Central",
+      etaMinutes: 25,
+      confirmationId: "cfm_123",
+      statusUpdatedAt: createdAt,
+      createdAt,
+      cancelledAt: null,
+      ...overrides,
+    };
+  }
+
+  it("advances step-by-step from PLACED to DELIVERED inside transaction with FOR UPDATE and without calling advanceOrdersNow()", async () => {
+    const createdAt = new Date("2026-12-26T08:00:00.000Z");
+    const stub = createTableStubDb({
+      enforceOrderScope: true,
+      orderRows: [makeOrderRow()],
+      orderEventRows: [
+        {
+          id: 1,
+          orderId: "ord_stage_1",
+          fromStatus: null,
+          toStatus: "PLACED",
+          actor: "user",
+          createdAt,
+        },
+      ],
+    });
+
+    const expectedSequence = [
+      ["PLACED", "ACCEPTED"],
+      ["ACCEPTED", "PREPARING"],
+      ["PREPARING", "OUT_FOR_DELIVERY"],
+      ["OUT_FOR_DELIVERY", "DELIVERED"],
+    ] as const;
+
+    for (const [fromStatus, toStatus] of expectedSequence) {
+      const result = await advanceUserOrderStage(stub.db, userA, "ord_stage_1");
+      expect(result.order_id).toBe("ord_stage_1");
+      expect(result.status).toBe(toStatus);
+      expect(result.items).toEqual([
+        { dish_id: "D1", name: "Masala Dosa", price: 120, quantity: 2 },
+      ]);
+      const lastEvent = result.timeline[result.timeline.length - 1]!;
+      expect(lastEvent.from).toBe(fromStatus);
+      expect(lastEvent.to).toBe(toStatus);
+      expect(lastEvent.actor).toBe("user");
+    }
+
+    const state = stub.getState();
+    expect(state.txCalled).toBe(true);
+    expect(state.forUpdateCalled).toBe(true);
+    // Must not call advanceOrdersNow() via db.execute
+    expect(state.executeCalls).toBe(0);
+    expect(state.orderEventRows).toHaveLength(5);
+
+    // Terminal DELIVERED state rejects further advance with 409 INVALID_ORDER_STATE
+    await expect(
+      advanceUserOrderStage(stub.db, userA, "ord_stage_1"),
+    ).rejects.toMatchObject({
+      code: "INVALID_ORDER_STATE",
+      status: 409,
+    });
+  });
+
+  it("rejects CANCELLED terminal state with 409 INVALID_ORDER_STATE", async () => {
+    const stub = createTableStubDb({
+      enforceOrderScope: true,
+      orderRows: [makeOrderRow({ id: "ord_cancelled", status: "CANCELLED" })],
+    });
+
+    await expect(
+      advanceUserOrderStage(stub.db, userA, "ord_cancelled"),
+    ).rejects.toMatchObject({
+      code: "INVALID_ORDER_STATE",
+      status: 409,
+    });
+    expect(stub.getState().orderEventRows).toHaveLength(0);
+  });
+
+  it("scopes strictly by userId and throws 404 NOT_FOUND for missing or foreign orders", async () => {
+    const stub = createTableStubDb({
+      enforceOrderScope: true,
+      orderRows: [makeOrderRow({ id: "ord_user_a", userId: userA })],
+    });
+
+    await expect(
+      advanceUserOrderStage(stub.db, userB, "ord_user_a"),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+
+    await expect(
+      advanceUserOrderStage(stub.db, userA, "ord_missing"),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+
+    await expect(
+      advanceUserOrderStage(stub.db, userA, "   "),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      status: 404,
+    });
+
+    expect(stub.getState().orderRows[0]!.status).toBe("PLACED");
   });
 });

@@ -915,3 +915,114 @@ export async function getOrderReceipt(
     receipt_markdown: formatOrderReceiptMarkdown(order),
   };
 }
+
+const ORDER_NEXT_STAGE: Partial<Record<OrderStatus, OrderStatus>> = {
+  PLACED: "ACCEPTED",
+  ACCEPTED: "PREPARING",
+  PREPARING: "OUT_FOR_DELIVERY",
+  OUT_FOR_DELIVERY: "DELIVERED",
+};
+
+export async function advanceUserOrderStage(
+  db: DbClient,
+  userId: string,
+  orderId: string,
+): Promise<TrackedOrder> {
+  const trimmedId = orderId.trim();
+  if (!trimmedId) {
+    throw new CoreError("NOT_FOUND", "Order not found.", {
+      hint: "Provide a valid order_id.",
+    });
+  }
+
+  return db.transaction(async (tx) => {
+    const [order] = await tx
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, trimmedId), eq(orders.userId, userId)))
+      .for("update");
+
+    if (!order) {
+      throw new CoreError("NOT_FOUND", "Order not found.", {
+        hint: "Check the order_id and try again.",
+      });
+    }
+
+    const previousStatus = order.status;
+    const currentStatus = previousStatus as OrderStatus;
+    const nextStatus = ORDER_NEXT_STAGE[currentStatus];
+    if (!nextStatus) {
+      throw new CoreError(
+        "INVALID_ORDER_STATE",
+        `Order cannot advance from terminal status ${previousStatus}.`,
+        { hint: "Only active orders (PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY) can advance." },
+      );
+    }
+
+    const now = new Date();
+    const [updated] = await tx
+      .update(orders)
+      .set({
+        status: nextStatus,
+        statusUpdatedAt: now,
+      })
+      .where(
+        and(
+          eq(orders.id, order.id),
+          eq(orders.userId, userId),
+          eq(orders.status, previousStatus),
+        ),
+      )
+      .returning();
+
+    if (!updated) {
+      throw new CoreError(
+        "INVALID_ORDER_STATE",
+        "Order status changed concurrently and could not be advanced.",
+      );
+    }
+
+    await tx.insert(orderEvents).values({
+      orderId: order.id,
+      fromStatus: previousStatus,
+      toStatus: nextStatus,
+      actor: "user",
+      createdAt: now,
+    });
+
+    const events = await tx
+      .select({
+        fromStatus: orderEvents.fromStatus,
+        toStatus: orderEvents.toStatus,
+        actor: orderEvents.actor,
+        createdAt: orderEvents.createdAt,
+      })
+      .from(orderEvents)
+      .where(eq(orderEvents.orderId, order.id))
+      .orderBy(asc(orderEvents.createdAt), asc(orderEvents.id));
+
+    return {
+      order_id: updated.id,
+      restaurant_id: updated.restaurantId,
+      restaurant_name: updated.restaurantName,
+      status: updated.status as OrderStatus,
+      total: updated.total,
+      address: updated.addressSnapshot,
+      eta_minutes: updated.etaMinutes,
+      items: updated.itemsSnapshot.map((i) => ({
+        dish_id: i.dish_id,
+        name: i.name,
+        price: i.price,
+        quantity: i.quantity,
+      })),
+      timeline: events.map((e) => ({
+        from: e.fromStatus,
+        to: e.toStatus,
+        actor: e.actor,
+        at: e.createdAt.toISOString(),
+      })),
+      created_at: updated.createdAt.toISOString(),
+      status_updated_at: updated.statusUpdatedAt.toISOString(),
+    };
+  });
+}
