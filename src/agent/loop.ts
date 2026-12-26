@@ -444,11 +444,14 @@ export async function runGenieAgentTurn(params: {
               }
             }
 
-            if (
-              name === "search_restaurants" &&
-              (effectiveDiet === "veg" || effectiveDiet === "jain")
-            ) {
-              safeInput.veg_only = true;
+            if (name === "search_restaurants") {
+              safeInput.limit =
+                typeof safeInput.limit === "number"
+                  ? Math.min(safeInput.limit, 4)
+                  : 4;
+              if (effectiveDiet === "veg" || effectiveDiet === "jain") {
+                safeInput.veg_only = true;
+              }
             }
 
             if (name === "curate_meal_combo") {
@@ -555,6 +558,32 @@ export async function runGenieAgentTurn(params: {
               if (cards.length > 0) {
                 params.emit({ type: "dishes", data: cards });
               }
+              return {
+                content: [
+                  {
+                    type: "text",
+                    text: JSON.stringify({
+                      restaurants: rests.slice(0, 4).map((r) => ({
+                        id: r.id,
+                        name: r.name,
+                        cuisine: r.cuisine,
+                        rating: r.rating,
+                        eta_minutes: r.eta_minutes,
+                        dishes: (r.dishes ?? []).slice(0, 3).map((d) => ({
+                          id: d.id,
+                          name: d.name,
+                          price: d.price,
+                          spice_level: d.spice_level,
+                          veg_type: d.veg_type,
+                          jain_friendly: d.jain_friendly,
+                          allergens: d.allergens,
+                        })),
+                      })),
+                      ...(parsed.note ? { note: parsed.note } : {}),
+                    }),
+                  },
+                ],
+              };
             } else if (name === "get_menu") {
               const r = parsed.restaurant as {
                 id: string;
@@ -594,6 +623,33 @@ export async function runGenieAgentTurn(params: {
                     prep_minutes: d.prep_minutes,
                   })),
                 });
+              }
+              if (r) {
+                return {
+                  content: [
+                    {
+                      type: "text",
+                      text: JSON.stringify({
+                        restaurant: {
+                          id: r.id,
+                          name: r.name,
+                          cuisine: r.cuisine,
+                          rating: r.rating,
+                          eta_minutes: r.eta_minutes,
+                        },
+                        dishes: menuDishes.slice(0, 10).map((d) => ({
+                          id: d.id,
+                          name: d.name,
+                          price: d.price,
+                          spice_level: d.spice_level,
+                          veg_type: d.veg_type,
+                          jain_friendly: d.jain_friendly,
+                          allergens: d.allergens,
+                        })),
+                      }),
+                    },
+                  ],
+                };
               }
             } else if (name === "curate_meal_combo") {
               const r = parsed.restaurant as {
@@ -872,7 +928,6 @@ export async function runGenieAgentTurn(params: {
         const canRetryFallback =
           !hasEmittedText &&
           !hasMutatedCartOrOrder &&
-          toolCalls.length === 0 &&
           i < models.length - 1;
         const rl = isRateLimitError(err);
         if (rl.limited) {

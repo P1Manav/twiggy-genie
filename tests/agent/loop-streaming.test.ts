@@ -337,6 +337,189 @@ describe("runGenieAgentTurn incremental streaming & fallback invariants", () => 
     });
   });
 
+  it("retries fallback cleanly when a read-only tool (search_restaurants) ran and step 2 hit 429 before text or mutation", async () => {
+    const searchExec = vi.fn(async () => ({
+      structuredContent: {
+        restaurants: [
+          {
+            id: "R001",
+            name: "Spice Hub",
+            cuisine: "North Indian",
+            rating: 4.5,
+            eta_minutes: 25,
+            dishes: [
+              {
+                id: "D001",
+                restaurant_id: "R001",
+                name: "Paneer Tikka",
+                veg_type: "veg",
+                jain_friendly: false,
+                spice_level: 3,
+                allergens: ["dairy"],
+                price: 240,
+                prep_minutes: 15,
+              },
+            ],
+          },
+        ],
+      },
+    }));
+
+    mocks.createMCPClient.mockResolvedValueOnce({
+      tools: async () => ({
+        search_restaurants: {
+          description: "Search restaurants",
+          execute: searchExec,
+        },
+      }),
+      close: async () => undefined,
+    });
+
+    mocks.streamText
+      .mockImplementationOnce(
+        (opts: { tools: Record<string, { execute: (a: unknown, b: unknown) => Promise<unknown> }> }) => ({
+          stream: {
+            async *[Symbol.asyncIterator]() {
+              await opts.tools.search_restaurants!.execute({ query: "paneer" }, {});
+              yield { type: "error", error: makeRateLimitError() };
+            },
+          },
+          usage: Promise.resolve({ inputTokens: 20, outputTokens: 5 }),
+        }),
+      )
+      .mockReturnValueOnce({
+        stream: makeAsyncStream([
+          { type: "text-delta", id: "t2", text: "Found Paneer Tikka at Spice Hub." },
+        ]),
+        usage: Promise.resolve({ inputTokens: 15, outputTokens: 8 }),
+      });
+
+    const events: AgentEvent[] = [];
+    await runGenieAgentTurn({
+      userId: "u1",
+      sessionId: "s1",
+      messages: [{ role: "user", content: "find paneer" }],
+      state: { extra_allergens: [] },
+      emit: (e) => events.push(e),
+    });
+
+    expect(searchExec).toHaveBeenCalledTimes(1);
+    expect(mocks.streamText).toHaveBeenCalledTimes(2);
+    expect(mocks.sleep).toHaveBeenCalledTimes(1);
+    expect(events.some((e) => e.type === "error")).toBe(false);
+    expect(events.filter((e) => e.type === "text").map((e) => e.data)).toEqual([
+      "Found Paneer Tikka at Spice Hub.",
+    ]);
+    expect(events.find((e) => e.type === "meta")?.data).toMatchObject({
+      model: "model-fallback",
+      fallback_used: true,
+    });
+  });
+
+  it("caps search_restaurants limit and compacts returned LLM payload while emitting full UI dish cards", async () => {
+    const searchExec = vi.fn(async () => ({
+      structuredContent: {
+        note: "Filtered by veg",
+        restaurants: Array.from({ length: 5 }, (_, rIdx) => ({
+          id: `R00${rIdx + 1}`,
+          name: `Kitchen ${rIdx + 1}`,
+          cuisine: "South Indian",
+          city: "Bengaluru",
+          address: "123 MG Road",
+          lat: 12.97,
+          lng: 77.59,
+          open_hours: "09:00-23:00",
+          is_open: true,
+          rating: 4.6,
+          eta_minutes: 22,
+          dishes: Array.from({ length: 5 }, (_, dIdx) => ({
+            id: `D${rIdx + 1}_${dIdx + 1}`,
+            restaurant_id: `R00${rIdx + 1}`,
+            name: `Dish ${dIdx + 1}`,
+            veg_type: "veg",
+            jain_friendly: true,
+            spice_level: 2,
+            allergens: [],
+            price: 150 + dIdx * 10,
+            prep_minutes: 12 + dIdx,
+          })),
+        })),
+      },
+    }));
+
+    mocks.createMCPClient.mockResolvedValueOnce({
+      tools: async () => ({
+        search_restaurants: {
+          description: "Search restaurants",
+          execute: searchExec,
+        },
+      }),
+      close: async () => undefined,
+    });
+
+    let compactedToolResult: unknown;
+    mocks.streamText.mockImplementationOnce(
+      (opts: { tools: Record<string, { execute: (a: unknown, b: unknown) => Promise<unknown> }> }) => ({
+        stream: {
+          async *[Symbol.asyncIterator]() {
+            compactedToolResult = await opts.tools.search_restaurants!.execute(
+              { limit: 10 },
+              {},
+            );
+            yield { type: "text-delta", id: "t1", text: "Here are options." };
+          },
+        },
+        usage: Promise.resolve({ inputTokens: 10, outputTokens: 4 }),
+      }),
+    );
+
+    const events: AgentEvent[] = [];
+    await runGenieAgentTurn({
+      userId: "u1",
+      sessionId: "s1",
+      messages: [{ role: "user", content: "show restaurants" }],
+      state: { extra_allergens: [] },
+      emit: (e) => events.push(e),
+    });
+
+    // Limit capped to 4 in MCP tool call
+    expect(searchExec).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 4, veg_only: true }),
+      {},
+    );
+
+    // LLM receives compact payload without heavy fields and <= 3 dishes/restaurant
+    expect(compactedToolResult).not.toHaveProperty("structuredContent");
+    const contentText = (
+      compactedToolResult as { content: Array<{ type: string; text: string }> }
+    ).content[0]!.text;
+    const compactParsed = JSON.parse(contentText) as {
+      note?: string;
+      restaurants: Array<Record<string, unknown> & { dishes: Array<Record<string, unknown>> }>;
+    };
+    expect(compactParsed.note).toBe("Filtered by veg");
+    expect(compactParsed.restaurants).toHaveLength(4);
+    for (const r of compactParsed.restaurants) {
+      expect(r).not.toHaveProperty("lat");
+      expect(r).not.toHaveProperty("lng");
+      expect(r).not.toHaveProperty("open_hours");
+      expect(r).not.toHaveProperty("address");
+      expect(r).not.toHaveProperty("is_open");
+      expect(r).not.toHaveProperty("city");
+      expect(r.dishes).toHaveLength(3);
+      for (const d of r.dishes) {
+        expect(d).not.toHaveProperty("prep_minutes");
+      }
+    }
+
+    // UI still receives full dish cards including prep_minutes
+    const dishesEvent = events.find((e) => e.type === "dishes");
+    expect(dishesEvent).toBeDefined();
+    const uiCards = dishesEvent!.data as Array<{ prep_minutes?: number }>;
+    expect(uiCards.length).toBe(6);
+    expect(uiCards[0]?.prep_minutes).toBe(12);
+  });
+
   it("exits cleanly on part.type === 'abort' and abortSignal without logging AGENT_ERROR or emitting error", async () => {
     const ac = new AbortController();
     mocks.streamText.mockReturnValueOnce({
