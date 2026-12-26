@@ -139,7 +139,30 @@ export function getUnknownAllergens(allergens: ReadonlyArray<string>): string[] 
 }
 
 const UNKNOWN_ALLERGEN_ALIASES: Record<string, string[]> = {
-  fish: ["fish", "machli", "salmon", "tuna", "pomfret", "surmai", "hilsa", "rohu", "catla", "seafood"],
+  fish: ["fish", "machli", "salmon", "tuna", "pomfret", "surmai", "hilsa", "bhetki", "rohu", "catla", "seafood"],
+  seafood: [
+    "seafood",
+    "fish",
+    "machli",
+    "salmon",
+    "tuna",
+    "pomfret",
+    "surmai",
+    "hilsa",
+    "bhetki",
+    "rohu",
+    "catla",
+    "shellfish",
+    "prawn",
+    "prawns",
+    "shrimp",
+    "crab",
+    "lobster",
+    "squid",
+    "calamari",
+    "mussel",
+    "oyster",
+  ],
   sesame: ["sesame", "til", "tahini"],
   mustard: ["mustard", "sarson", "kasundi", "rai"],
   coconut: ["coconut", "nariyal"],
@@ -273,7 +296,11 @@ export function checkAllergensForDish(
         ...(UNKNOWN_ALLERGEN_ALIASES[allergen] ?? []),
       ]);
       for (const tok of tokens) {
-        if (matchesToken(dish.name, tok) || matchesToken(restaurantCuisine, tok)) {
+        if (
+          normalizedDishAllergens.has(tok) ||
+          matchesToken(dish.name, tok) ||
+          matchesToken(restaurantCuisine, tok)
+        ) {
           return {
             allowed: false,
             code: "ALLERGEN_BLOCKED",

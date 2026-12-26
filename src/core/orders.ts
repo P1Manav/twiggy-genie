@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
-import type { DbClient } from "@/db";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import type { DbClient } from "../db";
 import {
   cartItems,
   carts,
@@ -9,7 +9,8 @@ import {
   orders,
   restaurants,
   type OrderItemSnapshot,
-} from "@/db/schema";
+} from "../db/schema";
+import { viewCart, type CartView } from "./cart";
 import {
   CANCELLABLE_STATUSES,
   getHighValueThreshold,
@@ -21,11 +22,39 @@ import {
   computeItemsHash,
   consumeConfirmationAtomic,
   createConfirmationRecord,
+  invalidatePendingConfirmations,
 } from "./confirmation";
 import { CoreError } from "./errors";
 import { estimateEtaMinutes } from "./geo";
 import { assertDishOrderable } from "./guardrails";
 import { getProfileByUserId } from "./profile";
+
+// Explicit projection omitting the sensitive hidden restaurant text column.
+const restaurantPublicCols = {
+  id: restaurants.id,
+  name: restaurants.name,
+  city: restaurants.city,
+  cuisine: restaurants.cuisine,
+  lat: restaurants.lat,
+  lng: restaurants.lng,
+  rating: restaurants.rating,
+  openHours: restaurants.openHours,
+  isOpen: restaurants.isOpen,
+  priceBand: restaurants.priceBand,
+};
+
+const dishPublicCols = {
+  id: dishes.id,
+  restaurantId: dishes.restaurantId,
+  name: dishes.name,
+  vegType: dishes.vegType,
+  jainFriendly: dishes.jainFriendly,
+  spiceLevel: dishes.spiceLevel,
+  allergens: dishes.allergens,
+  price: dishes.price,
+  prepMinutes: dishes.prepMinutes,
+  rating: dishes.rating,
+};
 
 function generateOrderId(): string {
   return `ord_${crypto.randomBytes(8).toString("hex")}`;
@@ -538,5 +567,351 @@ export async function getUsualOrder(
     })),
     total: match.total,
     created_at: match.createdAt.toISOString(),
+  };
+}
+
+export interface ReorderAddedItem {
+  dish_id: string;
+  name: string;
+  quantity: number;
+  price: number;
+}
+
+export interface ReorderSkippedItem {
+  dish_id: string;
+  name: string;
+  reason: string;
+}
+
+export interface ReorderResult {
+  order_id: string;
+  restaurant_name: string;
+  added: ReorderAddedItem[];
+  skipped: ReorderSkippedItem[];
+  cart: CartView;
+}
+
+export async function reorderOrder(
+  db: DbClient,
+  userId: string,
+  orderId: string,
+  replaceCart?: boolean,
+): Promise<ReorderResult> {
+  const trimmedOrderId = orderId.trim();
+  if (!trimmedOrderId) {
+    throw new CoreError("NOT_FOUND", "Order not found.", {
+      hint: "Provide a valid order_id to reorder.",
+    });
+  }
+
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.id, trimmedOrderId), eq(orders.userId, userId)));
+
+  if (!order) {
+    throw new CoreError("NOT_FOUND", "Order not found.", {
+      hint: "Check the order_id and try again.",
+    });
+  }
+
+  const profile = await getProfileByUserId(db, userId);
+
+  const [rest] = await db
+    .select(restaurantPublicCols)
+    .from(restaurants)
+    .where(eq(restaurants.id, order.restaurantId));
+
+  // Coalesce snapshot items by dish_id preserving order
+  const coalescedSnapshot: Array<{
+    dish_id: string;
+    name: string;
+    quantity: number;
+  }> = [];
+  const snapshotIndexByDish = new Map<string, number>();
+
+  for (const snapItem of order.itemsSnapshot) {
+    const existingIdx = snapshotIndexByDish.get(snapItem.dish_id);
+    if (existingIdx !== undefined) {
+      coalescedSnapshot[existingIdx]!.quantity += snapItem.quantity;
+    } else {
+      snapshotIndexByDish.set(snapItem.dish_id, coalescedSnapshot.length);
+      coalescedSnapshot.push({
+        dish_id: snapItem.dish_id,
+        name: snapItem.name,
+        quantity: snapItem.quantity,
+      });
+    }
+  }
+
+  const snapshotDishIds = coalescedSnapshot.map((i) => i.dish_id);
+  const currentDishes =
+    snapshotDishIds.length > 0
+      ? await db
+          .select(dishPublicCols)
+          .from(dishes)
+          .where(inArray(dishes.id, snapshotDishIds))
+      : [];
+
+  const currentDishById = new Map(currentDishes.map((d) => [d.id, d]));
+
+  const added: ReorderAddedItem[] = [];
+  const skipped: ReorderSkippedItem[] = [];
+
+  for (const snapItem of coalescedSnapshot) {
+    const currentDish = currentDishById.get(snapItem.dish_id);
+    if (!currentDish) {
+      skipped.push({
+        dish_id: snapItem.dish_id,
+        name: snapItem.name,
+        reason: "Dish no longer on menu",
+      });
+      continue;
+    }
+
+    if (!rest) {
+      skipped.push({
+        dish_id: currentDish.id,
+        name: currentDish.name,
+        reason: "Restaurant no longer available",
+      });
+      continue;
+    }
+
+    if (!Number.isInteger(snapItem.quantity) || snapItem.quantity < 1 || snapItem.quantity > 50) {
+      skipped.push({
+        dish_id: currentDish.id,
+        name: currentDish.name,
+        reason: "Quantity must be between 1 and 50",
+      });
+      continue;
+    }
+
+    try {
+      assertDishOrderable({
+        profile,
+        restaurant: rest,
+        dish: {
+          ...currentDish,
+          vegType: currentDish.vegType as VegType,
+        },
+      });
+    } catch (err) {
+      const reason =
+        err instanceof CoreError
+          ? err.message
+          : "Dish failed current safety guardrails";
+      skipped.push({
+        dish_id: currentDish.id,
+        name: currentDish.name,
+        reason,
+      });
+      continue;
+    }
+
+    added.push({
+      dish_id: currentDish.id,
+      name: currentDish.name,
+      quantity: snapItem.quantity,
+      price: currentDish.price,
+    });
+  }
+
+  // NEVER wipe an existing cart (even if replaceCart is true) if 0 items pass guardrails.
+  if (added.length === 0 || !rest) {
+    const currentCart = await viewCart(db, userId);
+    return {
+      order_id: order.id,
+      restaurant_name: rest?.name ?? order.restaurantName,
+      added: [],
+      skipped,
+      cart: currentCart,
+    };
+  }
+
+  await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT user_id FROM public.carts WHERE user_id = ${userId}::uuid FOR UPDATE`,
+    );
+
+    const [existingCart] = await tx
+      .select({
+        userId: carts.userId,
+        restaurantId: carts.restaurantId,
+        version: carts.version,
+      })
+      .from(carts)
+      .where(eq(carts.userId, userId));
+
+    const now = new Date();
+
+    if (!existingCart) {
+      await tx.insert(carts).values({
+        userId,
+        restaurantId: rest.id,
+        version: 1,
+        updatedAt: now,
+      });
+      await tx.insert(cartItems).values(
+        added.map((item) => ({
+          userId,
+          dishId: item.dish_id,
+          quantity: item.quantity,
+        })),
+      );
+    } else if (
+      existingCart.restaurantId &&
+      existingCart.restaurantId !== rest.id
+    ) {
+      if (!replaceCart) {
+        throw new CoreError(
+          "DIFFERENT_RESTAURANT",
+          "Your cart already has items from another restaurant.",
+          {
+            hint: "Pass replace_cart: true to clear the current cart and reorder from this restaurant.",
+          },
+        );
+      }
+      await tx.delete(cartItems).where(eq(cartItems.userId, userId));
+      await tx
+        .update(carts)
+        .set({
+          restaurantId: rest.id,
+          version: existingCart.version + 1,
+          updatedAt: now,
+        })
+        .where(eq(carts.userId, userId));
+      await tx.insert(cartItems).values(
+        added.map((item) => ({
+          userId,
+          dishId: item.dish_id,
+          quantity: item.quantity,
+        })),
+      );
+    } else {
+      if (replaceCart) {
+        await tx.delete(cartItems).where(eq(cartItems.userId, userId));
+        await tx.insert(cartItems).values(
+          added.map((item) => ({
+            userId,
+            dishId: item.dish_id,
+            quantity: item.quantity,
+          })),
+        );
+      } else {
+        const existingItems = await tx
+          .select({
+            dishId: cartItems.dishId,
+            quantity: cartItems.quantity,
+          })
+          .from(cartItems)
+          .where(eq(cartItems.userId, userId));
+
+        const existingQtyByDish = new Map(
+          existingItems.map((i) => [i.dishId, i.quantity]),
+        );
+
+        for (const item of added) {
+          const nextQty = (existingQtyByDish.get(item.dish_id) ?? 0) + item.quantity;
+          if (nextQty > 50) {
+            throw new CoreError(
+              "VALIDATION_ERROR",
+              `Combined quantity for dish "${item.dish_id}" cannot exceed 50.`,
+            );
+          }
+          await tx
+            .insert(cartItems)
+            .values({
+              userId,
+              dishId: item.dish_id,
+              quantity: nextQty,
+            })
+            .onConflictDoUpdate({
+              target: [cartItems.userId, cartItems.dishId],
+              set: { quantity: nextQty },
+            });
+        }
+      }
+
+      await tx
+        .update(carts)
+        .set({
+          restaurantId: rest.id,
+          version: existingCart.version + 1,
+          updatedAt: now,
+        })
+        .where(eq(carts.userId, userId));
+    }
+
+    await invalidatePendingConfirmations(tx as unknown as DbClient, userId);
+  });
+
+  const cart = await viewCart(db, userId);
+  return {
+    order_id: order.id,
+    restaurant_name: rest.name,
+    added,
+    skipped,
+    cart,
+  };
+}
+
+export type TrackedOrder = Awaited<ReturnType<typeof trackOrder>>;
+
+export function formatOrderReceiptMarkdown(order: TrackedOrder): string {
+  const lines: string[] = [
+    `# Twiggy Genie Receipt — ${order.order_id}`,
+    "",
+    `- **Restaurant:** ${order.restaurant_name} (${order.restaurant_id})`,
+    `- **Status:** ${order.status}`,
+    `- **Placed At:** ${order.created_at}`,
+    `- **Last Updated:** ${order.status_updated_at}`,
+    `- **Estimated ETA:** ${order.eta_minutes} mins`,
+    `- **Delivery Address:** ${order.address}`,
+    "",
+    "## Items",
+    "",
+    "| Item | Qty | Unit Price | Line Total |",
+    "| --- | ---: | ---: | ---: |",
+  ];
+
+  for (const item of order.items) {
+    const safeName = item.name.replace(/\|/g, "\\|");
+    const lineTotal = item.price * item.quantity;
+    lines.push(
+      `| ${safeName} | ${item.quantity} | ₹${item.price} | ₹${lineTotal} |`,
+    );
+  }
+
+  lines.push("", `**Total:** ₹${order.total}`, "", "## Timeline", "");
+
+  if (order.timeline.length === 0) {
+    lines.push("- No status events recorded.");
+  } else {
+    for (const ev of order.timeline) {
+      const transition = ev.from ? `${ev.from} -> ${ev.to}` : ev.to;
+      lines.push(`- ${ev.at} — ${transition} (${ev.actor})`);
+    }
+  }
+
+  return lines.join("\n");
+}
+
+export async function getOrderReceipt(
+  db: DbClient,
+  userId: string,
+  orderId: string,
+): Promise<{
+  order: TrackedOrder;
+  receipt_markdown: string;
+}> {
+  const trimmed = orderId.trim();
+  if (!trimmed) {
+    throw new CoreError("VALIDATION_ERROR", "order_id is required.");
+  }
+  const order = await trackOrder(db, userId, trimmed);
+  return {
+    order,
+    receipt_markdown: formatOrderReceiptMarkdown(order),
   };
 }
