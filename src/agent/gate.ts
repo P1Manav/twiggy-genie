@@ -7,7 +7,26 @@ import {
 } from "@/core";
 import type { SessionState } from "./prompt";
 
-export type FastPathKind = "confirm" | "cancel" | "track" | "usual" | "agent";
+export type FastPathKind =
+  | "confirm"
+  | "cancel"
+  | "track"
+  | "usual"
+  | "clear_cart"
+  | "agent";
+
+const CLEAR_CART_SET = new Set([
+  "clear cart",
+  "empty cart",
+  "clear my cart",
+  "empty my cart",
+  "clear the cart",
+  "empty the cart",
+  "cart khali karo",
+  "khali karo cart",
+  "cart khali kar do",
+  "khali kar do cart",
+]);
 
 const STRICT_YES_SET = new Set([
   "yes",
@@ -89,6 +108,10 @@ export function classifyFastPath(
     return "usual";
   }
 
+  if (CLEAR_CART_SET.has(norm)) {
+    return "clear_cart";
+  }
+
   return "agent";
 }
 
@@ -123,16 +146,68 @@ export function extractTightenedState(
     [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?eggs?\b|\begg[\s-]?free\b|\bbina anda\b/, "egg"],
     [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?shellfish\b|\bshellfish[\s-]?free\b/, "shellfish"],
     [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?fish\b|\bfish[\s-]?free\b|\bbina machli\b/, "fish"],
+    [
+      /\b(?:no|without|allergic to|free|bina)\s+(?:any\s+)?(?:(?:garlic|lahsun)(?:\s*(?:,|and|or|aur)\s*|\s+))?(?:onions?|pya[zj])\b|\bonion[\s-]?free\b/,
+      "onion",
+    ],
+    [
+      /\b(?:no|without|allergic to|free|bina)\s+(?:any\s+)?(?:(?:onions?|pya[zj])(?:\s*(?:,|and|or|aur)\s*|\s+))?(?:garlic|lahsun)\b|\bgarlic[\s-]?free\b/,
+      "garlic",
+    ],
   ];
   for (const [re, name] of allergenPatterns) {
     if (re.test(lower)) extraAllergens.push(name);
   }
 
+  // Check negative/mild spice phrases BEFORE positive high-spice patterns
+  let requestedMaxSpice: number | undefined;
+  let requestedMinSpice: number | undefined;
+  const mildSpiceRe =
+    /\b(?:kam\s+teekha|less\s+spicy|not\s+(?:too\s+|very\s+|extra\s+)?spicy|non[\s-]?spicy|mild|no\s+spice|low\s+spice|light\s+spice)\b/i;
+  const highSpiceRe =
+    /\b(?:extra\s+spicy|bahut\s+teekha|very\s+spicy|super\s+spicy|zyada\s+teekha|high\s+spice)\b/i;
+
+  if (mildSpiceRe.test(lower)) {
+    requestedMaxSpice = 2;
+  } else if (highSpiceRe.test(lower)) {
+    requestedMinSpice = 4;
+  }
+
+  const nextMaxSpice = tightenMaxTotal(prev.max_spice, requestedMaxSpice);
+  let nextMinSpice =
+    prev.min_spice !== undefined && requestedMinSpice !== undefined
+      ? Math.max(prev.min_spice, requestedMinSpice)
+      : (requestedMinSpice ?? prev.min_spice);
+  if (
+    nextMinSpice !== undefined &&
+    nextMaxSpice !== undefined &&
+    nextMinSpice > nextMaxSpice
+  ) {
+    nextMinSpice = Math.min(nextMinSpice, nextMaxSpice);
+  }
+
+  // Extract ETA bounds (e.g. "under 30 min", "under 30-min", "within 25 mins", "30 min ke andar")
+  let requestedMaxEta: number | undefined;
+  const etaRe =
+    /\b(?:under|below|within|at\s+most|less\s+than|max(?:imum)?|in)\s+(\d{1,3})(?:\s*-\s*|\s*)(?:min(?:ute)?s?|mins?|m)\b|\b(\d{1,3})(?:\s*-\s*|\s*)(?:min(?:ute)?s?|mins?|m)\s*ke\s*andar\b/gi;
+  for (const m of lower.matchAll(etaRe)) {
+    const rawNum = m[1] ?? m[2];
+    if (!rawNum) continue;
+    const val = Number.parseInt(rawNum, 10);
+    if (Number.isFinite(val) && val > 0 && val <= 180) {
+      requestedMaxEta =
+        requestedMaxEta === undefined ? val : Math.min(requestedMaxEta, val);
+    }
+  }
+  const nextMaxEta = tightenMaxTotal(prev.max_eta_minutes, requestedMaxEta);
+
+  // Strip matched ETA phrases before matching budget in INR so "under 30 min" never sets max_total=30
+  const lowerForBudget = lower.replace(etaRe, " ");
   let requestedMaxTotal: number | undefined;
   const maxMatch =
     /\b(?:under|below|max(?:imum)?|within|at most|less than|budget(?: of)?)\s*(?:₹|rs\.?|inr)?\s*(\d{2,6})\b/i.exec(
-      lower,
-    ) ?? /\b(\d{2,6})\s*(?:₹|rs\.?|inr)?\s*ke\s*andar\b/i.exec(lower);
+      lowerForBudget,
+    ) ?? /\b(\d{2,6})\s*(?:₹|rs\.?|inr)?\s*ke\s*andar\b/i.exec(lowerForBudget);
   if (maxMatch?.[1]) {
     const val = Number.parseInt(maxMatch[1], 10);
     if (Number.isFinite(val) && val > 0) requestedMaxTotal = val;
@@ -154,5 +229,8 @@ export function extractTightenedState(
     stricter_diet: nextDiet !== profileDiet ? nextDiet : prev.stricter_diet,
     extra_allergens: combinedExtra,
     max_total: tightenMaxTotal(prev.max_total, requestedMaxTotal),
+    ...(nextMinSpice !== undefined ? { min_spice: nextMinSpice } : {}),
+    ...(nextMaxSpice !== undefined ? { max_spice: nextMaxSpice } : {}),
+    ...(nextMaxEta !== undefined ? { max_eta_minutes: nextMaxEta } : {}),
   };
 }

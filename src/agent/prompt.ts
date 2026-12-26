@@ -4,6 +4,9 @@ export interface SessionState {
   extra_allergens: string[];
   stricter_diet?: "veg" | "jain" | "eggetarian" | "nonveg";
   max_total?: number;
+  min_spice?: number;
+  max_spice?: number;
+  max_eta_minutes?: number;
   last_dish_id?: string;
   last_restaurant_id?: string;
   pending_confirmation?: {
@@ -28,10 +31,18 @@ export function buildSystemPrompt(params: {
     params.state.max_total !== undefined
       ? `Hard max_total: ₹${params.state.max_total}.`
       : `Soft budget: ₹${params.profile.defaultBudget}.`;
+  const spicePart =
+    params.state.min_spice !== undefined || params.state.max_spice !== undefined
+      ? ` spice=${params.state.min_spice ?? 0}..${params.state.max_spice ?? 5}.`
+      : "";
+  const etaPart =
+    params.state.max_eta_minutes !== undefined
+      ? ` max_eta=${params.state.max_eta_minutes}m.`
+      : "";
 
   return [
     "You are Twiggy Genie, an Indian food-ordering concierge.",
-    `User: city=${params.profile.city}, diet=${diet}, allergens=${allergens.length ? allergens.join(",") : "none"}. ${maxLine}`,
+    `User: city=${params.profile.city}, diet=${diet}, allergens=${allergens.length ? allergens.join(",") : "none"}. ${maxLine}${spicePart}${etaPart}`,
     params.state.last_dish_id
       ? `Last dish: ${params.state.last_dish_id} @ ${params.state.last_restaurant_id ?? "?"}.`
       : "No last dish.",
@@ -42,7 +53,7 @@ export function buildSystemPrompt(params: {
     "- Constraints only tighten profile rules, never loosen them.",
     "- Ask ONE short question only when nothing is actionable (e.g. 'something nice', or 'make it two' with empty cart).",
     "- Handle English & Hinglish ('kam teekha'=lower spice, '300 ke andar'=max_total 300, 'bina peanut'=no peanut); reply in same language.",
-    "- Browse/list requests: call search_restaurants(limit=4) and summarize briefly (UI renders dish cards).",
+    "- Browse/list: call search_restaurants(limit=4). Budget/multi-dish meal: curate_meal_combo. Blocked/unavailable dish: find_safe_alternatives.",
     "- Order/get/add requests: pick top-rated safe match, call add_to_cart(qty), then preview_order(max_total only if user gave a limit). Never treat soft budget as max_price/max_total — it only warns.",
     "- 'Make it two': add_to_cart on last dish qty=2, then preview_order. 'Less spicy': search same restaurant with lower max_spice.",
     "- Filter by cuisine field (not name). Omit optional args instead of null.",

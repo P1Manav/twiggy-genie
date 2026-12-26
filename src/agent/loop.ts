@@ -3,6 +3,7 @@ import { generateText, stepCountIs, type ModelMessage, type ToolSet } from "ai";
 import {
   addToCart,
   cancelOrder,
+  clearCart,
   createApiToken,
   getProfileByUserId,
   getUsualOrder,
@@ -35,6 +36,8 @@ export const LLM_ALLOWED_TOOLS = new Set([
   "preview_order",
   "track_order",
   "cancel_order",
+  "curate_meal_combo",
+  "find_safe_alternatives",
 ]);
 
 export interface AgentDishCard {
@@ -54,7 +57,18 @@ export interface AgentDishCard {
 }
 
 export interface AgentEvent {
-  type: "text" | "tool" | "dishes" | "status" | "cart" | "preview" | "order" | "meta" | "error" | "done";
+  type:
+    | "text"
+    | "tool"
+    | "dishes"
+    | "combo"
+    | "status"
+    | "cart"
+    | "preview"
+    | "order"
+    | "meta"
+    | "error"
+    | "done";
   data: unknown;
 }
 
@@ -106,11 +120,18 @@ function parseToolResultJson(raw: unknown): Record<string, unknown> | null {
 export async function runDirectConfirmOrAction(params: {
   userId: string;
   sessionId: string;
-  action: "confirm_order" | "acknowledge_high_value" | "track" | "cancel" | "usual";
+  action:
+    | "confirm_order"
+    | "acknowledge_high_value"
+    | "track"
+    | "cancel"
+    | "usual"
+    | "clear_cart";
   confirmationId?: string;
   orderId?: string;
   restaurantQuery?: string;
   maxTotal?: number;
+  state?: SessionState;
   emit: (event: AgentEvent) => void;
 }): Promise<void> {
   const db = getDb();
@@ -165,6 +186,15 @@ export async function runDirectConfirmOrAction(params: {
       params.emit({
         type: "text",
         data: `Order ${cancelled.order_id} has been cancelled.`,
+      });
+    } else if (params.action === "clear_cart") {
+      const cleared = await clearCart(db, params.userId);
+      toolCalls.push({ name: "clear_cart", ok: true });
+      params.emit({ type: "tool", data: { name: "clear_cart", ok: true } });
+      params.emit({ type: "cart", data: cleared });
+      params.emit({
+        type: "text",
+        data: "Your cart has been cleared and any pending confirmation was cancelled.",
       });
     } else if (params.action === "usual") {
       // G2: Preference memory — read past order and RE-CHECK guardrails on every item via addToCart
@@ -242,6 +272,9 @@ export async function runDirectConfirmOrAction(params: {
         completion_tokens: 0,
         latency_ms: Date.now() - startedAt,
         tool_calls: toolCalls,
+        ...(params.action === "clear_cart" && params.state
+          ? { state: { ...params.state, pending_confirmation: null } }
+          : {}),
       },
     });
     params.emit({ type: "done", data: {} });
@@ -328,6 +361,8 @@ export async function runGenieAgentTurn(params: {
             preview_order: "Verifying order preview",
             track_order: "Fetching live order status",
             cancel_order: "Cancelling order",
+            curate_meal_combo: "Curating a safe meal combo",
+            find_safe_alternatives: "Finding safe alternatives",
           };
           params.emit({
             type: "status",
@@ -337,6 +372,7 @@ export async function runGenieAgentTurn(params: {
             input && typeof input === "object"
               ? { ...(input as Record<string, unknown>) }
               : {};
+          const effectiveDiet = nextState.stricter_diet ?? profile.diet;
 
           // Hard gate in code: LLM can NEVER supply acknowledge_high_value=true.
           if (name === "preview_order") {
@@ -348,6 +384,67 @@ export async function runGenieAgentTurn(params: {
                 : undefined,
             );
             if (mergedMax !== undefined) safeInput.max_total = mergedMax;
+          } else if (
+            name === "search_restaurants" ||
+            name === "curate_meal_combo" ||
+            name === "find_safe_alternatives"
+          ) {
+            const mergedEta = tightenMaxTotal(
+              nextState.max_eta_minutes,
+              typeof safeInput.max_eta_minutes === "number"
+                ? safeInput.max_eta_minutes
+                : undefined,
+            );
+            if (mergedEta !== undefined) safeInput.max_eta_minutes = mergedEta;
+
+            const mergedMaxSpice = tightenMaxTotal(
+              nextState.max_spice,
+              typeof safeInput.max_spice === "number"
+                ? safeInput.max_spice
+                : undefined,
+            );
+            if (mergedMaxSpice !== undefined) safeInput.max_spice = mergedMaxSpice;
+
+            if (name === "search_restaurants" || name === "curate_meal_combo") {
+              const rawMinSpice =
+                typeof safeInput.min_spice === "number"
+                  ? safeInput.min_spice
+                  : undefined;
+              let mergedMinSpice =
+                nextState.min_spice !== undefined && rawMinSpice !== undefined
+                  ? Math.max(nextState.min_spice, rawMinSpice)
+                  : (nextState.min_spice ?? rawMinSpice);
+              if (
+                mergedMinSpice !== undefined &&
+                mergedMaxSpice !== undefined &&
+                mergedMinSpice > mergedMaxSpice
+              ) {
+                mergedMinSpice = Math.min(mergedMinSpice, mergedMaxSpice);
+              }
+              if (mergedMinSpice !== undefined) {
+                safeInput.min_spice = mergedMinSpice;
+              }
+            }
+
+            if (
+              name === "search_restaurants" &&
+              (effectiveDiet === "veg" || effectiveDiet === "jain")
+            ) {
+              safeInput.veg_only = true;
+            }
+
+            if (name === "curate_meal_combo") {
+              if (effectiveDiet === "jain") {
+                safeInput.prefer_jain = true;
+              }
+              const mergedBudget = tightenMaxTotal(
+                nextState.max_total,
+                typeof safeInput.budget === "number"
+                  ? safeInput.budget
+                  : undefined,
+              );
+              if (mergedBudget !== undefined) safeInput.budget = mergedBudget;
+            }
           }
 
           if (!origExecute) {
@@ -470,6 +567,114 @@ export async function runGenieAgentTurn(params: {
                     prep_minutes: d.prep_minutes,
                   })),
                 });
+              }
+            } else if (name === "curate_meal_combo") {
+              const r = parsed.restaurant as {
+                id: string;
+                name: string;
+                cuisine: string;
+                rating: number;
+                eta_minutes?: number;
+              } | undefined;
+              const comboItems = Array.isArray(parsed.items)
+                ? (parsed.items as Array<{
+                    dish?: {
+                      id: string;
+                      restaurant_id: string;
+                      name: string;
+                      veg_type: "veg" | "egg" | "nonveg";
+                      jain_friendly: boolean;
+                      spice_level: number;
+                      allergens: string[];
+                      price: number;
+                      prep_minutes: number;
+                    };
+                  }>)
+                : [];
+              if (r && comboItems.length > 0) {
+                params.emit({ type: "combo", data: parsed });
+                const cards: AgentDishCard[] = [];
+                for (const entry of comboItems) {
+                  const d = entry.dish;
+                  if (!d || cards.length >= 6) continue;
+                  cards.push({
+                    id: d.id,
+                    restaurant_id: r.id,
+                    restaurant_name: r.name,
+                    cuisine: r.cuisine,
+                    rating: r.rating,
+                    eta_minutes:
+                      r.eta_minutes ??
+                      (typeof parsed.eta_minutes === "number"
+                        ? parsed.eta_minutes
+                        : undefined),
+                    name: d.name,
+                    veg_type: d.veg_type,
+                    jain_friendly: d.jain_friendly,
+                    spice_level: d.spice_level,
+                    allergens: d.allergens,
+                    price: d.price,
+                    prep_minutes: d.prep_minutes,
+                  });
+                }
+                if (cards.length > 0) {
+                  params.emit({ type: "dishes", data: cards });
+                }
+              }
+            } else if (name === "find_safe_alternatives") {
+              const sameRest = Array.isArray(parsed.same_restaurant)
+                ? (parsed.same_restaurant as Array<{
+                    id: string;
+                    restaurant_id: string;
+                    restaurant_name: string;
+                    cuisine?: string;
+                    rating: number;
+                    eta_minutes?: number;
+                    name: string;
+                    veg_type: "veg" | "egg" | "nonveg";
+                    jain_friendly: boolean;
+                    spice_level: number;
+                    allergens: string[];
+                    price: number;
+                    prep_minutes: number;
+                  }>)
+                : [];
+              const cityWide = Array.isArray(parsed.city_wide)
+                ? (parsed.city_wide as Array<{
+                    id: string;
+                    restaurant_id: string;
+                    restaurant_name: string;
+                    cuisine: string;
+                    rating: number;
+                    eta_minutes?: number;
+                    name: string;
+                    veg_type: "veg" | "egg" | "nonveg";
+                    jain_friendly: boolean;
+                    spice_level: number;
+                    allergens: string[];
+                    price: number;
+                    prep_minutes: number;
+                  }>)
+                : [];
+              const cards: AgentDishCard[] = [...sameRest, ...cityWide]
+                .slice(0, 6)
+                .map((d) => ({
+                  id: d.id,
+                  restaurant_id: d.restaurant_id,
+                  restaurant_name: d.restaurant_name,
+                  cuisine: d.cuisine ?? "Safe alternative",
+                  rating: d.rating,
+                  eta_minutes: d.eta_minutes,
+                  name: d.name,
+                  veg_type: d.veg_type,
+                  jain_friendly: d.jain_friendly,
+                  spice_level: d.spice_level,
+                  allergens: d.allergens,
+                  price: d.price,
+                  prep_minutes: d.prep_minutes,
+                }));
+              if (cards.length > 0) {
+                params.emit({ type: "dishes", data: cards });
               }
             } else if (name === "add_to_cart") {
               if (typeof safeInput.dish_id === "string") {
