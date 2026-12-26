@@ -32,6 +32,8 @@ interface CartBillPanelProps {
   onUpdateItem: (dishId: string, quantity: number) => void;
   onManualPreview: () => void;
   onCancelOrder: (orderId: string) => Promise<void> | void;
+  onAdvanceOrder?: (orderId: string) => Promise<void> | void;
+  advancingOrder?: boolean;
   onCopyMcpUrl: () => void;
   mobilePreviewSlot?: React.ReactNode;
   conflictSlot?: React.ReactNode;
@@ -62,6 +64,8 @@ export const CartBillPanel = memo(function CartBillPanel({
   onUpdateItem,
   onManualPreview,
   onCancelOrder,
+  onAdvanceOrder,
+  advancingOrder = false,
   onCopyMcpUrl,
   mobilePreviewSlot,
   conflictSlot,
@@ -428,6 +432,12 @@ export const CartBillPanel = memo(function CartBillPanel({
               timeline={activeOrder.timeline}
               cancelling={busy}
               onCancel={() => onCancelOrder(activeOrder.order_id)}
+              advancing={advancingOrder}
+              onAdvance={
+                onAdvanceOrder
+                  ? () => onAdvanceOrder(activeOrder.order_id)
+                  : undefined
+              }
             />
           ) : (
             <div className="recessed-well rounded-2xl p-6 text-center text-[14px] text-fg-muted">

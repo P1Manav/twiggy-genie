@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState } from "react";
-import { AlertTriangle, ChevronDown, Clock, RotateCcw, ShoppingBag, Users, Wrench } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Clock, Columns3, RotateCcw, ShoppingBag, Users, Wrench } from "lucide-react";
 import { DishCard, StatusPill, VegMark, type DishCardData } from "../MenuPrimitives";
 import { FormattedText } from "./FormattedText";
 import type { ChatMessage, ComboResultData } from "./types";
@@ -15,6 +15,7 @@ interface ChatMessageBubbleProps {
   onRetry: (prompt: string) => void;
   onAddDish: (dish: DishCardData) => boolean | void | Promise<boolean | void>;
   onAddCombo?: (combo: ComboResultData, replaceCart?: boolean) => void | Promise<void>;
+  onCompareDishes?: (dishIds: string[]) => void;
 }
 
 export const ChatMessageBubble = memo(function ChatMessageBubble({
@@ -26,8 +27,20 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
   onRetry,
   onAddDish,
   onAddCombo,
+  onCompareDishes,
 }: ChatMessageBubbleProps) {
   const [addingCombo, setAddingCombo] = useState(false);
+  const [selectedDishIds, setSelectedDishIds] = useState<string[]>([]);
+
+  function toggleCompareDish(dishId: string) {
+    setSelectedDishIds((prev) => {
+      if (prev.includes(dishId)) {
+        return prev.filter((id) => id !== dishId);
+      }
+      if (prev.length >= 4) return prev;
+      return [...prev, dishId];
+    });
+  }
 
   async function handleComboClick(combo: ComboResultData) {
     if (!onAddCombo || busy || addingCombo) return;
@@ -168,16 +181,80 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
           ) : null}
 
           {message.dishes && message.dishes.length > 0 ? (
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              {message.dishes.map((d) => (
-                <DishCard
-                  key={d.id}
-                  dish={d}
-                  busy={busy}
-                  inCartQty={cartQuantities?.[d.id]}
-                  onAdd={onAddDish}
-                />
-              ))}
+            <div className="space-y-3">
+              {message.dishes.length >= 2 && onCompareDishes ? (
+                <div className="recessed-well flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12px]">
+                  <span className="font-mono text-fg-secondary tabular-nums">
+                    {selectedDishIds.length === 0
+                      ? "Select 2–4 dishes to compare"
+                      : `${selectedDishIds.length} of 4 selected`}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {selectedDishIds.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDishIds([])}
+                        className="rounded-lg px-2 py-1 text-[11px] font-medium text-fg-muted hover:text-fg"
+                      >
+                        Clear
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={selectedDishIds.length < 2}
+                      onClick={() => onCompareDishes(selectedDishIds)}
+                      className="glass-card inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold text-saffron transition-colors hover:border-saffron/45 disabled:opacity-45"
+                    >
+                      <Columns3 className="h-3.5 w-3.5" strokeWidth={1.9} />
+                      <span>Compare selected ({selectedDishIds.length})</span>
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                {message.dishes.map((d) => {
+                  const isSelected = selectedDishIds.includes(d.id);
+                  const maxReached = selectedDishIds.length >= 4 && !isSelected;
+                  return (
+                    <div key={d.id} className="space-y-1.5">
+                      {message.dishes!.length >= 2 && onCompareDishes ? (
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={isSelected}
+                            disabled={maxReached}
+                            onClick={() => toggleCompareDish(d.id)}
+                            className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 font-mono text-[11px] font-semibold transition-colors disabled:opacity-40 ${
+                              isSelected
+                                ? "border-saffron/60 bg-saffron-soft text-saffron"
+                                : "border-border bg-bg-deep/70 text-fg-muted hover:border-border-strong hover:text-fg"
+                            }`}
+                          >
+                            <span
+                              className={`inline-flex h-3.5 w-3.5 items-center justify-center rounded border ${
+                                isSelected
+                                  ? "border-saffron bg-saffron text-chalk-ink"
+                                  : "border-border-strong"
+                              }`}
+                            >
+                              {isSelected ? <Check className="h-2.5 w-2.5" strokeWidth={2.5} /> : null}
+                            </span>
+                            <span>{isSelected ? "Selected" : "Compare"}</span>
+                          </button>
+                        </div>
+                      ) : null}
+                      <DishCard
+                        dish={d}
+                        busy={busy}
+                        inCartQty={cartQuantities?.[d.id]}
+                        onAdd={onAddDish}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           ) : null}
 

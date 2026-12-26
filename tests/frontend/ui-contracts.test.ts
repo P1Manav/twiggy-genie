@@ -63,6 +63,7 @@ vi.mock("next/image", () => ({
 
 import { AppHeader } from "@/components/AppHeader";
 import { GenieApp } from "@/components/GenieApp";
+import { McpPlayground } from "@/components/McpPlayground";
 import {
   LandingShowcase,
   SANDBOX_DISHES,
@@ -85,6 +86,7 @@ import { CockpitSidebar } from "@/components/concierge/CockpitSidebar";
 import { CommandPalette } from "@/components/concierge/CommandPalette";
 import { ComposerBar } from "@/components/concierge/ComposerBar";
 import { ConfirmationTicket } from "@/components/concierge/ConfirmationTicket";
+import { DishCompareModal } from "@/components/concierge/DishCompareModal";
 import { MealComboModal } from "@/components/concierge/MealComboModal";
 import { MenuExplorerModal } from "@/components/concierge/MenuExplorerModal";
 import { TelemetryDrawer } from "@/components/concierge/TelemetryDrawer";
@@ -100,6 +102,7 @@ import {
   type SessionState,
 } from "@/components/concierge/types";
 import LoginPage from "@/app/login/page";
+import McpPlaygroundPage from "@/app/mcp-playground/page";
 import OrdersPage from "@/app/orders/page";
 import SettingsPage from "@/app/settings/page";
 
@@ -1157,5 +1160,180 @@ describe("AppHeader, page shells, and concierge subcomponents SSR contracts", ()
     assertCleanMarkup(pulseSidebarHtml);
     expect(pulseSidebarHtml).toContain("City pulse · Bengaluru");
     expect(pulseSidebarHtml).toContain("14 open kitchens · 112 safe dishes · 18m fastest");
+  });
+
+  it("renders Milestone 4 AppHeader MCP Lab link, McpPlayground, DishCompareModal, ChatMessageBubble compare, and RouteTracker onAdvance", () => {
+    for (const activePath of ["/", "/orders", "/mcp-playground", "/settings"]) {
+      mockState.pathname = activePath;
+      const headerHtml = renderHtml(
+        React.createElement(AppHeader, {
+          authed: true,
+          profileSummary: "Bengaluru, veg, ₹500",
+        }),
+      );
+      assertCleanMarkup(headerHtml);
+      expect(headerHtml).toContain('href="/mcp-playground"');
+      expect(headerHtml).toContain("MCP Lab");
+      expect(headerHtml).toContain('aria-current="page"');
+    }
+
+    mockState.pathname = "/mcp-playground";
+    const playgroundHtml = renderHtml(React.createElement(McpPlayground));
+    assertCleanMarkup(playgroundHtml);
+    expect(playgroundHtml).toContain('<main id="main-content"');
+    expect(countOccurrences(playgroundHtml, "<h1")).toBe(1);
+    expect(playgroundHtml).toContain("Live MCP Lab");
+    expect(playgroundHtml).toContain("Generate 1-hour session token");
+    expect(playgroundHtml).toContain("Closed kitchen (R013)");
+    expect(playgroundHtml).toContain("Untagged fish (D0352)");
+    expect(playgroundHtml).toContain("Injection kitchen (R023)");
+    expect(playgroundHtml).toContain("High-value preview gate");
+    expect(playgroundHtml).toContain("JSON-RPC 2.0 request builder");
+
+    const playgroundPageHtml = renderHtml(React.createElement(McpPlaygroundPage));
+    assertCleanMarkup(playgroundPageHtml);
+    expect(playgroundPageHtml).toContain("Live MCP Lab");
+
+    expect(
+      renderHtml(
+        React.createElement(DishCompareModal, {
+          open: false,
+          dishIds: ["D0051", "D0052"],
+          onClose: vi.fn(),
+        }),
+      ),
+    ).toBe("");
+
+    const compareHtml = renderHtml(
+      React.createElement(DishCompareModal, {
+        open: true,
+        dishIds: ["D0051", "D0052"],
+        onClose: vi.fn(),
+        onAddDish: vi.fn(),
+      }),
+    );
+    assertCleanMarkup(compareHtml);
+    expect(compareHtml).toContain('role="dialog"');
+    expect(compareHtml).toContain('aria-modal="true"');
+    expect(compareHtml).toContain("Side-by-side dish comparison");
+    expect(compareHtml).toContain('aria-label="Comparing selected dishes"');
+
+    const secondDish: DishCardData = {
+      ...SAMPLE_DISH,
+      id: "D0052",
+      name: "Veg Fried Rice",
+      price: 151,
+      spice_level: 1,
+      allergens: ["soy"],
+    };
+    const compareBubbleHtml = renderHtml(
+      React.createElement(ChatMessageBubble, {
+        message: {
+          id: "m-compare",
+          role: "assistant",
+          content: "Compare these two options.",
+          dishes: [SAMPLE_DISH, secondDish],
+        },
+        isStreaming: false,
+        statusLine: null,
+        busy: false,
+        onRetry: vi.fn(),
+        onAddDish: vi.fn(),
+        onCompareDishes: vi.fn(),
+      }),
+    );
+    assertCleanMarkup(compareBubbleHtml);
+    expect(compareBubbleHtml).toContain("Select 2–4 dishes to compare");
+    expect(compareBubbleHtml).toContain("Compare selected (0)");
+    expect(compareBubbleHtml).toContain('role="checkbox"');
+
+    for (const activeStatus of ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY"]) {
+      const advanceHtml = renderHtml(
+        React.createElement(RouteTracker, {
+          status: activeStatus,
+          etaMinutes: 20,
+          restaurantName: "Wok Express",
+          orderId: "ORD-ADV-1",
+          total: 462,
+          onAdvance: vi.fn(),
+          onCancel: vi.fn(),
+        }),
+      );
+      assertCleanMarkup(advanceHtml);
+      expect(advanceHtml).toContain("Advance demo stage");
+    }
+
+    for (const terminalStatus of ["DELIVERED", "CANCELLED"]) {
+      const terminalHtml = renderHtml(
+        React.createElement(RouteTracker, {
+          status: terminalStatus,
+          etaMinutes: 0,
+          restaurantName: "Wok Express",
+          orderId: "ORD-ADV-2",
+          total: 462,
+          onAdvance: vi.fn(),
+          onCancel: vi.fn(),
+        }),
+      );
+      expect(terminalHtml).not.toContain("Advance demo stage");
+    }
+
+    const advancingHtml = renderHtml(
+      React.createElement(RouteTracker, {
+        status: "PREPARING",
+        etaMinutes: 15,
+        restaurantName: "Wok Express",
+        orderId: "ORD-ADV-3",
+        total: 462,
+        onAdvance: vi.fn(),
+        advancing: true,
+      }),
+    );
+    expect(advancingHtml).toMatch(/disabled(?:="")?[^>]*>[\s\S]*?Advancing\.\.\./);
+
+    const root = process.cwd();
+    const mcpPlaygroundSrc = fs.readFileSync(
+      path.join(root, "src/components/McpPlayground.tsx"),
+      "utf8",
+    );
+    expect(mcpPlaygroundSrc).toContain('"/api/mcp/manifest"');
+    expect(mcpPlaygroundSrc).toContain('"/api/profile"');
+    expect(mcpPlaygroundSrc).toContain('"/api/tokens"');
+    expect(mcpPlaygroundSrc).toContain('"/mcp"');
+    expect(mcpPlaygroundSrc).toContain("Mcp-Session-Id");
+    expect(mcpPlaygroundSrc).toContain("text/event-stream");
+    expect(mcpPlaygroundSrc).toContain("Revoke & clear");
+    expect(mcpPlaygroundSrc).not.toContain("localStorage");
+    expect(mcpPlaygroundSrc).not.toContain("sessionStorage");
+
+    const compareModalSrc = fs.readFileSync(
+      path.join(root, "src/components/concierge/DishCompareModal.tsx"),
+      "utf8",
+    );
+    expect(compareModalSrc).toContain('"/api/discover/compare"');
+
+    const settingsSrc = fs.readFileSync(
+      path.join(root, "src/app/settings/page.tsx"),
+      "utf8",
+    );
+    expect(settingsSrc).toContain('"/api/discover/safety-preview"');
+    expect(settingsSrc).toContain("What-if dietary impact simulator");
+    expect(settingsSrc).toContain("cart_conflicts");
+
+    const ordersSrc = fs.readFileSync(
+      path.join(root, "src/app/orders/page.tsx"),
+      "utf8",
+    );
+    expect(ordersSrc).toContain("/advance");
+    expect(ordersSrc).toContain("Download .json");
+
+    const genieSrc = fs.readFileSync(
+      path.join(root, "src/components/GenieApp.tsx"),
+      "utf8",
+    );
+    expect(genieSrc).toContain("useSyncExternalStore");
+    expect(genieSrc).toContain("<DishCompareModal");
+    expect(genieSrc).toContain("/advance");
+    expect(genieSrc).toContain("onAdvanceOrder={handleAdvanceOrder}");
   });
 });

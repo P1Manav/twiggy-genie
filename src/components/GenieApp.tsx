@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -16,6 +16,7 @@ import { CockpitSidebar } from "./concierge/CockpitSidebar";
 import { CommandPalette } from "./concierge/CommandPalette";
 import { ComposerBar } from "./concierge/ComposerBar";
 import { ConfirmationTicket } from "./concierge/ConfirmationTicket";
+import { DishCompareModal } from "./concierge/DishCompareModal";
 import { MealComboModal } from "./concierge/MealComboModal";
 import { MenuExplorerModal } from "./concierge/MenuExplorerModal";
 import { TelemetryDrawer } from "./concierge/TelemetryDrawer";
@@ -49,7 +50,8 @@ function makeId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-const MCP_URL = "https://twiggy-genie-psi-gray.vercel.app/mcp";
+const DEFAULT_MCP_ORIGIN = "https://twiggy-genie-psi-gray.vercel.app";
+const emptySubscribe = () => () => {};
 const SESSION_STORAGE_KEY = "twiggy_genie_session_v1";
 
 interface StoredGenieSession {
@@ -153,6 +155,17 @@ export function GenieApp() {
   const [comboOpen, setComboOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [telemetryOpen, setTelemetryOpen] = useState(false);
+  const [compareDishIds, setCompareDishIds] = useState<string[] | null>(null);
+  const [advancingOrder, setAdvancingOrder] = useState(false);
+  const mcpOrigin = useSyncExternalStore(
+    emptySubscribe,
+    () =>
+      typeof window !== "undefined" && window.location?.origin
+        ? window.location.origin
+        : DEFAULT_MCP_ORIGIN,
+    () => DEFAULT_MCP_ORIGIN,
+  );
+  const mcpUrl = `${mcpOrigin}/mcp`;
   const [pendingSwitch, setPendingSwitch] = useState<{
     dish: DishCardData;
     currentRestaurant: string;
@@ -996,6 +1009,12 @@ export function GenieApp() {
   const closePalette = useCallback(() => setPaletteOpen(false), []);
   const openTelemetry = useCallback(() => setTelemetryOpen(true), []);
   const closeTelemetry = useCallback(() => setTelemetryOpen(false), []);
+  const handleCompareDishes = useCallback((dishIds: string[]) => {
+    if (dishIds.length >= 2) {
+      setCompareDishIds(dishIds.slice(0, 4));
+    }
+  }, []);
+  const closeCompareModal = useCallback(() => setCompareDishIds(null), []);
   const handlePaletteNavigate = useCallback(
     (href: string) => {
       router.push(href);
@@ -1031,10 +1050,43 @@ export function GenieApp() {
     [streamChat],
   );
 
+  const handleAdvanceOrder = useCallback(async (orderId: string) => {
+    setCartError(null);
+    setAdvancingOrder(true);
+    try {
+      const res = await fetch(
+        `/api/orders/${encodeURIComponent(orderId)}/advance`,
+        { method: "POST" },
+      );
+      if (res.status === 401) {
+        clearStoredSession();
+        setAuthed(false);
+        return;
+      }
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        setCartError(err?.error?.message ?? "Could not advance order stage.");
+        return;
+      }
+      const updated = (await res.json()) as ActiveOrder;
+      if (mountedRef.current) {
+        setActiveOrder(updated);
+      }
+    } catch {
+      if (mountedRef.current) {
+        setCartError("Network error while advancing order stage.");
+      }
+    } finally {
+      if (mountedRef.current) {
+        setAdvancingOrder(false);
+      }
+    }
+  }, []);
+
   const copyMcpUrl = useCallback(async () => {
     if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) return;
     try {
-      await navigator.clipboard.writeText(MCP_URL);
+      await navigator.clipboard.writeText(mcpUrl);
       if (!mountedRef.current) return;
       setCopiedMcp(true);
       if (mcpTimerRef.current) clearTimeout(mcpTimerRef.current);
@@ -1044,7 +1096,7 @@ export function GenieApp() {
     } catch {
       // Clipboard unavailable or denied; fail quietly.
     }
-  }, []);
+  }, [mcpUrl]);
 
   const handleMobileSwitch = useCallback((view: "chat" | "bill" | "track" | "rules") => {
     setMobileView(view);
@@ -1176,7 +1228,7 @@ export function GenieApp() {
           </button>
         </div>
         <code className="recessed-well block break-all rounded-xl p-2.5 font-mono text-[11px] text-fg">
-          {MCP_URL}
+          {mcpUrl}
         </code>
         <p className="text-[12px] leading-relaxed text-fg-secondary">
           Create a bearer token in{" "}
@@ -1187,7 +1239,7 @@ export function GenieApp() {
         </p>
       </div>
     ),
-    [copiedMcp, copyMcpUrl],
+    [copiedMcp, copyMcpUrl, mcpUrl],
   );
 
   if (authed === false) {
@@ -1408,6 +1460,7 @@ export function GenieApp() {
                   onRetry={handleSendPrompt}
                   onAddDish={handleAddDish}
                   onAddCombo={handleAddCombo}
+                  onCompareDishes={handleCompareDishes}
                 />
               ))}
 
@@ -1433,6 +1486,8 @@ export function GenieApp() {
                   timeline={activeOrder.timeline}
                   cancelling={busy}
                   onCancel={() => handleCancelOrder(activeOrder.order_id)}
+                  advancing={advancingOrder}
+                  onAdvance={() => handleAdvanceOrder(activeOrder.order_id)}
                 />
               )}
 
@@ -1491,11 +1546,13 @@ export function GenieApp() {
           busy={busy}
           activeOrder={activeOrder}
           copiedMcp={copiedMcp}
-          mcpUrl={MCP_URL}
+          mcpUrl={mcpUrl}
           onRefreshCart={refreshCart}
           onUpdateItem={updateCartItem}
           onManualPreview={manualPreview}
           onCancelOrder={handleCancelOrder}
+          onAdvanceOrder={handleAdvanceOrder}
+          advancingOrder={advancingOrder}
           onCopyMcpUrl={copyMcpUrl}
           defaultBudget={defaultBudget}
           maxTotal={agentState.max_total}
@@ -1557,6 +1614,15 @@ export function GenieApp() {
       />
 
       <TelemetryDrawer open={telemetryOpen} onClose={closeTelemetry} />
+
+      <DishCompareModal
+        open={compareDishIds !== null}
+        dishIds={compareDishIds ?? []}
+        onClose={closeCompareModal}
+        onAddDish={handleAddDish}
+        cartQuantities={cartQuantities}
+        busy={busy}
+      />
     </div>
   );
 }

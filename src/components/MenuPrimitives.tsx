@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Check, Clock, MapPin, Plus, Star } from "lucide-react";
+import { AlertCircle, Check, Clock, FastForward, MapPin, Plus, Star } from "lucide-react";
 
 export interface DishCardData {
   id: string;
@@ -258,6 +258,8 @@ export function RouteTracker({
   timeline,
   onCancel,
   cancelling = false,
+  onAdvance,
+  advancing = false,
 }: {
   status: string;
   etaMinutes: number;
@@ -267,6 +269,8 @@ export function RouteTracker({
   timeline?: Array<{ to: string; at: string }>;
   onCancel?: () => void | Promise<void>;
   cancelling?: boolean;
+  onAdvance?: () => void | Promise<void>;
+  advancing?: boolean;
 }) {
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [prevOrderId, setPrevOrderId] = useState(orderId);
@@ -283,6 +287,8 @@ export function RouteTracker({
   const progressPct = idx < 0 ? 0 : Math.round((idx / (ROUTE_STAGES.length - 1)) * 100);
   const cancelled = status === "CANCELLED";
   const canCancel = Boolean(onCancel) && (status === "PLACED" || status === "ACCEPTED");
+  const canAdvance =
+    Boolean(onAdvance) && status !== "DELIVERED" && status !== "CANCELLED";
   const statusLabel = status.replaceAll("_", " ");
 
   if (orderId !== prevOrderId) {
@@ -403,36 +409,51 @@ export function RouteTracker({
             ? `Updated ${new Date(timeline[timeline.length - 1]!.at).toLocaleTimeString()}`
             : "Live tracking connected"}
         </span>
-        {canCancel && (
-          confirmingCancel ? (
-            <div className="flex items-center gap-2">
+        {(canAdvance || canCancel) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {canAdvance && (
               <button
                 type="button"
-                disabled={cancelling}
-                onClick={() => void handleConfirmCancel()}
-                className="h-9 rounded-lg border border-danger/50 bg-danger px-3 text-[12px] font-semibold text-white transition-colors hover:bg-danger/90 disabled:opacity-60"
+                disabled={advancing || cancelling}
+                onClick={() => void onAdvance?.()}
+                className="glass-card inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold text-saffron transition-colors hover:border-saffron/45 disabled:opacity-50"
               >
-                {cancelling ? "Cancelling..." : "Confirm cancel"}
+                <FastForward className="h-3.5 w-3.5" strokeWidth={2} />
+                <span>{advancing ? "Advancing..." : "Advance demo stage"}</span>
               </button>
-              <button
-                type="button"
-                disabled={cancelling}
-                onClick={() => setConfirmingCancel(false)}
-                className="h-9 rounded-lg border border-border px-3 text-[12px] font-medium text-fg-secondary transition-colors hover:border-border-strong hover:text-fg disabled:opacity-50"
-              >
-                Keep
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              disabled={cancelling}
-              onClick={() => setConfirmingCancel(true)}
-              className="min-h-9 rounded-md px-2 py-1 font-semibold text-danger transition-colors hover:underline disabled:opacity-50"
-            >
-              Cancel order
-            </button>
-          )
+            )}
+            {canCancel && (
+              confirmingCancel ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={cancelling}
+                    onClick={() => void handleConfirmCancel()}
+                    className="h-9 rounded-lg border border-danger/50 bg-danger px-3 text-[12px] font-semibold text-white transition-colors hover:bg-danger/90 disabled:opacity-60"
+                  >
+                    {cancelling ? "Cancelling..." : "Confirm cancel"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cancelling}
+                    onClick={() => setConfirmingCancel(false)}
+                    className="h-9 rounded-lg border border-border px-3 text-[12px] font-medium text-fg-secondary transition-colors hover:border-border-strong hover:text-fg disabled:opacity-50"
+                  >
+                    Keep
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={cancelling}
+                  onClick={() => setConfirmingCancel(true)}
+                  className="min-h-9 rounded-md px-2 py-1 font-semibold text-danger transition-colors hover:underline disabled:opacity-50"
+                >
+                  Cancel order
+                </button>
+              )
+            )}
+          </div>
         )}
       </div>
     </div>

@@ -107,11 +107,14 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [advancingId, setAdvancingId] = useState<string | null>(null);
   const [filter, setFilter] = useState<StatusFilter>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [copiedOrderId, setCopiedOrderId] = useState(false);
   const [copiedReceipt, setCopiedReceipt] = useState(false);
-  const [receiptActionBusy, setReceiptActionBusy] = useState<"copy" | "download" | null>(null);
+  const [receiptActionBusy, setReceiptActionBusy] = useState<
+    "copy" | "download" | "download-json" | null
+  >(null);
   const [receiptNotice, setReceiptNotice] = useState<string | null>(null);
   const [reorderingId, setReorderingId] = useState<string | null>(null);
   const [reorderConflictId, setReorderConflictId] = useState<string | null>(null);
@@ -340,6 +343,47 @@ export default function OrdersPage() {
     }
   }
 
+  async function advanceStage(orderId: string) {
+    if (advancingId) return;
+    setAdvancingId(orderId);
+    setError(null);
+    try {
+      const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/advance`, {
+        method: "POST",
+      });
+      const body = await res.json().catch(() => null);
+      if (!mountedRef.current) return;
+      if (!res.ok) {
+        setError(body?.error?.message ?? "Could not advance demo order stage.");
+        return;
+      }
+      const nextStatus = String(body.status ?? "");
+      const nextTimeline = Array.isArray(body.timeline)
+        ? (body.timeline as TimelineEvent[])
+        : [];
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.order_id === orderId ? { ...o, status: nextStatus } : o,
+        ),
+      );
+      setLiveStream({
+        orderId,
+        status: nextStatus,
+        timeline: nextTimeline,
+      });
+      setDetailTimeline({
+        orderId,
+        timeline: nextTimeline,
+      });
+    } catch {
+      if (mountedRef.current) {
+        setError("Network error while advancing order stage.");
+      }
+    } finally {
+      if (mountedRef.current) setAdvancingId(null);
+    }
+  }
+
   async function handleReorder(orderId: string, replaceCart = false) {
     if (reorderingId) return;
     setReorderingId(orderId);
@@ -433,6 +477,43 @@ export default function OrdersPage() {
     } catch {
       if (mountedRef.current) {
         setReceiptNotice("Could not download receipt.");
+      }
+    } finally {
+      if (mountedRef.current) setReceiptActionBusy(null);
+    }
+  }
+
+  async function downloadReceiptJson(orderId: string) {
+    if (receiptActionBusy) return;
+    setReceiptActionBusy("download-json");
+    setReceiptNotice(null);
+    try {
+      const res = await fetch(
+        `/api/orders/${encodeURIComponent(orderId)}/receipt`,
+      );
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body) {
+        if (mountedRef.current) {
+          setReceiptNotice(body?.error?.message ?? "Could not export JSON receipt.");
+        }
+        return;
+      }
+      if (!mountedRef.current) return;
+      const safeId = orderId.replace(/[^a-zA-Z0-9_-]/g, "");
+      const blob = new Blob([JSON.stringify(body, null, 2)], {
+        type: "application/json;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `twiggy-receipt-${safeId}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      if (mountedRef.current) {
+        setReceiptNotice("Could not download JSON receipt.");
       }
     } finally {
       if (mountedRef.current) setReceiptActionBusy(null);
@@ -894,6 +975,8 @@ export default function OrdersPage() {
                       timeline={activeTimeline}
                       cancelling={cancellingId === selected.order_id}
                       onCancel={() => cancel(selected.order_id)}
+                      advancing={advancingId === selected.order_id}
+                      onAdvance={() => advanceStage(selected.order_id)}
                     />
 
                     <section className="glass-panel rounded-2xl p-5">
@@ -998,6 +1081,15 @@ export default function OrdersPage() {
                           >
                             <Download className="h-3 w-3" strokeWidth={1.8} />
                             <span>Download .md</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={Boolean(receiptActionBusy)}
+                            onClick={() => void downloadReceiptJson(selected.order_id)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#1a110d]/15 bg-white/70 px-2.5 py-1 font-mono text-[11px] font-semibold text-[#4c3c31] transition-colors hover:bg-white disabled:opacity-50"
+                          >
+                            <Download className="h-3 w-3" strokeWidth={1.8} />
+                            <span>Download .json</span>
                           </button>
                           <button
                             type="button"

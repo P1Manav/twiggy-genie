@@ -11,6 +11,7 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  Terminal,
 } from "lucide-react";
 
 interface AppHeaderProps {
@@ -56,6 +57,7 @@ export function BrandMark() {
 const NAV_ITEMS = [
   { href: "/", label: "Concierge", icon: MessageSquare },
   { href: "/orders", label: "Orders", icon: Receipt },
+  { href: "/mcp-playground", label: "MCP Lab", icon: Terminal },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -217,6 +219,7 @@ export function AppHeader({
             className="flex items-center gap-1.5 border-t border-border/40 py-2 sm:hidden"
             aria-hidden="true"
           >
+            <div className="h-[38px] flex-1 rounded-lg bg-surface/40" />
             <div className="h-[38px] flex-1 rounded-lg bg-surface/40" />
             <div className="h-[38px] flex-1 rounded-lg bg-surface/40" />
             <div className="h-[38px] flex-1 rounded-lg bg-surface/40" />

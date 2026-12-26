@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertTriangle, Check, Copy, KeyRound, LogOut, Terminal, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, Copy, KeyRound, LogOut, ShieldCheck, Terminal, Trash2, X } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { StatusPill } from "@/components/MenuPrimitives";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -92,6 +92,43 @@ interface TokenRow {
   created_at: string;
 }
 
+interface DietaryImpactSnapshot {
+  city: string;
+  diet: string;
+  allergens: string[];
+  open_restaurants: number;
+  closed_restaurants: number;
+  total_dishes: number;
+  safe_dishes: number;
+  blocked_by_diet: number;
+  blocked_by_allergen: number;
+  cuisines: number;
+}
+
+interface DietaryImpactPreview {
+  current: DietaryImpactSnapshot;
+  projected: DietaryImpactSnapshot;
+  delta: {
+    open_restaurants: number;
+    safe_dishes: number;
+    blocked_by_diet: number;
+    blocked_by_allergen: number;
+    cuisines: number;
+  };
+  cart_conflicts: Array<{
+    dish_id: string;
+    dish_name: string;
+    restaurant_name: string;
+    reason: string;
+  }>;
+  warnings: string[];
+}
+
+function formatDelta(n: number): string {
+  if (n > 0) return `+${n}`;
+  return String(n);
+}
+
 function formatShortDate(iso: string | null): string | null {
   if (!iso) return null;
   const date = new Date(iso);
@@ -128,6 +165,9 @@ export default function SettingsPage() {
   const [creatingToken, setCreatingToken] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [customAllergen, setCustomAllergen] = useState("");
+  const [safetyPreview, setSafetyPreview] = useState<DietaryImpactPreview | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
 
   const mountedRef = useRef(true);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -196,6 +236,70 @@ export default function SettingsPage() {
       active = false;
     };
   }, [fetchSettingsData, applySettingsData]);
+
+  const candidateCity = profile?.city ?? null;
+  const candidateDiet = profile?.diet ?? null;
+  const candidateAllergensKey = useMemo(
+    () => (profile ? profile.allergens.join("\u0000") : ""),
+    [profile],
+  );
+  const savedSnapshotKey = savedSnapshot
+    ? `${savedSnapshot.city}|${savedSnapshot.diet}|${savedSnapshot.allergens.join(",")}`
+    : "";
+
+  useEffect(() => {
+    if (authed !== true || !candidateCity || !candidateDiet) return;
+    const candidateAllergens = candidateAllergensKey
+      ? candidateAllergensKey.split("\u0000")
+      : [];
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void (async () => {
+        setPreviewLoading(true);
+        setPreviewError(null);
+        try {
+          const res = await fetch("/api/discover/safety-preview", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              city: candidateCity,
+              diet: candidateDiet,
+              allergens: candidateAllergens,
+            }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => null);
+            throw new Error(
+              err?.error?.message ?? "Could not calculate dietary impact.",
+            );
+          }
+          const data = (await res.json()) as DietaryImpactPreview;
+          if (!controller.signal.aborted && mountedRef.current) {
+            setSafetyPreview(data);
+          }
+        } catch (err) {
+          if ((err as Error)?.name === "AbortError") return;
+          if (!controller.signal.aborted && mountedRef.current) {
+            setPreviewError(
+              err instanceof Error
+                ? err.message
+                : "Could not calculate dietary impact.",
+            );
+          }
+        } finally {
+          if (!controller.signal.aborted && mountedRef.current) {
+            setPreviewLoading(false);
+          }
+        }
+      })();
+    }, 220);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [authed, candidateCity, candidateDiet, candidateAllergensKey, savedSnapshotKey]);
 
   const dirty = useMemo(() => {
     if (!profile || !savedSnapshot) return false;
@@ -633,6 +737,135 @@ export default function SettingsPage() {
                       Add
                     </button>
                   </div>
+                </div>
+
+                <div className="recessed-well space-y-3 rounded-2xl p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-fg">
+                      <ShieldCheck className="h-4 w-4 text-ok" strokeWidth={1.9} />
+                      What-if dietary impact simulator
+                    </span>
+                    <span className="font-mono text-[11px] text-fg-muted">
+                      {previewLoading
+                        ? "Calculating..."
+                        : safetyPreview
+                          ? `${safetyPreview.projected.city} · ${safetyPreview.projected.diet}`
+                          : "Live preview"}
+                    </span>
+                  </div>
+
+                  {previewError ? (
+                    <p className="text-[12px] text-danger">{previewError}</p>
+                  ) : safetyPreview ? (
+                    <>
+                      <div className="grid grid-cols-3 gap-2.5">
+                        <div className="rounded-xl border border-border bg-surface/75 p-3">
+                          <p className="text-[11px] text-fg-muted">Safe dishes</p>
+                          <div className="mt-1 flex items-baseline gap-1.5 font-mono tabular-nums">
+                            <span className="text-[18px] font-semibold text-fg">
+                              {safetyPreview.projected.safe_dishes}
+                            </span>
+                            <span
+                              className={`text-[11px] font-semibold ${
+                                safetyPreview.delta.safe_dishes > 0
+                                  ? "text-ok"
+                                  : safetyPreview.delta.safe_dishes < 0
+                                    ? "text-warn"
+                                    : "text-fg-muted"
+                              }`}
+                            >
+                              ({formatDelta(safetyPreview.delta.safe_dishes)})
+                            </span>
+                          </div>
+                          <p className="mt-0.5 font-mono text-[10px] text-fg-muted tabular-nums">
+                            Now {safetyPreview.current.safe_dishes} of{" "}
+                            {safetyPreview.projected.total_dishes}
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl border border-border bg-surface/75 p-3">
+                          <p className="text-[11px] text-fg-muted">Open kitchens</p>
+                          <div className="mt-1 flex items-baseline gap-1.5 font-mono tabular-nums">
+                            <span className="text-[18px] font-semibold text-fg">
+                              {safetyPreview.projected.open_restaurants}
+                            </span>
+                            <span
+                              className={`text-[11px] font-semibold ${
+                                safetyPreview.delta.open_restaurants > 0
+                                  ? "text-ok"
+                                  : safetyPreview.delta.open_restaurants < 0
+                                    ? "text-warn"
+                                    : "text-fg-muted"
+                              }`}
+                            >
+                              ({formatDelta(safetyPreview.delta.open_restaurants)})
+                            </span>
+                          </div>
+                          <p className="mt-0.5 font-mono text-[10px] text-fg-muted tabular-nums">
+                            Now {safetyPreview.current.open_restaurants} open
+                          </p>
+                        </div>
+
+                        <div className="rounded-xl border border-border bg-surface/75 p-3">
+                          <p className="text-[11px] text-fg-muted">Safe cuisines</p>
+                          <div className="mt-1 flex items-baseline gap-1.5 font-mono tabular-nums">
+                            <span className="text-[18px] font-semibold text-saffron">
+                              {safetyPreview.projected.cuisines}
+                            </span>
+                            <span
+                              className={`text-[11px] font-semibold ${
+                                safetyPreview.delta.cuisines > 0
+                                  ? "text-ok"
+                                  : safetyPreview.delta.cuisines < 0
+                                    ? "text-warn"
+                                    : "text-fg-muted"
+                              }`}
+                            >
+                              ({formatDelta(safetyPreview.delta.cuisines)})
+                            </span>
+                          </div>
+                          <p className="mt-0.5 font-mono text-[10px] text-fg-muted tabular-nums">
+                            {safetyPreview.projected.blocked_by_diet} diet ·{" "}
+                            {safetyPreview.projected.blocked_by_allergen} allergen blocked
+                          </p>
+                        </div>
+                      </div>
+
+                      {safetyPreview.cart_conflicts.length > 0 && (
+                        <div
+                          role="alert"
+                          className="space-y-1.5 rounded-xl border border-warn/40 bg-warn-soft p-3 text-[12px] text-warn"
+                        >
+                          <p className="font-semibold">
+                            Active cart conflicts ({safetyPreview.cart_conflicts.length})
+                          </p>
+                          <ul className="space-y-1 text-fg-secondary">
+                            {safetyPreview.cart_conflicts.map((conflict) => (
+                              <li key={conflict.dish_id} className="font-mono text-[11px]">
+                                <span className="font-semibold text-fg">
+                                  {conflict.dish_name}
+                                </span>{" "}
+                                ({conflict.restaurant_name}):{" "}
+                                <span className="text-warn">{conflict.reason}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {safetyPreview.warnings.length > 0 && (
+                        <ul className="space-y-1 text-[11px] text-fg-muted">
+                          {safetyPreview.warnings.map((w, idx) => (
+                            <li key={idx}>{w}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-[12px] text-fg-muted">
+                      Adjust city, diet, or allergens above to preview live dish coverage.
+                    </p>
+                  )}
                 </div>
 
                 <button
