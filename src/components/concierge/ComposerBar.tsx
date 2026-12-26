@@ -1,7 +1,17 @@
 "use client";
 
 import { memo, useEffect, useRef } from "react";
-import { ArrowUp, History, Mic, MicOff, ShieldCheck, Square } from "lucide-react";
+import {
+  ArrowUp,
+  Command,
+  Compass,
+  History,
+  Mic,
+  MicOff,
+  ShieldCheck,
+  Square,
+  UtensilsCrossed,
+} from "lucide-react";
 
 interface ComposerBarProps {
   input: string;
@@ -13,6 +23,9 @@ interface ComposerBarProps {
   listening: boolean;
   onToggleVoice: () => void;
   onRepeatUsual: () => void;
+  onOpenExplorer?: () => void;
+  onOpenComboBuilder?: () => void;
+  onOpenCommandPalette?: () => void;
 }
 
 export const ComposerBar = memo(function ComposerBar({
@@ -25,6 +38,9 @@ export const ComposerBar = memo(function ComposerBar({
   listening,
   onToggleVoice,
   onRepeatUsual,
+  onOpenExplorer,
+  onOpenComboBuilder,
+  onOpenCommandPalette,
 }: ComposerBarProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -35,6 +51,10 @@ export const ComposerBar = memo(function ComposerBar({
     el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
   }, [input]);
 
+  const hasQuickActions = Boolean(
+    onOpenExplorer || onOpenComboBuilder || onOpenCommandPalette,
+  );
+
   return (
     <form
       onSubmit={(e) => {
@@ -43,6 +63,44 @@ export const ComposerBar = memo(function ComposerBar({
       }}
       className="border-t border-border bg-[#120c0a]/65 p-3 sm:p-4"
     >
+      {hasQuickActions ? (
+        <div className="mb-2 flex flex-wrap items-center gap-1.5 px-0.5">
+          {onOpenExplorer ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onOpenExplorer}
+              className="recessed-well inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium text-fg-secondary transition-colors hover:border-border-strong hover:text-fg disabled:opacity-50"
+            >
+              <Compass className="h-3 w-3 text-saffron" strokeWidth={1.8} />
+              Explore kitchens
+            </button>
+          ) : null}
+          {onOpenComboBuilder ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onOpenComboBuilder}
+              className="recessed-well inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-medium text-fg-secondary transition-colors hover:border-border-strong hover:text-fg disabled:opacity-50"
+            >
+              <UtensilsCrossed className="h-3 w-3 text-flame" strokeWidth={1.8} />
+              Build combo
+            </button>
+          ) : null}
+          {onOpenCommandPalette ? (
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              className="recessed-well ml-auto inline-flex h-7 items-center gap-1 rounded-lg px-2 font-mono text-[11px] text-fg-muted transition-colors hover:border-border-strong hover:text-fg"
+              aria-label="Open command palette"
+            >
+              <Command className="h-3 w-3" strokeWidth={1.8} />
+              <span>Ctrl/Cmd+K</span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="recessed-well flex items-end gap-2 rounded-2xl p-2 focus-within:border-flame">
         <textarea
           ref={textareaRef}

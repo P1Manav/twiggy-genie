@@ -1,6 +1,7 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useEffect, useState } from "react";
+import { Clock, RefreshCw } from "lucide-react";
 import type { PreviewData } from "./types";
 
 interface ConfirmationTicketProps {
@@ -9,6 +10,13 @@ interface ConfirmationTicketProps {
   onAcknowledgeHighValue: () => void;
   onConfirmOrder: (confirmationId: string) => void;
   onEditCart: () => void;
+  onRefreshPreview?: () => void;
+}
+
+function formatCountdown(totalSeconds: number): string {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
 export const ConfirmationTicket = memo(function ConfirmationTicket({
@@ -17,7 +25,43 @@ export const ConfirmationTicket = memo(function ConfirmationTicket({
   onAcknowledgeHighValue,
   onConfirmOrder,
   onEditCart,
+  onRefreshPreview,
 }: ConfirmationTicketProps) {
+  // Initialize as null so SSR & initial hydration render identically without Date.now().
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!preview.expires_at) {
+      setRemainingSeconds(null);
+      return;
+    }
+
+    const expiryMs = Date.parse(preview.expires_at);
+    if (!Number.isFinite(expiryMs)) {
+      setRemainingSeconds(null);
+      return;
+    }
+
+    const computeRemaining = () =>
+      Math.max(0, Math.floor((expiryMs - Date.now()) / 1000));
+
+    setRemainingSeconds(computeRemaining());
+
+    const timer = setInterval(() => {
+      const next = computeRemaining();
+      setRemainingSeconds(next);
+      if (next <= 0) {
+        clearInterval(timer);
+      }
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [preview.expires_at]);
+
+  const isExpired = remainingSeconds === 0;
+  const isExpiringSoon =
+    remainingSeconds !== null && remainingSeconds > 0 && remainingSeconds <= 60;
+
   return (
     <div className="ticket-float receipt-edge animate-rise rounded-t-2xl p-5 pb-7 sm:p-6 sm:pb-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -32,11 +76,37 @@ export const ConfirmationTicket = memo(function ConfirmationTicket({
             {preview.address}
           </p>
         </div>
-        <span className="shrink-0 rounded-md border border-[#b45309]/35 bg-[#f59e0b]/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#92400e]">
-          {preview.status === "needs_high_value_confirmation"
-            ? "High value"
-            : "Awaiting yes"}
-        </span>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {remainingSeconds !== null ? (
+            isExpired ? (
+              <span
+                role="status"
+                className="inline-flex items-center gap-1 rounded-md border border-[#b91c1c]/35 bg-[#fee2e2] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#991b1b]"
+              >
+                Expired — refresh preview
+              </span>
+            ) : (
+              <span
+                aria-label={`Confirmation expires in ${formatCountdown(remainingSeconds)}`}
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                  isExpiringSoon
+                    ? "border-[#b45309]/40 bg-[#fef3c7] text-[#92400e]"
+                    : "border-[#1b1714]/15 bg-[#1b1714]/5 text-[#3e2f25]"
+                }`}
+              >
+                <Clock className="h-3 w-3" strokeWidth={2} />
+                {formatCountdown(remainingSeconds)}
+              </span>
+            )
+          ) : null}
+
+          <span className="shrink-0 rounded-md border border-[#b45309]/35 bg-[#f59e0b]/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#92400e]">
+            {preview.status === "needs_high_value_confirmation"
+              ? "High value"
+              : "Awaiting yes"}
+          </span>
+        </div>
       </div>
 
       <ul className="ticket-seam-dark mt-4 space-y-2 pt-4 text-[14px]">
@@ -71,7 +141,7 @@ export const ConfirmationTicket = memo(function ConfirmationTicket({
         {preview.status === "needs_high_value_confirmation" ? (
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || isExpired}
             onClick={onAcknowledgeHighValue}
             className="h-10 rounded-xl bg-[#1a110d] px-5 text-[14px] font-semibold text-[#fbf5ec] transition-colors hover:bg-[#2b1d17] disabled:opacity-50"
           >
@@ -80,9 +150,9 @@ export const ConfirmationTicket = memo(function ConfirmationTicket({
         ) : (
           <button
             type="button"
-            disabled={busy || !preview.confirmation_id}
+            disabled={busy || !preview.confirmation_id || isExpired}
             onClick={() => {
-              if (preview.confirmation_id) {
+              if (preview.confirmation_id && !isExpired) {
                 onConfirmOrder(preview.confirmation_id);
               }
             }}
@@ -91,6 +161,19 @@ export const ConfirmationTicket = memo(function ConfirmationTicket({
             Place order (₹{preview.total})
           </button>
         )}
+
+        {isExpired && onRefreshPreview ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onRefreshPreview}
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#1a110d]/25 bg-[#1a110d] px-4 text-[14px] font-semibold text-[#fbf5ec] hover:bg-[#2b1d17] disabled:opacity-50"
+          >
+            <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
+            Refresh preview
+          </button>
+        ) : null}
+
         <button
           type="button"
           onClick={onEditCart}

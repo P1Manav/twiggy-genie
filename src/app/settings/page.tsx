@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AlertTriangle, Check, Copy, KeyRound, LogOut, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, Copy, KeyRound, LogOut, Terminal, Trash2, X } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { StatusPill } from "@/components/MenuPrimitives";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -27,7 +27,51 @@ const ALLERGENS = [
   "fish",
 ] as const;
 
-const MCP_ENDPOINT = "https://twiggy-genie-psi-gray.vercel.app/mcp";
+const DEFAULT_MCP_ORIGIN = "https://twiggy-genie-psi-gray.vercel.app";
+
+const emptySubscribe = () => () => {};
+
+type McpClientTab = "claude" | "cursor" | "inspector";
+
+function buildMcpClientConfig(tab: McpClientTab, endpoint: string, token: string): string {
+  if (tab === "claude") {
+    return JSON.stringify(
+      {
+        mcpServers: {
+          "twiggy-genie": {
+            command: "npx",
+            args: [
+              "-y",
+              "mcp-remote",
+              endpoint,
+              "--header",
+              `Authorization: Bearer ${token}`,
+            ],
+          },
+        },
+      },
+      null,
+      2,
+    );
+  }
+  if (tab === "cursor") {
+    return JSON.stringify(
+      {
+        mcpServers: {
+          "twiggy-genie": {
+            url: endpoint,
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          },
+        },
+      },
+      null,
+      2,
+    );
+  }
+  return `npx @modelcontextprotocol/inspector --transport http --server-url ${endpoint} --header "Authorization: Bearer ${token}"`;
+}
 
 interface ProfileData {
   email: string;
@@ -69,6 +113,13 @@ export default function SettingsPage() {
   const [newLabel, setNewLabel] = useState("Claude Desktop");
   const [freshToken, setFreshToken] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
+  const [copiedConfig, setCopiedConfig] = useState(false);
+  const [mcpTab, setMcpTab] = useState<McpClientTab>("claude");
+  const mcpOrigin = useSyncExternalStore(
+    emptySubscribe,
+    () => (typeof window !== "undefined" && window.location?.origin ? window.location.origin : DEFAULT_MCP_ORIGIN),
+    () => DEFAULT_MCP_ORIGIN,
+  );
   const [clipboardNotice, setClipboardNotice] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,12 +131,14 @@ export default function SettingsPage() {
 
   const mountedRef = useRef(true);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const configCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (configCopyTimerRef.current) clearTimeout(configCopyTimerRef.current);
     };
   }, []);
 
@@ -289,6 +342,22 @@ export default function SettingsPage() {
     }
   }
 
+  async function copyClientConfig(configText: string) {
+    setClipboardNotice(null);
+    if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+      setClipboardNotice("Clipboard access unavailable. Select and copy the config manually.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(configText);
+      setCopiedConfig(true);
+      if (configCopyTimerRef.current) clearTimeout(configCopyTimerRef.current);
+      configCopyTimerRef.current = setTimeout(() => setCopiedConfig(false), 1800);
+    } catch {
+      setClipboardNotice("Could not access clipboard. Select and copy the config manually.");
+    }
+  }
+
   async function signOut() {
     const supabase = createSupabaseBrowserClient();
     await supabase.auth.signOut();
@@ -306,6 +375,12 @@ export default function SettingsPage() {
   const customAllergens = useMemo(
     () => (profile?.allergens ?? []).filter((a) => !builtInSet.has(a)),
     [profile?.allergens, builtInSet],
+  );
+  const cityChanged = Boolean(profile && savedSnapshot && profile.city !== savedSnapshot.city);
+  const mcpEndpoint = `${mcpOrigin}/mcp`;
+  const activeConfigText = useMemo(
+    () => buildMcpClientConfig(mcpTab, mcpEndpoint, freshToken ?? "<YOUR_BEARER_TOKEN>"),
+    [mcpTab, mcpEndpoint, freshToken],
   );
 
   return (
@@ -438,6 +513,21 @@ export default function SettingsPage() {
                     </select>
                   </label>
                 </div>
+
+                {cityChanged && (
+                  <div
+                    role="status"
+                    className="flex items-start gap-2.5 rounded-xl border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-[13px] text-warn"
+                  >
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} />
+                    <span>
+                      Changing your delivery city from{" "}
+                      <strong className="font-semibold">{savedSnapshot?.city}</strong> to{" "}
+                      <strong className="font-semibold">{profile.city}</strong> will invalidate
+                      out-of-city cart items and pending order confirmations when saved.
+                    </span>
+                  </div>
+                )}
 
                 <div className="grid gap-4 sm:grid-cols-3">
                   <label className="block space-y-1.5 text-[13px] sm:col-span-2">
@@ -611,7 +701,7 @@ export default function SettingsPage() {
                       ) : (
                         <>
                           <Copy className="h-3.5 w-3.5" strokeWidth={1.8} />
-                          Copy
+                          Copy token
                         </>
                       )}
                     </button>
@@ -620,7 +710,7 @@ export default function SettingsPage() {
                     {freshToken}
                   </code>
                   <div className="recessed-well space-y-1 rounded-lg p-2.5 font-mono text-[11px] text-fg-secondary">
-                    <p className="break-all">Endpoint: {MCP_ENDPOINT}</p>
+                    <p className="break-all">Endpoint: {mcpEndpoint}</p>
                     <p className="break-all">Header: Authorization: Bearer {freshToken}</p>
                   </div>
                   {clipboardNotice && (
@@ -628,6 +718,80 @@ export default function SettingsPage() {
                   )}
                 </div>
               )}
+
+              <div className="space-y-3 rounded-2xl border border-border bg-bg-deep/75 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-fg">
+                    <Terminal className="h-3.5 w-3.5 text-saffron" strokeWidth={1.9} />
+                    {freshToken ? "1-click client configs (token pre-filled)" : "Client setup preview"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void copyClientConfig(activeConfigText)}
+                    className="glass-card inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 font-mono text-[11px] font-semibold text-fg"
+                  >
+                    {copiedConfig ? (
+                      <>
+                        <Check className="h-3 w-3 text-ok" strokeWidth={2.2} />
+                        <span>Copied config</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" strokeWidth={1.8} />
+                        <span>Copy config</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <div
+                  className="recessed-well flex gap-1 rounded-xl p-1 text-[12px]"
+                  role="tablist"
+                  aria-label="MCP client configuration formats"
+                >
+                  {(
+                    [
+                      { id: "claude", label: "Claude Desktop" },
+                      { id: "cursor", label: "Cursor" },
+                      { id: "inspector", label: "MCP Inspector" },
+                    ] as const
+                  ).map((tab) => {
+                    const selected = mcpTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() => {
+                          setMcpTab(tab.id);
+                          setCopiedConfig(false);
+                        }}
+                        className={`flex-1 rounded-lg px-2 py-1.5 font-medium transition-colors ${
+                          selected
+                            ? "border border-border-strong bg-surface-2 text-fg"
+                            : "text-fg-muted hover:text-fg"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <pre className="recessed-well max-h-56 overflow-x-auto rounded-xl p-3 font-mono text-[11px] leading-relaxed text-fg-secondary">
+                  {activeConfigText}
+                </pre>
+
+                {!freshToken && (
+                  <p className="text-[12px] text-fg-muted">
+                    Create a bearer token above to pre-fill this config with your live secret.
+                  </p>
+                )}
+                {!freshToken && clipboardNotice && (
+                  <p className="text-[12px] text-warn">{clipboardNotice}</p>
+                )}
+              </div>
 
               <div className="recessed-well divide-y divide-border rounded-xl">
                 {tokens.length === 0 ? (

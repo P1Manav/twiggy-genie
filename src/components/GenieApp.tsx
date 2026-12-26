@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowDown, Check, Copy, SquarePen, Terminal } from "lucide-react";
 import { AppHeader } from "./AppHeader";
 import { DepthField } from "./DepthCanvas";
@@ -12,14 +13,21 @@ import { RouteTracker, type DishCardData } from "./MenuPrimitives";
 import { CartBillPanel } from "./concierge/CartBillPanel";
 import { ChatMessageBubble } from "./concierge/ChatMessageBubble";
 import { CockpitSidebar } from "./concierge/CockpitSidebar";
+import { CommandPalette } from "./concierge/CommandPalette";
 import { ComposerBar } from "./concierge/ComposerBar";
 import { ConfirmationTicket } from "./concierge/ConfirmationTicket";
+import { MealComboModal } from "./concierge/MealComboModal";
+import { MenuExplorerModal } from "./concierge/MenuExplorerModal";
+import { TelemetryDrawer } from "./concierge/TelemetryDrawer";
 import {
   getTimePrompts,
   SAFETY_TRAP_DEMOS,
   type ActiveOrder,
+  type BudgetOptimizationData,
   type CartData,
   type ChatMessage,
+  type CityInsightsData,
+  type ComboResultData,
   type PreviewData,
   type QuickPromptItem,
   type SessionState,
@@ -42,8 +50,82 @@ function makeId(): string {
 }
 
 const MCP_URL = "https://twiggy-genie-psi-gray.vercel.app/mcp";
+const SESSION_STORAGE_KEY = "twiggy_genie_session_v1";
+
+interface StoredGenieSession {
+  sessionId: string;
+  messages: ChatMessage[];
+  agentState: SessionState;
+  preview: PreviewData | null;
+  cartVersion?: number;
+}
+
+function readStoredSession(): StoredGenieSession | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredGenieSession>;
+    if (!parsed || typeof parsed !== "object") return null;
+    const messages = Array.isArray(parsed.messages) ? parsed.messages.slice(-30) : [];
+    const sessionId =
+      typeof parsed.sessionId === "string" && parsed.sessionId.trim()
+        ? parsed.sessionId
+        : makeId();
+    const agentState: SessionState =
+      parsed.agentState && typeof parsed.agentState === "object"
+        ? {
+            extra_allergens: Array.isArray(parsed.agentState.extra_allergens)
+              ? parsed.agentState.extra_allergens
+              : [],
+            stricter_diet: parsed.agentState.stricter_diet,
+            max_total: parsed.agentState.max_total,
+            min_spice: parsed.agentState.min_spice,
+            max_spice: parsed.agentState.max_spice,
+            max_eta_minutes: parsed.agentState.max_eta_minutes,
+            last_dish_id: parsed.agentState.last_dish_id,
+            last_restaurant_id: parsed.agentState.last_restaurant_id,
+            pending_confirmation: parsed.agentState.pending_confirmation ?? null,
+          }
+        : { extra_allergens: [] };
+    const preview =
+      parsed.preview && typeof parsed.preview === "object"
+        ? (parsed.preview as PreviewData)
+        : null;
+    const cartVersion =
+      typeof parsed.cartVersion === "number" ? parsed.cartVersion : undefined;
+    return { sessionId, messages, agentState, preview, cartVersion };
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredSession(data: StoredGenieSession): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        ...data,
+        messages: data.messages.slice(-30),
+      }),
+    );
+  } catch {
+    // Ignore storage quota or private-mode access errors.
+  }
+}
+
+function clearStoredSession(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors.
+  }
+}
 
 export function GenieApp() {
+  const router = useRouter();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -51,6 +133,7 @@ export function GenieApp() {
   const [statusLine, setStatusLine] = useState<string | null>(null);
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [profileSummary, setProfileSummary] = useState<string>("");
+  const [defaultBudget, setDefaultBudget] = useState<number>(500);
   const [cart, setCart] = useState<CartData | null>(null);
   const [preview, setPreview] = useState<PreviewData | null>(null);
   const [activeOrder, setActiveOrder] = useState<ActiveOrder | null>(null);
@@ -61,15 +144,30 @@ export function GenieApp() {
   const [speechSupported, setSpeechSupported] = useState(false);
   const [quickPrompts, setQuickPrompts] = useState<QuickPromptItem[]>([]);
   const [cartError, setCartError] = useState<string | null>(null);
+  const [pendingItemId, setPendingItemId] = useState<string | null>(null);
+  const [clearingCart, setClearingCart] = useState(false);
+  const [optimizingBudget, setOptimizingBudget] = useState(false);
+  const [budgetOptimization, setBudgetOptimization] =
+    useState<BudgetOptimizationData | null>(null);
+  const [explorerOpen, setExplorerOpen] = useState(false);
+  const [comboOpen, setComboOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [telemetryOpen, setTelemetryOpen] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState<{
     dish: DishCardData;
     currentRestaurant: string;
   } | null>(null);
+  const [pendingComboSwitch, setPendingComboSwitch] = useState<{
+    combo: ComboResultData;
+    currentRestaurant: string;
+  } | null>(null);
+  const [cityInsights, setCityInsights] = useState<CityInsightsData | null>(null);
   const [rightTab, setRightTab] = useState<"bill" | "track" | "mcp">("bill");
   const [mobileView, setMobileView] = useState<"chat" | "bill" | "track" | "rules">("chat");
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
 
   const mountedRef = useRef(true);
+  const sessionRestoredRef = useRef(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef(true);
   const endRef = useRef<HTMLDivElement>(null);
@@ -88,6 +186,8 @@ export function GenieApp() {
   sessionIdRef.current = sessionId;
   const cartRef = useRef(cart);
   cartRef.current = cart;
+  const activeOrderStatusRef = useRef<string | undefined>(undefined);
+  activeOrderStatusRef.current = activeOrder?.status;
   const busyRef = useRef(busy);
   busyRef.current = busy;
 
@@ -146,22 +246,62 @@ export function GenieApp() {
 
   useEffect(() => {
     let active = true;
+    void (async () => {
+      try {
+        const iRes = await fetch("/api/discover/insights");
+        if (active && iRes.ok) {
+          setCityInsights((await iRes.json()) as CityInsightsData);
+        }
+      } catch {
+        // City insights are a non-blocking enhancement
+      }
+    })();
+
     Promise.all([fetch("/api/profile"), fetch("/api/cart")])
       .then(async ([pRes, cRes]) => {
         if (!active) return;
         if (pRes.status === 401) {
+          clearStoredSession();
           setAuthed(false);
           return;
         }
+        let liveCart: CartData | null = null;
+        if (cRes.ok) {
+          liveCart = (await cRes.json()) as CartData;
+          if (!active) return;
+          setCart(liveCart);
+        }
         if (pRes.ok) {
           const p = await pRes.json();
+          if (!active) return;
           setAuthed(true);
           const pr = p.profile;
           const al = pr.allergens?.length ? `, no ${pr.allergens.join(", ")}` : "";
           setProfileSummary(`${pr.city}, ${pr.diet}${al}, ₹${pr.default_budget}`);
-        }
-        if (cRes.ok) {
-          setCart(await cRes.json());
+          if (typeof pr.default_budget === "number" && pr.default_budget > 0) {
+            setDefaultBudget(pr.default_budget);
+          }
+
+          const stored = readStoredSession();
+          if (stored) {
+            const restoredCartVersion =
+              stored.cartVersion ?? stored.agentState.pending_confirmation?.cart_version;
+            const cartMatchesPreview =
+              liveCart !== null &&
+              liveCart.items.length > 0 &&
+              restoredCartVersion !== undefined &&
+              liveCart.cart_version === restoredCartVersion;
+
+            setSessionId(stored.sessionId);
+            setMessages(stored.messages);
+            setAgentState(
+              cartMatchesPreview
+                ? stored.agentState
+                : { ...stored.agentState, pending_confirmation: null },
+            );
+            setPreview(cartMatchesPreview ? stored.preview : null);
+          }
+          sessionRestoredRef.current = true;
         }
       })
       .catch(() => {
@@ -173,34 +313,83 @@ export function GenieApp() {
   }, []);
 
   useEffect(() => {
+    if (authed !== true || !sessionRestoredRef.current) return;
+    writeStoredSession({
+      sessionId,
+      messages,
+      agentState,
+      preview,
+      cartVersion: cart?.cart_version,
+    });
+  }, [authed, sessionId, messages, agentState, preview, cart?.cart_version]);
+
+  useEffect(() => {
+    if (authed !== true) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [authed]);
+
+  useEffect(() => {
     const id = activeOrder?.order_id;
     if (!id) return;
-    if (activeOrder.status === "DELIVERED" || activeOrder.status === "CANCELLED") return;
+    if (
+      activeOrderStatusRef.current === "DELIVERED" ||
+      activeOrderStatusRef.current === "CANCELLED"
+    ) {
+      return;
+    }
 
     const es = new EventSource(`/api/orders/${encodeURIComponent(id)}/stream`);
     es.addEventListener("order", (e) => {
       try {
         const data = JSON.parse((e as MessageEvent).data) as ActiveOrder;
         setActiveOrder(data);
+        if (data.status === "DELIVERED" || data.status === "CANCELLED") {
+          es.close();
+        }
       } catch {
         // ignore parse error
       }
     });
     es.addEventListener("done", () => es.close());
     return () => es.close();
-  }, [activeOrder?.order_id, activeOrder?.status]);
+  }, [activeOrder?.order_id]);
 
   const refreshCart = useCallback(async () => {
-    const res = await fetch("/api/cart");
-    if (res.ok) setCart(await res.json());
+    setCartError(null);
+    try {
+      const res = await fetch("/api/cart");
+      if (res.status === 401) {
+        clearStoredSession();
+        setAuthed(false);
+        return;
+      }
+      if (res.ok) {
+        setCart(await res.json());
+      } else {
+        const err = await res.json().catch(() => null);
+        setCartError(err?.error?.message ?? "Could not sync cart.");
+      }
+    } catch {
+      setCartError("Network error while syncing cart.");
+    }
   }, []);
 
   const newConversation = useCallback(() => {
     abortRef.current?.abort();
+    clearStoredSession();
     setMessages([]);
     setPreview(null);
+    setBudgetOptimization(null);
     setCartError(null);
     setPendingSwitch(null);
+    setPendingComboSwitch(null);
     setStatusLine(null);
     setBusy(false);
     setStreamingId(null);
@@ -286,6 +475,7 @@ export function GenieApp() {
         });
 
         if (res.status === 401) {
+          clearStoredSession();
           setAuthed(false);
           return;
         }
@@ -295,6 +485,7 @@ export function GenieApp() {
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
+        let receivedPreviewInTurn = false;
 
         while (true) {
           const { value, done } = await reader.read();
@@ -324,6 +515,13 @@ export function GenieApp() {
                   m.id === assistantId ? { ...m, dishes: list } : m,
                 ),
               );
+            } else if (ev.type === "combo") {
+              const combo = ev.data as ComboResultData;
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId ? { ...m, combo } : m,
+                ),
+              );
             } else if (ev.type === "tool") {
               const item = ev.data as ToolTraceItem;
               setMessages((prev) =>
@@ -335,8 +533,12 @@ export function GenieApp() {
               );
             } else if (ev.type === "cart") {
               setCart(ev.data as CartData);
+              setPreview(null);
+              setBudgetOptimization(null);
+              setAgentState((prev) => ({ ...prev, pending_confirmation: null }));
             } else if (ev.type === "preview") {
               const p = ev.data as PreviewData;
+              receivedPreviewInTurn = true;
               setPreview(p);
               setRightTab("bill");
               setAgentState((prev) => ({
@@ -347,12 +549,14 @@ export function GenieApp() {
                   total: p.total,
                   restaurant_name: p.restaurant_name,
                   expires_at: p.expires_at,
+                  cart_version: cartRef.current?.cart_version,
                 },
               }));
             } else if (ev.type === "order") {
               const o = ev.data as ActiveOrder;
               setActiveOrder(o);
               setPreview(null);
+              setBudgetOptimization(null);
               setRightTab("track");
               setMobileView("track");
               setAgentState((prev) => ({ ...prev, pending_confirmation: null }));
@@ -363,7 +567,12 @@ export function GenieApp() {
                 fallback_used?: boolean;
                 state?: SessionState;
               };
-              if (meta.state) setAgentState(meta.state);
+              if (meta.state) {
+                setAgentState(meta.state);
+                if (meta.state.pending_confirmation === null && !receivedPreviewInTurn) {
+                  setPreview(null);
+                }
+              }
               setMessages((prev) =>
                 prev.map((m) => (m.id === assistantId ? { ...m, meta } : m)),
               );
@@ -436,6 +645,7 @@ export function GenieApp() {
     async (dish: DishCardData, replaceCart = false): Promise<boolean> => {
       setCartError(null);
       if (replaceCart) setPendingSwitch(null);
+      setPendingComboSwitch(null);
       const existing = cartRef.current?.items.find((i) => i.dish_id === dish.id);
       const nextQty = replaceCart ? 1 : (existing?.quantity ?? 0) + 1;
       try {
@@ -448,10 +658,16 @@ export function GenieApp() {
             replace_cart: replaceCart,
           }),
         });
+        if (res.status === 401) {
+          clearStoredSession();
+          setAuthed(false);
+          return false;
+        }
         if (res.ok) {
           const updated = (await res.json()) as CartData;
           setCart(updated);
           setPreview(null);
+          setBudgetOptimization(null);
           setPendingSwitch(null);
           setRightTab("bill");
           setAgentState((prev) => ({
@@ -495,48 +711,297 @@ export function GenieApp() {
     setPendingSwitch(null);
   }, []);
 
+  const handleAddCombo = useCallback(
+    async (combo: ComboResultData, replaceCart = false): Promise<void> => {
+      if (!combo.items.length) return;
+      setCartError(null);
+      if (replaceCart) setPendingComboSwitch(null);
+      setPendingSwitch(null);
+      try {
+        const res = await fetch("/api/cart/combo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            items: combo.items.map((i) => ({
+              dish_id: i.dish.id,
+              quantity: i.quantity,
+            })),
+            replace_cart: replaceCart,
+          }),
+        });
+        if (res.status === 401) {
+          clearStoredSession();
+          setAuthed(false);
+          return;
+        }
+        if (res.ok) {
+          const raw = (await res.json()) as CartData | { cart?: CartData };
+          const updated =
+            raw && typeof raw === "object" && "cart" in raw && raw.cart
+              ? raw.cart
+              : (raw as CartData);
+          setCart(updated);
+          setPreview(null);
+          setBudgetOptimization(null);
+          setPendingComboSwitch(null);
+          setRightTab("bill");
+          setAgentState((prev) => ({
+            ...prev,
+            last_restaurant_id: updated.restaurant?.id ?? prev.last_restaurant_id,
+            pending_confirmation: null,
+          }));
+          return;
+        }
+        const err = await res.json().catch(() => null);
+        if (err?.error?.code === "DIFFERENT_RESTAURANT" && !replaceCart) {
+          setPendingComboSwitch({
+            combo,
+            currentRestaurant:
+              cartRef.current?.restaurant?.name ?? "another restaurant",
+          });
+          return;
+        }
+        setCartError(err?.error?.message ?? "Could not add meal combo.");
+      } catch {
+        setCartError("Network error while adding meal combo.");
+      }
+    },
+    [],
+  );
+
+  const handleConfirmComboSwitch = useCallback(() => {
+    if (!pendingComboSwitch) return;
+    void handleAddCombo(pendingComboSwitch.combo, true);
+  }, [pendingComboSwitch, handleAddCombo]);
+
+  const handleCancelComboSwitch = useCallback(() => {
+    setPendingComboSwitch(null);
+  }, []);
+
   const updateCartItem = useCallback(async (dishId: string, quantity: number) => {
     setCartError(null);
-    const res = await fetch("/api/cart", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ dish_id: dishId, quantity: Math.max(0, quantity) }),
-    });
-    if (res.ok) {
-      setCart(await res.json());
-      setPreview(null);
-      setAgentState((prev) => ({ ...prev, pending_confirmation: null }));
-    } else {
-      const err = await res.json().catch(() => null);
-      setCartError(err?.error?.message ?? "Could not update cart.");
+    setPendingItemId(dishId);
+    try {
+      const res = await fetch("/api/cart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dish_id: dishId, quantity: Math.max(0, quantity) }),
+      });
+      if (res.status === 401) {
+        clearStoredSession();
+        setAuthed(false);
+        return;
+      }
+      if (res.ok) {
+        setCart(await res.json());
+        setPreview(null);
+        setBudgetOptimization(null);
+        setAgentState((prev) => ({ ...prev, pending_confirmation: null }));
+      } else {
+        const err = await res.json().catch(() => null);
+        setCartError(err?.error?.message ?? "Could not update cart.");
+      }
+    } catch {
+      setCartError("Network error while updating cart.");
+    } finally {
+      setPendingItemId(null);
     }
   }, []);
 
-  const manualPreview = useCallback(async () => {
+  const handleClearCart = useCallback(async () => {
     setCartError(null);
-    const res = await fetch("/api/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "preview", max_total: agentStateRef.current.max_total }),
-    });
-    if (res.ok) {
-      const p = (await res.json()) as PreviewData;
-      setPreview(p);
-      setAgentState((prev) => ({
-        ...prev,
-        pending_confirmation: {
-          status: p.status,
-          confirmation_id: p.confirmation_id,
-          total: p.total,
-          restaurant_name: p.restaurant_name,
-          expires_at: p.expires_at,
-        },
-      }));
-    } else {
-      const err = await res.json().catch(() => null);
-      setCartError(err?.error?.message ?? "Could not preview order.");
+    setClearingCart(true);
+    try {
+      const res = await fetch("/api/cart", { method: "DELETE" });
+      if (res.status === 401) {
+        clearStoredSession();
+        setAuthed(false);
+        return;
+      }
+      if (res.ok) {
+        const data = (await res.json()) as { cart?: CartData } | CartData;
+        const nextCart = "cart" in data && data.cart ? data.cart : (data as CartData);
+        setCart(nextCart);
+        setPreview(null);
+        setPendingSwitch(null);
+        setPendingComboSwitch(null);
+        setBudgetOptimization(null);
+        setAgentState((prev) => ({ ...prev, pending_confirmation: null }));
+      } else {
+        const err = await res.json().catch(() => null);
+        setCartError(err?.error?.message ?? "Could not clear cart.");
+      }
+    } catch {
+      setCartError("Network error while clearing cart.");
+    } finally {
+      setClearingCart(false);
     }
   }, []);
+
+  const fetchBudgetOptimization = useCallback(async (): Promise<BudgetOptimizationData | null> => {
+    const res = await fetch("/api/cart/optimize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target_budget: agentStateRef.current.max_total }),
+    });
+    if (res.status === 401) {
+      clearStoredSession();
+      setAuthed(false);
+      return null;
+    }
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.error?.message ?? "Could not optimize budget.");
+    }
+    return (await res.json()) as BudgetOptimizationData;
+  }, []);
+
+  const handleOptimizeBudget = useCallback(async () => {
+    setCartError(null);
+    setOptimizingBudget(true);
+    try {
+      const result = await fetchBudgetOptimization();
+      if (result) setBudgetOptimization(result);
+    } catch (err) {
+      setCartError(err instanceof Error ? err.message : "Network error while optimizing budget.");
+    } finally {
+      setOptimizingBudget(false);
+    }
+  }, [fetchBudgetOptimization]);
+
+  const handleApplySwap = useCallback(
+    async (replaceDishId: string, withDishId: string) => {
+      setCartError(null);
+      setPendingItemId(replaceDishId);
+      const currentQty =
+        cartRef.current?.items.find((item) => item.dish_id === replaceDishId)?.quantity ?? 1;
+      try {
+        const removeRes = await fetch("/api/cart", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dish_id: replaceDishId, quantity: 0 }),
+        });
+        if (removeRes.status === 401) {
+          clearStoredSession();
+          setAuthed(false);
+          return;
+        }
+        if (!removeRes.ok) {
+          const err = await removeRes.json().catch(() => null);
+          setCartError(err?.error?.message ?? "Could not remove replaced dish.");
+          return;
+        }
+
+        const addRes = await fetch("/api/cart", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dish_id: withDishId, quantity: currentQty }),
+        });
+        if (addRes.status === 401) {
+          clearStoredSession();
+          setAuthed(false);
+          return;
+        }
+        if (!addRes.ok) {
+          const err = await addRes.json().catch(() => null);
+          setCart(await removeRes.json().catch(() => cartRef.current));
+          setCartError(err?.error?.message ?? "Could not add substitute dish.");
+          return;
+        }
+
+        const updatedCart = (await addRes.json()) as CartData;
+        setCart(updatedCart);
+        setPreview(null);
+        setAgentState((prev) => ({
+          ...prev,
+          last_dish_id: withDishId,
+          pending_confirmation: null,
+        }));
+
+        if (updatedCart.items.length > 0) {
+          try {
+            const refreshedOpt = await fetchBudgetOptimization();
+            if (refreshedOpt) setBudgetOptimization(refreshedOpt);
+          } catch {
+            setBudgetOptimization(null);
+          }
+        } else {
+          setBudgetOptimization(null);
+        }
+      } catch {
+        setCartError("Network error while applying budget swap.");
+      } finally {
+        setPendingItemId(null);
+      }
+    },
+    [fetchBudgetOptimization],
+  );
+
+  const manualPreview = useCallback(async () => {
+    setCartError(null);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "preview", max_total: agentStateRef.current.max_total }),
+      });
+      if (res.status === 401) {
+        clearStoredSession();
+        setAuthed(false);
+        return;
+      }
+      if (res.ok) {
+        const p = (await res.json()) as PreviewData;
+        setPreview(p);
+        setAgentState((prev) => ({
+          ...prev,
+          pending_confirmation: {
+            status: p.status,
+            confirmation_id: p.confirmation_id,
+            total: p.total,
+            restaurant_name: p.restaurant_name,
+            expires_at: p.expires_at,
+            cart_version: cartRef.current?.cart_version,
+          },
+        }));
+      } else {
+        const err = await res.json().catch(() => null);
+        setCartError(err?.error?.message ?? "Could not preview order.");
+      }
+    } catch {
+      setCartError("Network error while previewing order.");
+    }
+  }, []);
+
+  const handleComboApplied = useCallback((updatedCart: CartData) => {
+    setCart(updatedCart);
+    setPreview(null);
+    setBudgetOptimization(null);
+    setPendingSwitch(null);
+    setPendingComboSwitch(null);
+    setRightTab("bill");
+    setMobileView("bill");
+    setAgentState((prev) => ({
+      ...prev,
+      last_restaurant_id: updatedCart.restaurant?.id ?? prev.last_restaurant_id,
+      pending_confirmation: null,
+    }));
+  }, []);
+
+  const openExplorer = useCallback(() => setExplorerOpen(true), []);
+  const closeExplorer = useCallback(() => setExplorerOpen(false), []);
+  const openCombo = useCallback(() => setComboOpen(true), []);
+  const closeCombo = useCallback(() => setComboOpen(false), []);
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+  const openTelemetry = useCallback(() => setTelemetryOpen(true), []);
+  const closeTelemetry = useCallback(() => setTelemetryOpen(false), []);
+  const handlePaletteNavigate = useCallback(
+    (href: string) => {
+      router.push(href);
+    },
+    [router],
+  );
 
   const handleAcknowledgeHighValue = useCallback(() => {
     void streamChat({ action: "acknowledge_high_value" });
@@ -596,6 +1061,48 @@ export function GenieApp() {
   }, [cart?.items]);
 
   const conflictBanner = useMemo(() => {
+    if (pendingComboSwitch) {
+      return (
+        <div
+          role="alert"
+          className="animate-rise rounded-2xl border border-warn/40 bg-warn-soft/85 p-3.5 text-[13px] text-fg shadow-lg"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" strokeWidth={2} />
+            <div className="min-w-0 flex-1 space-y-2.5">
+              <p className="leading-snug text-fg">
+                Cart has items from{" "}
+                <strong className="font-semibold">
+                  {pendingComboSwitch.currentRestaurant}
+                </strong>
+                . Replace cart with combo from{" "}
+                <strong className="font-semibold">
+                  {pendingComboSwitch.combo.restaurant.name}
+                </strong>
+                ?
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleConfirmComboSwitch}
+                  className="ember-btn h-9 rounded-lg px-3.5 text-[12px] font-semibold text-white disabled:opacity-50"
+                >
+                  Replace cart
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCancelComboSwitch}
+                  className="h-9 rounded-lg border border-border-strong bg-bg/70 px-3.5 text-[12px] font-medium text-fg-secondary hover:text-fg"
+                >
+                  Keep current
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
     if (!pendingSwitch) return null;
     return (
       <div
@@ -632,7 +1139,15 @@ export function GenieApp() {
         </div>
       </div>
     );
-  }, [pendingSwitch, busy, handleConfirmSwitch, handleCancelSwitch]);
+  }, [
+    pendingComboSwitch,
+    pendingSwitch,
+    busy,
+    handleConfirmComboSwitch,
+    handleCancelComboSwitch,
+    handleConfirmSwitch,
+    handleCancelSwitch,
+  ]);
 
   const mobileMcpCard = useMemo(
     () => (
@@ -723,6 +1238,10 @@ export function GenieApp() {
       <AppHeader
         authed={authed}
         profileSummary={profileSummary}
+        onOpenCommandPalette={openPalette}
+        onOpenExplorer={openExplorer}
+        onOpenCombo={openCombo}
+        onOpenTelemetry={openTelemetry}
         rightSlot={
           <button
             type="button"
@@ -779,7 +1298,12 @@ export function GenieApp() {
           onSendPrompt={handleSendPrompt}
           profileSummary={profileSummary}
           agentState={agentState}
+          cityInsights={cityInsights}
           mobileMcpSlot={mobileMcpCard}
+          onOpenExplorer={openExplorer}
+          onOpenComboBuilder={openCombo}
+          onOpenTelemetry={openTelemetry}
+          onOpenCommandPalette={openPalette}
           className={
             mobileView === "rules"
               ? "flex lg:flex lg:h-full"
@@ -883,6 +1407,7 @@ export function GenieApp() {
                   cartQuantities={cartQuantities}
                   onRetry={handleSendPrompt}
                   onAddDish={handleAddDish}
+                  onAddCombo={handleAddCombo}
                 />
               ))}
 
@@ -893,6 +1418,7 @@ export function GenieApp() {
                   onAcknowledgeHighValue={handleAcknowledgeHighValue}
                   onConfirmOrder={handleConfirmOrder}
                   onEditCart={handleEditCart}
+                  onRefreshPreview={manualPreview}
                 />
               )}
 
@@ -942,6 +1468,9 @@ export function GenieApp() {
               listening={listening}
               onToggleVoice={toggleVoice}
               onRepeatUsual={handleRepeatUsual}
+              onOpenExplorer={openExplorer}
+              onOpenComboBuilder={openCombo}
+              onOpenCommandPalette={openPalette}
             />
           </div>
         </SpotlightPanel>
@@ -968,6 +1497,15 @@ export function GenieApp() {
           onManualPreview={manualPreview}
           onCancelOrder={handleCancelOrder}
           onCopyMcpUrl={copyMcpUrl}
+          defaultBudget={defaultBudget}
+          maxTotal={agentState.max_total}
+          onClearCart={handleClearCart}
+          clearingCart={clearingCart}
+          pendingItemId={pendingItemId}
+          budgetOptimization={budgetOptimization}
+          onOptimizeBudget={handleOptimizeBudget}
+          optimizingBudget={optimizingBudget}
+          onApplySwap={handleApplySwap}
           conflictSlot={conflictBanner}
           mobilePreviewSlot={
             preview ? (
@@ -977,6 +1515,7 @@ export function GenieApp() {
                 onAcknowledgeHighValue={handleAcknowledgeHighValue}
                 onConfirmOrder={handleConfirmOrder}
                 onEditCart={handleEditCart}
+                onRefreshPreview={manualPreview}
               />
             ) : undefined
           }
@@ -987,6 +1526,37 @@ export function GenieApp() {
           }
         />
       </main>
+
+      <MenuExplorerModal
+        open={explorerOpen}
+        onClose={closeExplorer}
+        onAddDish={handleAddDish}
+        cartQuantities={cartQuantities}
+        busy={busy}
+        defaultMaxPrice={agentState.max_total ?? defaultBudget}
+      />
+
+      <MealComboModal
+        open={comboOpen}
+        onClose={closeCombo}
+        defaultBudget={agentState.max_total ?? defaultBudget}
+        onComboApplied={handleComboApplied}
+      />
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={closePalette}
+        onOpenExplorer={openExplorer}
+        onOpenComboBuilder={openCombo}
+        onOpenTelemetry={openTelemetry}
+        onClearCart={handleClearCart}
+        onRefreshPreview={manualPreview}
+        onSendPrompt={handleSendPrompt}
+        onNavigate={handlePaletteNavigate}
+        hasCartItems={itemCount > 0}
+      />
+
+      <TelemetryDrawer open={telemetryOpen} onClose={closeTelemetry} />
     </div>
   );
 }

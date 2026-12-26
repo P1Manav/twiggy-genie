@@ -1,10 +1,10 @@
 "use client";
 
-import { memo } from "react";
-import { AlertTriangle, ChevronDown, RotateCcw, Wrench } from "lucide-react";
-import { DishCard, StatusPill, type DishCardData } from "../MenuPrimitives";
+import { memo, useState } from "react";
+import { AlertTriangle, ChevronDown, Clock, RotateCcw, ShoppingBag, Users, Wrench } from "lucide-react";
+import { DishCard, StatusPill, VegMark, type DishCardData } from "../MenuPrimitives";
 import { FormattedText } from "./FormattedText";
-import type { ChatMessage } from "./types";
+import type { ChatMessage, ComboResultData } from "./types";
 
 interface ChatMessageBubbleProps {
   message: ChatMessage;
@@ -14,6 +14,7 @@ interface ChatMessageBubbleProps {
   cartQuantities?: Record<string, number>;
   onRetry: (prompt: string) => void;
   onAddDish: (dish: DishCardData) => boolean | void | Promise<boolean | void>;
+  onAddCombo?: (combo: ComboResultData, replaceCart?: boolean) => void | Promise<void>;
 }
 
 export const ChatMessageBubble = memo(function ChatMessageBubble({
@@ -24,7 +25,20 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
   cartQuantities,
   onRetry,
   onAddDish,
+  onAddCombo,
 }: ChatMessageBubbleProps) {
+  const [addingCombo, setAddingCombo] = useState(false);
+
+  async function handleComboClick(combo: ComboResultData) {
+    if (!onAddCombo || busy || addingCombo) return;
+    setAddingCombo(true);
+    try {
+      await onAddCombo(combo);
+    } finally {
+      setAddingCombo(false);
+    }
+  }
+
   return (
     <div
       className={`animate-rise flex flex-col ${
@@ -71,6 +85,87 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
               ) : null}
             </div>
           )}
+
+          {message.combo && message.combo.items.length > 0 ? (
+            <div className="rounded-2xl border border-border-strong bg-bg-deep/85 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
+                <div className="min-w-0 space-y-1">
+                  <p className="text-[12px] font-semibold text-saffron">
+                    Curated meal combo
+                  </p>
+                  <h3 className="truncate text-[16px] font-semibold text-fg">
+                    {message.combo.restaurant.name}
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-3 text-[12px] text-fg-secondary">
+                    <span>{message.combo.restaurant.cuisine}</span>
+                    <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                      <Clock className="h-3.5 w-3.5 text-fg-muted" strokeWidth={1.7} />
+                      {message.combo.eta_minutes}m ETA
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                      <Users className="h-3.5 w-3.5 text-fg-muted" strokeWidth={1.7} />
+                      {message.combo.servings} serving{message.combo.servings > 1 ? "s" : ""}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-right font-mono tabular-nums">
+                  <p className="text-[20px] font-semibold text-saffron">
+                    ₹{message.combo.total}
+                  </p>
+                  <p
+                    className={`text-[11px] ${
+                      message.combo.budget_remaining >= 0 ? "text-ok" : "text-warn"
+                    }`}
+                  >
+                    {message.combo.budget_remaining >= 0
+                      ? `₹${message.combo.budget_remaining} remaining of ₹${message.combo.budget}`
+                      : `₹${Math.abs(message.combo.budget_remaining)} over ₹${message.combo.budget}`}
+                  </p>
+                </div>
+              </div>
+
+              <ul className="divide-y divide-border py-1">
+                {message.combo.items.map((item) => (
+                  <li
+                    key={item.dish.id}
+                    className="flex items-center justify-between gap-3 py-2 text-[13px]"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <VegMark type={item.dish.veg_type} jain={item.dish.jain_friendly} />
+                      <span className="truncate text-fg">
+                        <span className="font-mono font-semibold text-saffron tabular-nums">
+                          {item.quantity} ×
+                        </span>{" "}
+                        {item.dish.name}
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-mono font-semibold text-fg tabular-nums">
+                      ₹{item.line_total}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="ticket-seam mt-2 flex flex-wrap items-center justify-between gap-2 pt-3">
+                <span className="font-mono text-[11px] text-fg-muted tabular-nums">
+                  Budget ₹{message.combo.budget} · {message.combo.items.length} dish
+                  {message.combo.items.length > 1 ? "es" : ""}
+                </span>
+                <button
+                  type="button"
+                  disabled={busy || addingCombo || !onAddCombo}
+                  onClick={() => void handleComboClick(message.combo!)}
+                  className="ember-btn inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold text-white disabled:opacity-50"
+                >
+                  <ShoppingBag className="h-3.5 w-3.5" strokeWidth={2} />
+                  {addingCombo
+                    ? "Adding combo..."
+                    : `Add whole combo (₹${message.combo.total})`}
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           {message.dishes && message.dishes.length > 0 ? (
             <div className="grid gap-3.5 sm:grid-cols-2">

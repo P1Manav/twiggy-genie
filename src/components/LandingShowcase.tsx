@@ -8,12 +8,15 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Copy,
+  Layers,
   Lock,
   MessageSquare,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Terminal,
 } from "lucide-react";
 import { AppHeader, BrandMark } from "./AppHeader";
@@ -858,6 +861,52 @@ RETURNING *;`}
                 </div>
               </div>
             </SpotlightPanel>
+            {/* Feature showcase highlights: Guardrails, Combos, MCP Surface, Live Tracking */}
+            <div className="reveal grid gap-4 sm:grid-cols-2 lg:col-span-12 lg:grid-cols-4">
+              <div className="glass-card rounded-2xl p-5">
+                <div className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+                  <ShieldCheck className="h-4 w-4 text-ok" strokeWidth={1.9} />
+                  <span>Deterministic guardrails</span>
+                </div>
+                <p className="mt-2 text-[13px] leading-relaxed text-fg-secondary">
+                  Veg, Jain, allergen, city boundary, and open-hours rules are enforced in
+                  code at cart, preview, and atomic placement.
+                </p>
+              </div>
+
+              <div className="glass-card rounded-2xl p-5">
+                <div className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+                  <Sparkles className="h-4 w-4 text-saffron" strokeWidth={1.9} />
+                  <span>Smart combo curation</span>
+                </div>
+                <p className="mt-2 text-[13px] leading-relaxed text-fg-secondary">
+                  Curate multi-dish meals inside your budget, compare kitchens side-by-side,
+                  and find safe substitutes when a dish is blocked.
+                </p>
+              </div>
+
+              <div className="glass-card rounded-2xl p-5">
+                <div className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+                  <Layers className="h-4 w-4 text-flame" strokeWidth={1.9} />
+                  <span>Full MCP surface</span>
+                </div>
+                <p className="mt-2 text-[13px] leading-relaxed text-fg-secondary">
+                  Annotated tools, five live <code className="font-mono text-fg">twiggy://</code>{" "}
+                  resources, and three guided prompts ready for Claude Desktop or Cursor.
+                </p>
+              </div>
+
+              <div className="glass-card rounded-2xl p-5">
+                <div className="flex items-center gap-2 text-[14px] font-semibold text-fg">
+                  <Clock className="h-4 w-4 text-saffron" strokeWidth={1.9} />
+                  <span>Live SSE tracking & receipts</span>
+                </div>
+                <p className="mt-2 text-[13px] leading-relaxed text-fg-secondary">
+                  Watch live order stages stream in real time, review spend analytics,
+                  reorder safe items in one click, and export Markdown receipts.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -870,8 +919,9 @@ RETURNING *;`}
               Plug into Claude, Cursor, or any MCP client
             </h2>
             <p className="max-w-lg text-[17px] leading-[1.6] text-white/90">
-              Generate a scoped bearer token in one HTTP call. External MCP
-              clients never consume your Groq LLM quota.
+              Generate a scoped bearer token and copy ready-to-paste configs for
+              Claude Desktop, Cursor, or MCP Inspector with tools, resources, and
+              prompts pre-wired. External MCP clients never consume your Groq LLM quota.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link

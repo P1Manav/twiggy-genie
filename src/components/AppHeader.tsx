@@ -2,12 +2,25 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MessageSquare, Receipt, Settings, ShieldCheck } from "lucide-react";
+import {
+  Activity,
+  Command,
+  Compass,
+  MessageSquare,
+  Receipt,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 
 interface AppHeaderProps {
   profileSummary?: string;
   authed?: boolean | null;
   rightSlot?: React.ReactNode;
+  onOpenCommandPalette?: () => void;
+  onOpenExplorer?: () => void;
+  onOpenCombo?: () => void;
+  onOpenTelemetry?: () => void;
 }
 
 export function BrandMark() {
@@ -46,7 +59,15 @@ const NAV_ITEMS = [
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
-export function AppHeader({ profileSummary, authed, rightSlot }: AppHeaderProps) {
+export function AppHeader({
+  profileSummary,
+  authed,
+  rightSlot,
+  onOpenCommandPalette,
+  onOpenExplorer,
+  onOpenCombo,
+  onOpenTelemetry,
+}: AppHeaderProps) {
   const pathname = usePathname();
 
   return (
@@ -83,7 +104,59 @@ export function AppHeader({ profileSummary, authed, rightSlot }: AppHeaderProps)
             </nav>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            {onOpenExplorer && (
+              <button
+                type="button"
+                onClick={onOpenExplorer}
+                aria-label="Explore kitchens and menus"
+                className="glass-card inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-fg-secondary transition-colors hover:text-fg sm:px-3"
+              >
+                <Compass className="h-3.5 w-3.5 text-saffron" strokeWidth={1.8} />
+                <span className="hidden sm:inline">Explore</span>
+              </button>
+            )}
+
+            {onOpenCombo && (
+              <button
+                type="button"
+                onClick={onOpenCombo}
+                aria-label="Curate meal combo"
+                className="glass-card inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-fg-secondary transition-colors hover:text-fg sm:px-3"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-flame" strokeWidth={1.8} />
+                <span className="hidden md:inline">Combo</span>
+              </button>
+            )}
+
+            {onOpenTelemetry && (
+              <button
+                type="button"
+                onClick={onOpenTelemetry}
+                aria-label="Open agent telemetry"
+                className="glass-card hidden h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-fg-secondary transition-colors hover:text-fg sm:inline-flex"
+              >
+                <Activity className="h-3.5 w-3.5 text-ok" strokeWidth={1.8} />
+                <span className="hidden xl:inline">Telemetry</span>
+              </button>
+            )}
+
+            {onOpenCommandPalette && (
+              <button
+                type="button"
+                onClick={onOpenCommandPalette}
+                aria-label="Open command palette"
+                title="Command palette (Ctrl/Cmd+K)"
+                className="recessed-well inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-fg-secondary transition-colors hover:border-border-strong hover:text-fg"
+              >
+                <Command className="h-3.5 w-3.5 text-fg-muted" strokeWidth={1.8} />
+                <span className="hidden sm:inline">Search</span>
+                <kbd className="hidden rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-fg-muted lg:inline-block">
+                  ⌘K
+                </kbd>
+              </button>
+            )}
+
             {profileSummary ? (
               <div
                 title={profileSummary}
