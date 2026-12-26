@@ -6,6 +6,8 @@ import {
   type AuthInfo,
   type JSONRPCMessage,
 } from "@modelcontextprotocol/server";
+import { LLM_ALLOWED_TOOLS } from "@/agent/loop";
+import { MCP_CATALOG } from "@/mcp/catalog";
 import { registerTwiggyTools } from "@/mcp/server";
 
 interface RpcResponse {
@@ -103,7 +105,7 @@ describe("MCP server surface (tools, annotations, resources, prompts)", () => {
     }
   });
 
-  it("lists all 14 tools with valid annotations and schemas accepting null/undefined optional params", async () => {
+  it("lists all 15 tools with valid annotations and schemas accepting null/undefined optional params", async () => {
     const client = await createInProcessMcpClient();
     cleanups.push(client.close);
 
@@ -126,9 +128,10 @@ describe("MCP server surface (tools, annotations, resources, prompts)", () => {
       "get_city_insights",
       "clear_cart",
       "reorder_past_order",
+      "optimize_cart_budget",
     ];
 
-    expect(tools).toHaveLength(14);
+    expect(tools).toHaveLength(15);
     expect(tools.map((t) => t.name)).toEqual(expectedTools);
 
     for (const tool of tools) {
@@ -160,6 +163,12 @@ describe("MCP server surface (tools, annotations, resources, prompts)", () => {
         idempotentHint: boolean;
       },
     ).toMatchObject({ destructiveHint: false, idempotentHint: false });
+    expect(
+      byName.get("optimize_cart_budget")?.annotations as {
+        readOnlyHint: boolean;
+        destructiveHint: boolean;
+      },
+    ).toMatchObject({ readOnlyHint: true, destructiveHint: false });
 
     // Verify wire tools/call input validation accepts null & omitted optionals before auth gate runs
     const nullOptionalChecks: Array<{ name: string; args: Record<string, unknown> }> = [
@@ -246,6 +255,12 @@ describe("MCP server surface (tools, annotations, resources, prompts)", () => {
           replace_cart: null,
         },
       },
+      {
+        name: "optimize_cart_budget",
+        args: {
+          target_budget: null,
+        },
+      },
     ];
 
     for (const check of nullOptionalChecks) {
@@ -275,9 +290,18 @@ describe("MCP server surface (tools, annotations, resources, prompts)", () => {
       ((omittedRes.result as { content: Array<{ text: string }> }).content[0]!.text),
     ) as { error: { code: string } };
     expect(omittedParsed.error.code).toBe("UNAUTHORIZED");
+
+    const omittedOptimizeRes = await client.rpc("tools/call", {
+      name: "optimize_cart_budget",
+      arguments: {},
+    });
+    const omittedOptimizeParsed = JSON.parse(
+      ((omittedOptimizeRes.result as { content: Array<{ text: string }> }).content[0]!.text),
+    ) as { error: { code: string } };
+    expect(omittedOptimizeParsed.error.code).toBe("UNAUTHORIZED");
   });
 
-  it("lists all 4 static resources and the restaurant menu resource template", async () => {
+  it("lists all 5 static resources and the restaurant menu resource template", async () => {
     const client = await createInProcessMcpClient();
     cleanups.push(client.close);
 
@@ -292,6 +316,7 @@ describe("MCP server surface (tools, annotations, resources, prompts)", () => {
       "twiggy://cart",
       "twiggy://city/insights",
       "twiggy://orders/recent",
+      "twiggy://safety/matrix",
     ]);
     for (const res of resources) {
       expect(res.mimeType).toBe("application/json");
@@ -310,7 +335,7 @@ describe("MCP server surface (tools, annotations, resources, prompts)", () => {
     expect(templates[0]?.mimeType).toBe("application/json");
   });
 
-  it("lists all 3 prompts and resolves prompts/get using string wire arguments", async () => {
+  it("lists all 4 prompts and resolves prompts/get using string wire arguments", async () => {
     const client = await createInProcessMcpClient();
     cleanups.push(client.close);
 
@@ -330,6 +355,7 @@ describe("MCP server surface (tools, annotations, resources, prompts)", () => {
       "plan-safe-meal",
       "safe-substitute",
       "compare-city-options",
+      "audit-cart-safety",
     ]);
 
     const mealPrompt = await client.rpc("prompts/get", {
@@ -403,6 +429,31 @@ describe("MCP server surface (tools, annotations, resources, prompts)", () => {
     expect(badBudgetText).toContain("within the user's default budget");
     expect(badBudgetText).not.toContain("not-a-number");
     expect(badBudgetText).toContain("Servings: 1");
+
+    const auditPrompt = await client.rpc("prompts/get", {
+      name: "audit-cart-safety",
+      arguments: { target_budget: "400" },
+    });
+    expect(auditPrompt.error).toBeUndefined();
+    const auditText = (
+      auditPrompt.result as { messages: Array<{ content: { text: string } }> }
+    ).messages[0]?.content.text;
+    expect(auditText).toContain("twiggy://profile");
+    expect(auditText).toContain("twiggy://cart");
+    expect(auditText).toContain("twiggy://safety/matrix");
+    expect(auditText).toContain("optimize_cart_budget");
+    expect(auditText).toContain("target_budget=400");
+
+    const emptyAuditPrompt = await client.rpc("prompts/get", {
+      name: "audit-cart-safety",
+      arguments: {},
+    });
+    expect(emptyAuditPrompt.error).toBeUndefined();
+    const emptyAuditText = (
+      emptyAuditPrompt.result as { messages: Array<{ content: { text: string } }> }
+    ).messages[0]?.content.text;
+    expect(emptyAuditText).toContain("optimize_cart_budget");
+    expect(emptyAuditText).not.toContain("target_budget=");
   });
 
   it("rejects unauthenticated tool and resource calls cleanly with UNAUTHORIZED", async () => {
@@ -417,6 +468,7 @@ describe("MCP server surface (tools, annotations, resources, prompts)", () => {
       { name: "find_safe_alternatives", arguments: { query: "dosa" } },
       { name: "compare_options", arguments: { restaurant_ids: ["R001", "R002"] } },
       { name: "reorder_past_order", arguments: { order_id: "ord_123" } },
+      { name: "optimize_cart_budget", arguments: { target_budget: 400 } },
     ];
 
     for (const tc of toolCalls) {
@@ -438,6 +490,7 @@ describe("MCP server surface (tools, annotations, resources, prompts)", () => {
       "twiggy://cart",
       "twiggy://city/insights",
       "twiggy://orders/recent",
+      "twiggy://safety/matrix",
       "twiggy://restaurant/R001/menu",
     ];
 
@@ -462,6 +515,7 @@ describe("MCP server surface (tools, annotations, resources, prompts)", () => {
       client.rpc("prompts/get", { name: "plan-safe-meal", arguments: { budget: "500" } }),
       client.rpc("prompts/get", { name: "safe-substitute", arguments: { dish_or_craving: "dosa" } }),
       client.rpc("prompts/get", { name: "compare-city-options", arguments: { targets: "R001,R002" } }),
+      client.rpc("prompts/get", { name: "audit-cart-safety", arguments: { target_budget: "400" } }),
     ]);
 
     const serialized = JSON.stringify({
@@ -470,6 +524,7 @@ describe("MCP server surface (tools, annotations, resources, prompts)", () => {
       templates: templatesRes.result,
       prompts: promptsRes.result,
       promptOutputs: promptOutputs.map((p) => p.result),
+      catalog: MCP_CATALOG,
     });
 
     expect(serialized).not.toMatch(/restaurants?\.description/i);
@@ -483,5 +538,70 @@ describe("MCP server surface (tools, annotations, resources, prompts)", () => {
         `Tool ${tool.name} outputSchema must not expose a description property`,
       ).toBe(false);
     }
+  });
+
+  it("keeps MCP_CATALOG in exact sync with the live MCP server surface and LLM_ALLOWED_TOOLS", async () => {
+    const client = await createInProcessMcpClient();
+    cleanups.push(client.close);
+
+    const [toolsRes, resourcesRes, templatesRes, promptsRes] = await Promise.all([
+      client.rpc("tools/list"),
+      client.rpc("resources/list"),
+      client.rpc("resources/templates/list"),
+      client.rpc("prompts/list"),
+    ]);
+
+    const liveTools = (
+      toolsRes.result as {
+        tools: Array<{
+          name: string;
+          annotations?: {
+            title?: string;
+            readOnlyHint?: boolean;
+            destructiveHint?: boolean;
+          };
+        }>;
+      }
+    ).tools;
+
+    expect(MCP_CATALOG.tools).toHaveLength(15);
+    expect(MCP_CATALOG.tools.map((t) => t.name)).toEqual(
+      liveTools.map((t) => t.name),
+    );
+    for (let i = 0; i < liveTools.length; i++) {
+      const live = liveTools[i]!;
+      const cat = MCP_CATALOG.tools[i]!;
+      expect(cat.title).toBe(live.annotations?.title);
+      expect(cat.readOnlyHint).toBe(live.annotations?.readOnlyHint);
+      expect(cat.destructiveHint).toBe(live.annotations?.destructiveHint);
+    }
+
+    const catalogLlmTools = new Set(
+      MCP_CATALOG.tools.filter((t) => t.llmAllowed).map((t) => t.name),
+    );
+    expect(catalogLlmTools).toEqual(LLM_ALLOWED_TOOLS);
+
+    const liveResources = (
+      resourcesRes.result as { resources: Array<{ uri: string }> }
+    ).resources;
+    const liveTemplates = (
+      templatesRes.result as { resourceTemplates: Array<{ uriTemplate: string }> }
+    ).resourceTemplates;
+
+    expect(MCP_CATALOG.resources).toHaveLength(6);
+    expect(
+      MCP_CATALOG.resources.filter((r) => r.kind === "static").map((r) => r.uri),
+    ).toEqual(liveResources.map((r) => r.uri));
+    expect(
+      MCP_CATALOG.resources.filter((r) => r.kind === "template").map((r) => r.uri),
+    ).toEqual(liveTemplates.map((t) => t.uriTemplate));
+
+    const livePrompts = (
+      promptsRes.result as { prompts: Array<{ name: string }> }
+    ).prompts;
+    expect(MCP_CATALOG.prompts).toHaveLength(4);
+    expect(MCP_CATALOG.prompts.map((p) => p.name)).toEqual(
+      livePrompts.map((p) => p.name),
+    );
   });
 });

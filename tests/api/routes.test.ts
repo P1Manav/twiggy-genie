@@ -16,8 +16,10 @@ const mocks = vi.hoisted(() => ({
   findSafeAlternatives: vi.fn(),
   compareOptions: vi.fn(),
   getCityFoodInsights: vi.fn(),
+  previewDietaryImpact: vi.fn(),
   getOrderAnalytics: vi.fn(),
   reorderOrder: vi.fn(),
+  advanceUserOrderStage: vi.fn(),
   getOrderReceipt: vi.fn(),
   getAgentUsageSummary: vi.fn(),
 }));
@@ -43,8 +45,10 @@ vi.mock("@/core", async () => {
     findSafeAlternatives: mocks.findSafeAlternatives,
     compareOptions: mocks.compareOptions,
     getCityFoodInsights: mocks.getCityFoodInsights,
+    previewDietaryImpact: mocks.previewDietaryImpact,
     getOrderAnalytics: mocks.getOrderAnalytics,
     reorderOrder: mocks.reorderOrder,
+    advanceUserOrderStage: mocks.advanceUserOrderStage,
     getOrderReceipt: mocks.getOrderReceipt,
     getAgentUsageSummary: mocks.getAgentUsageSummary,
   };
@@ -61,7 +65,10 @@ import { POST as postDiscoverAlternatives } from "@/app/api/discover/alternative
 import { POST as postDiscoverCombo } from "@/app/api/discover/combo/route";
 import { POST as postDiscoverCompare } from "@/app/api/discover/compare/route";
 import { GET as getDiscoverInsights } from "@/app/api/discover/insights/route";
+import { POST as postDiscoverSafetyPreview } from "@/app/api/discover/safety-preview/route";
+import { GET as getMcpManifest } from "@/app/api/mcp/manifest/route";
 import { GET as getOrdersAnalytics } from "@/app/api/orders/analytics/route";
+import { POST as postOrderAdvance } from "@/app/api/orders/[id]/advance/route";
 import { GET as getOrderReceiptRoute } from "@/app/api/orders/[id]/receipt/route";
 import { POST as postOrderReorder } from "@/app/api/orders/[id]/reorder/route";
 import { GET as getTelemetry } from "@/app/api/telemetry/route";
@@ -803,6 +810,240 @@ describe("REST API routes parity (M2C)", () => {
         mockDb,
         AUTH_USER_ID,
       );
+    });
+  });
+
+  describe("GET /api/mcp/manifest", () => {
+    it("returns public read-only MCP discovery manifest and 15-tool / 6-resource / 4-prompt catalog", async () => {
+      const res = await getMcpManifest();
+      expect(res.status).toBe(200);
+      expect(mocks.requireRequestUser).not.toHaveBeenCalled();
+
+      const body = (await res.json()) as {
+        endpoint: string;
+        auth: { scheme: string; type: string };
+        capabilities: {
+          tools: boolean;
+          resources: boolean;
+          prompts: boolean;
+          counts: {
+            tools: number;
+            resources: number;
+            resource_templates: number;
+            prompts: number;
+          };
+        };
+        catalog: {
+          tools: Array<{ name: string }>;
+          resources: Array<{ uri: string; kind: string }>;
+          prompts: Array<{ name: string }>;
+        };
+      };
+
+      expect(body.endpoint).toBe("/mcp");
+      expect(body.auth.type).toBe("bearer");
+      expect(body.auth.scheme).toBe("Authorization: Bearer <token>");
+      expect(body.capabilities).toMatchObject({
+        tools: true,
+        resources: true,
+        prompts: true,
+        counts: {
+          tools: 15,
+          resources: 5,
+          resource_templates: 1,
+          prompts: 4,
+        },
+      });
+      expect(body.catalog.tools).toHaveLength(15);
+      expect(body.catalog.resources).toHaveLength(6);
+      expect(body.catalog.prompts).toHaveLength(4);
+    });
+  });
+
+  describe("POST /api/discover/safety-preview", () => {
+    it("returns 401 when unauthenticated", async () => {
+      rejectUnauthorized();
+      const res = await postDiscoverSafetyPreview(
+        makeJsonReq("http://localhost/api/discover/safety-preview", "POST", {
+          city: "Bengaluru",
+        }),
+      );
+      expect(res.status).toBe(401);
+      expect(mocks.previewDietaryImpact).not.toHaveBeenCalled();
+    });
+
+    it("returns 400 on invalid JSON, unsupported city, or unsupported diet", async () => {
+      const badJson = await postDiscoverSafetyPreview(
+        makeRawReq(
+          "http://localhost/api/discover/safety-preview",
+          "POST",
+          "{bad-json",
+        ),
+      );
+      expect(badJson.status).toBe(400);
+
+      const badCity = await postDiscoverSafetyPreview(
+        makeJsonReq("http://localhost/api/discover/safety-preview", "POST", {
+          city: "Atlantis",
+        }),
+      );
+      expect(badCity.status).toBe(400);
+
+      const badDiet = await postDiscoverSafetyPreview(
+        makeJsonReq("http://localhost/api/discover/safety-preview", "POST", {
+          diet: "keto",
+        }),
+      );
+      expect(badDiet.status).toBe(400);
+      expect(mocks.previewDietaryImpact).not.toHaveBeenCalled();
+    });
+
+    it("normalizes case-insensitive city/diet, ignores spoofed user_id, and delegates to previewDietaryImpact", async () => {
+      const impact = {
+        current: {
+          city: "Bengaluru",
+          diet: "nonveg",
+          allergens: [],
+          open_restaurants: 12,
+          closed_restaurants: 2,
+          total_dishes: 120,
+          safe_dishes: 100,
+          blocked_by_diet: 0,
+          blocked_by_allergen: 0,
+          cuisines: 6,
+        },
+        projected: {
+          city: "Bengaluru",
+          diet: "veg",
+          allergens: ["peanut"],
+          open_restaurants: 12,
+          closed_restaurants: 2,
+          total_dishes: 120,
+          safe_dishes: 64,
+          blocked_by_diet: 30,
+          blocked_by_allergen: 6,
+          cuisines: 5,
+        },
+        delta: {
+          open_restaurants: 0,
+          safe_dishes: -36,
+          blocked_by_diet: 30,
+          blocked_by_allergen: 6,
+          cuisines: -1,
+        },
+        cart_conflicts: [],
+        warnings: [],
+      };
+      mocks.previewDietaryImpact.mockResolvedValueOnce(impact);
+
+      const res = await postDiscoverSafetyPreview(
+        makeJsonReq("http://localhost/api/discover/safety-preview", "POST", {
+          city: " bengaluru ",
+          diet: " Veg ",
+          allergens: ["peanut"],
+          user_id: SPOOFED_USER_ID,
+          userId: SPOOFED_USER_ID,
+        }),
+      );
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual(impact);
+      expect(mocks.previewDietaryImpact).toHaveBeenCalledWith(
+        mockDb,
+        AUTH_USER_ID,
+        {
+          city: "Bengaluru",
+          diet: "veg",
+          allergens: ["peanut"],
+        },
+      );
+    });
+  });
+
+  describe("POST /api/orders/[id]/advance", () => {
+    it("returns 401 when unauthenticated", async () => {
+      rejectUnauthorized();
+      const res = await postOrderAdvance(
+        new Request("http://localhost/api/orders/ord_1/advance", {
+          method: "POST",
+        }),
+        { params: Promise.resolve({ id: "ord_1" }) },
+      );
+      expect(res.status).toBe(401);
+      expect(mocks.advanceUserOrderStage).not.toHaveBeenCalled();
+    });
+
+    it("delegates with authenticated userId and returns advanced order", async () => {
+      const advanced = {
+        order_id: "ord_1",
+        restaurant_id: "R001",
+        restaurant_name: "Spice Hub",
+        status: "ACCEPTED",
+        total: 320,
+        address: "Bengaluru Central",
+        eta_minutes: 25,
+        items: [{ dish_id: "D001", name: "Dosa", price: 160, quantity: 2 }],
+        timeline: [
+          {
+            from: null,
+            to: "PLACED",
+            actor: "user",
+            at: "2026-12-26T00:00:00.000Z",
+          },
+          {
+            from: "PLACED",
+            to: "ACCEPTED",
+            actor: "user",
+            at: "2026-12-26T00:01:00.000Z",
+          },
+        ],
+        created_at: "2026-12-26T00:00:00.000Z",
+        status_updated_at: "2026-12-26T00:01:00.000Z",
+      };
+      mocks.advanceUserOrderStage.mockResolvedValueOnce(advanced);
+
+      const res = await postOrderAdvance(
+        new Request(
+          `http://localhost/api/orders/ord_1/advance?user_id=${SPOOFED_USER_ID}`,
+          { method: "POST" },
+        ),
+        { params: Promise.resolve({ id: "ord_1" }) },
+      );
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual(advanced);
+      expect(mocks.advanceUserOrderStage).toHaveBeenCalledWith(
+        mockDb,
+        AUTH_USER_ID,
+        "ord_1",
+      );
+    });
+
+    it("maps NOT_FOUND (404) and INVALID_ORDER_STATE (409) via jsonError", async () => {
+      mocks.advanceUserOrderStage.mockRejectedValueOnce(
+        new CoreError("NOT_FOUND", "Order not found."),
+      );
+      const notFoundRes = await postOrderAdvance(
+        new Request("http://localhost/api/orders/ord_missing/advance", {
+          method: "POST",
+        }),
+        { params: Promise.resolve({ id: "ord_missing" }) },
+      );
+      expect(notFoundRes.status).toBe(404);
+
+      mocks.advanceUserOrderStage.mockRejectedValueOnce(
+        new CoreError(
+          "INVALID_ORDER_STATE",
+          "Order cannot advance from terminal status DELIVERED.",
+        ),
+      );
+      const conflictRes = await postOrderAdvance(
+        new Request("http://localhost/api/orders/ord_done/advance", {
+          method: "POST",
+        }),
+        { params: Promise.resolve({ id: "ord_done" }) },
+      );
+      expect(conflictRes.status).toBe(409);
+      const body = await conflictRes.json();
+      expect(body.error.code).toBe("INVALID_ORDER_STATE");
     });
   });
 });

@@ -17,7 +17,9 @@ import {
   getCityFoodInsights,
   getMenu,
   getPublicProfile,
+  getSafetyMatrix,
   listOrders,
+  optimizeCartForBudget,
   placeOrder,
   previewOrder,
   reorderOrder,
@@ -815,7 +817,65 @@ export function registerTwiggyTools(server: McpServer) {
     },
   );
 
-  // 5 MCP Resources (read-only, user-scoped, zero restaurant description exposure)
+  server.registerTool(
+    "optimize_cart_budget",
+    {
+      description:
+        "Suggest cheaper dietary- and allergen-safe dish swaps within the cart's restaurant and cheaper safe picks across open kitchens in the user's city for an optional target_budget (defaults to user's default_budget).",
+      annotations: {
+        title: "Optimize Cart Budget",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      inputSchema: z.object({
+        target_budget: z
+          .number()
+          .int()
+          .positive()
+          .max(100000)
+          .nullish()
+          .describe("Optional target budget in INR; defaults to the user's default_budget."),
+      }),
+      outputSchema: z.object({
+        current_total: z.number(),
+        target_budget: z.number(),
+        within_budget: z.boolean(),
+        same_restaurant_swaps: z.array(
+          z.object({
+            replace_dish_id: z.string(),
+            replace_dish_name: z.string(),
+            replace_price: z.number(),
+            with_dish: publicDishSchema,
+            savings_per_unit: z.number(),
+          }),
+        ),
+        cheaper_city_picks: z.array(
+          publicDishSchema.extend({
+            restaurant_name: z.string(),
+            eta_minutes: z.number(),
+          }),
+        ),
+        warnings: z.array(z.string()),
+      }),
+    },
+    async (args, ctx) => {
+      try {
+        const userId = getAuthedUserId(ctx);
+        const result = await optimizeCartForBudget(
+          getDb(),
+          userId,
+          args.target_budget ?? undefined,
+        );
+        return toolOk(result);
+      } catch (err) {
+        return toolErr(err);
+      }
+    },
+  );
+
+  // 6 MCP Resources (5 static + 1 template; read-only, user-scoped, zero restaurant description exposure)
   server.registerResource(
     "user-profile",
     "twiggy://profile",
@@ -893,6 +953,26 @@ export function registerTwiggyTools(server: McpServer) {
   );
 
   server.registerResource(
+    "safety-matrix",
+    "twiggy://safety/matrix",
+    {
+      title: "Safety Audit Matrix",
+      description:
+        "Active dietary and allergen constraints, city safe-dish coverage, and current cart safety audit for the authenticated user.",
+      mimeType: "application/json",
+    },
+    async (uri, ctx) => {
+      try {
+        const userId = getAuthedUserId(ctx);
+        const matrix = await getSafetyMatrix(getDb(), userId);
+        return jsonResourceResult(uri, matrix);
+      } catch (err) {
+        return mapResourceError(uri, err);
+      }
+    },
+  );
+
+  server.registerResource(
     "restaurant-menu",
     new ResourceTemplate("twiggy://restaurant/{id}/menu", { list: undefined }),
     {
@@ -916,7 +996,7 @@ export function registerTwiggyTools(server: McpServer) {
     },
   );
 
-  // 3 MCP Prompts (all argsSchema fields use z.string() / z.string().optional() per wire contract)
+  // 4 MCP Prompts (all argsSchema fields use z.string() / z.string().optional() per wire contract)
   server.registerPrompt(
     "plan-safe-meal",
     {
@@ -1051,6 +1131,43 @@ export function registerTwiggyTools(server: McpServer) {
                   ? "1. Call compare_options with those ids (split into restaurant_ids for R... and dish_ids for D...)."
                   : "1. Read twiggy://city/insights or call search_restaurants to pick 2-4 top open restaurants, then call compare_options with their restaurant_ids.",
                 "2. Summarize safety pass/fail, safe vs blocked dish counts, min/avg safe prices, spice range, rating, and ETA in a concise comparison.",
+              ].join("\n"),
+            },
+          },
+        ],
+      };
+    },
+  );
+
+  server.registerPrompt(
+    "audit-cart-safety",
+    {
+      title: "Audit Cart Safety",
+      description: "Audit active profile guardrails, cart safety matrix, and budget swap options.",
+      argsSchema: z.object({
+        target_budget: z.string().optional().describe("Optional target budget in INR (e.g. '400')."),
+      }),
+    },
+    ({ target_budget: rawBudget }) => {
+      const parsedBudget = rawBudget?.trim() ? Number(rawBudget.trim()) : NaN;
+      const budget =
+        Number.isFinite(parsedBudget) && parsedBudget >= 1
+          ? Math.floor(parsedBudget)
+          : null;
+      const budgetArg = budget !== null ? ` with target_budget=${budget}` : "";
+
+      return {
+        description: "Comprehensive cart safety and budget audit workflow.",
+        messages: [
+          {
+            role: "user" as const,
+            content: {
+              type: "text" as const,
+              text: [
+                `Audit my active dietary/allergen guardrails, current cart safety, and budget options${budget !== null ? ` (target budget: ₹${budget})` : ""}.`,
+                "1. Read twiggy://profile, twiggy://cart, and twiggy://safety/matrix to inspect active constraints, fail-closed allergens, city coverage, cart safety status, and warnings.",
+                `2. Call optimize_cart_budget${budgetArg} to check whether the cart fits the budget and surface cheaper safe same-restaurant swaps or city-wide alternatives.`,
+                "3. Summarize any warnings, allergen/spice risks, and recommended swaps clearly. Never call place_order automatically.",
               ].join("\n"),
             },
           },

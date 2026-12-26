@@ -15,10 +15,24 @@ import { createSupabaseAdminClient } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const citySchema = z
+  .string()
+  .trim()
+  .transform(
+    (val) => CITIES.find((c) => c.toLowerCase() === val.toLowerCase()) ?? val,
+  )
+  .pipe(z.enum(CITIES));
+
+const dietSchema = z
+  .string()
+  .trim()
+  .transform((val) => val.toLowerCase())
+  .pipe(z.enum(DIETS));
+
 const evalTokenSchema = z.object({
-  diet: z.enum(DIETS),
+  diet: dietSchema,
   allergens: z.array(z.string().min(1).max(40)).max(20).default([]),
-  city: z.enum(CITIES),
+  city: citySchema,
   budget: z.number().int().positive().max(100000).optional().default(500),
 });
 
