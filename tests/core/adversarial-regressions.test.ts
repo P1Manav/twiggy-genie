@@ -378,7 +378,32 @@ describe("Adversarial & boundary regressions", () => {
         { extra_allergens: [] },
       );
       expect(onionGarlicSpicy.extra_allergens).toEqual(["onion", "garlic"]);
-      expect(onionGarlicSpicy.min_spice).toBeUndefined();
+      expect(onionGarlicSpicy.min_spice).toBe(3);
+
+      const notSpicy = extractTightenedState(
+        "not spicy please",
+        "veg",
+        [],
+        { extra_allergens: [] },
+      );
+      expect(notSpicy.max_spice).toBe(2);
+      expect(notSpicy.min_spice).toBeUndefined();
+
+      const teekha = extractTightenedState(
+        "teekha paneer",
+        "veg",
+        [],
+        { extra_allergens: [] },
+      );
+      expect(teekha.min_spice).toBe(3);
+
+      const extraSpicy = extractTightenedState(
+        "extra spicy curry",
+        "veg",
+        [],
+        { extra_allergens: [] },
+      );
+      expect(extraSpicy.min_spice).toBe(4);
     });
 
     it("extracts hyphenated ETA without polluting max_total and handles 'no garlic and onion'", () => {

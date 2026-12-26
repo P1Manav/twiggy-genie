@@ -88,9 +88,36 @@ export async function POST(req: Request) {
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const emit = (event: AgentEvent) => {
-        controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+      let closed = false;
+      const closeStream = () => {
+        if (closed) return;
+        closed = true;
+        try {
+          controller.close();
+        } catch {
+          // Stream may already be closed by client disconnect
+        }
       };
+
+      const onAbort = () => {
+        closeStream();
+      };
+      req.signal.addEventListener("abort", onAbort, { once: true });
+
+      const emit = (event: AgentEvent) => {
+        if (closed || req.signal.aborted) return;
+        try {
+          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+        } catch {
+          closed = true;
+        }
+      };
+
+      if (req.signal.aborted) {
+        req.signal.removeEventListener("abort", onAbort);
+        closeStream();
+        return;
+      }
 
       try {
         // Explicit UI button action (bypasses LLM completely)
@@ -201,19 +228,23 @@ export async function POST(req: Request) {
           messages: parsed.data.messages,
           state: tightenedState,
           reqOrigin,
+          abortSignal: req.signal,
           emit,
         });
       } catch (err) {
-        emit({
-          type: "error",
-          data: {
-            code: "INTERNAL_ERROR",
-            message: err instanceof Error ? err.message : "Unexpected error.",
-          },
-        });
-        emit({ type: "done", data: {} });
+        if (!closed && !req.signal.aborted) {
+          emit({
+            type: "error",
+            data: {
+              code: "INTERNAL_ERROR",
+              message: err instanceof Error ? err.message : "Unexpected error.",
+            },
+          });
+          emit({ type: "done", data: {} });
+        }
       } finally {
-        controller.close();
+        req.signal.removeEventListener("abort", onAbort);
+        closeStream();
       }
     },
   });

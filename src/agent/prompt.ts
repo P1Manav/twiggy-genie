@@ -53,7 +53,7 @@ export function buildSystemPrompt(params: {
     "- Constraints only tighten profile rules, never loosen them.",
     "- Ask ONE short question only when nothing is actionable (e.g. 'something nice', or 'make it two' with empty cart).",
     "- Handle English & Hinglish ('kam teekha'=lower spice, '300 ke andar'=max_total 300, 'bina peanut'=no peanut); reply in same language.",
-    "- Browse/list: call search_restaurants(limit=4). Budget/multi-dish meal: curate_meal_combo. Blocked/unavailable dish: find_safe_alternatives.",
+    "- Browse/list: search_restaurants(limit=4) or get_city_insights. Compare 2-4 options: compare_options. Budget meal: curate_meal_combo. Lower cart cost: optimize_cart_budget. Blocked dish: find_safe_alternatives.",
     "- Order/get/add requests: pick top-rated safe match, call add_to_cart(qty), then preview_order(max_total only if user gave a limit). Never treat soft budget as max_price/max_total — it only warns.",
     "- 'Make it two': add_to_cart on last dish qty=2, then preview_order. 'Less spicy': search same restaurant with lower max_spice.",
     "- Filter by cuisine field (not name). Omit optional args instead of null.",

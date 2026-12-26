@@ -77,9 +77,10 @@ describe("AGENTS.md safety & architecture invariants", () => {
     }
   });
 
-  it("excludes place_order and acknowledge_high_value from LLM_ALLOWED_TOOLS", () => {
+  it("excludes place_order, acknowledge_high_value, and clear_cart from LLM_ALLOWED_TOOLS", () => {
     expect(LLM_ALLOWED_TOOLS.has("place_order")).toBe(false);
     expect(LLM_ALLOWED_TOOLS.has("acknowledge_high_value")).toBe(false);
+    expect(LLM_ALLOWED_TOOLS.has("clear_cart")).toBe(false);
     expect([...LLM_ALLOWED_TOOLS]).toEqual([
       "search_restaurants",
       "get_menu",
@@ -90,6 +91,9 @@ describe("AGENTS.md safety & architecture invariants", () => {
       "cancel_order",
       "curate_meal_combo",
       "find_safe_alternatives",
+      "compare_options",
+      "get_city_insights",
+      "optimize_cart_budget",
     ]);
   });
 

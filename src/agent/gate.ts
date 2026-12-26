@@ -159,18 +159,22 @@ export function extractTightenedState(
     if (re.test(lower)) extraAllergens.push(name);
   }
 
-  // Check negative/mild spice phrases BEFORE positive high-spice patterns
+  // Check negative/mild spice phrases BEFORE high-spice and plain-spice patterns
   let requestedMaxSpice: number | undefined;
   let requestedMinSpice: number | undefined;
   const mildSpiceRe =
-    /\b(?:kam\s+teekha|less\s+spicy|not\s+(?:too\s+|very\s+|extra\s+)?spicy|non[\s-]?spicy|mild|no\s+spice|low\s+spice|light\s+spice)\b/i;
+    /\b(?:kam\s+teekha|less\s+spicy|not\s+(?:too\s+|very\s+|extra\s+)?spicy|non[\s-]?spicy|mild(?:ly)?|no\s+spice|low\s+spice|light\s+spice)\b/i;
   const highSpiceRe =
     /\b(?:extra\s+spicy|bahut\s+teekha|very\s+spicy|super\s+spicy|zyada\s+teekha|high\s+spice)\b/i;
+  const plainSpiceRe =
+    /\b(?:spicy|teekha|teekhi|mirchi|chatpata|masaledar)\b/i;
 
   if (mildSpiceRe.test(lower)) {
     requestedMaxSpice = 2;
   } else if (highSpiceRe.test(lower)) {
     requestedMinSpice = 4;
+  } else if (plainSpiceRe.test(lower)) {
+    requestedMinSpice = 3;
   }
 
   const nextMaxSpice = tightenMaxTotal(prev.max_spice, requestedMaxSpice);

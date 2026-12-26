@@ -1,5 +1,5 @@
 import { createMCPClient } from "@ai-sdk/mcp";
-import { generateText, stepCountIs, type ModelMessage, type ToolSet } from "ai";
+import { streamText, stepCountIs, type ModelMessage, type ToolSet } from "ai";
 import {
   addToCart,
   cancelOrder,
@@ -27,7 +27,7 @@ import {
 } from "./model-fallback";
 import { buildSystemPrompt, type SessionState } from "./prompt";
 
-// SAFETY RULE: LLM never sees place_order or acknowledge_high_value.
+// SAFETY RULE: LLM never sees place_order, acknowledge_high_value, or destructive clear_cart.
 export const LLM_ALLOWED_TOOLS = new Set([
   "search_restaurants",
   "get_menu",
@@ -38,6 +38,9 @@ export const LLM_ALLOWED_TOOLS = new Set([
   "cancel_order",
   "curate_meal_combo",
   "find_safe_alternatives",
+  "compare_options",
+  "get_city_insights",
+  "optimize_cart_budget",
 ]);
 
 export interface AgentDishCard {
@@ -307,11 +310,13 @@ export async function runGenieAgentTurn(params: {
   messages: AgentInputMessage[];
   state: SessionState;
   reqOrigin?: string;
+  abortSignal?: AbortSignal;
   emit: (event: AgentEvent) => void;
 }): Promise<void> {
   const db = getDb();
   const startedAt = Date.now();
   const toolCalls: ToolCallLogEntry[] = [];
+  let hasMutatedCartOrOrder = false;
   const nextState: SessionState = { ...params.state };
 
   const profile = await getProfileByUserId(db, params.userId);
@@ -363,6 +368,9 @@ export async function runGenieAgentTurn(params: {
             cancel_order: "Cancelling order",
             curate_meal_combo: "Curating a safe meal combo",
             find_safe_alternatives: "Finding safe alternatives",
+            compare_options: "Comparing options side by side",
+            get_city_insights: "Checking city food insights",
+            optimize_cart_budget: "Finding budget-friendly cart swaps",
           };
           params.emit({
             type: "status",
@@ -384,6 +392,16 @@ export async function runGenieAgentTurn(params: {
                 : undefined,
             );
             if (mergedMax !== undefined) safeInput.max_total = mergedMax;
+          } else if (name === "optimize_cart_budget") {
+            const mergedTarget = tightenMaxTotal(
+              nextState.max_total,
+              typeof safeInput.target_budget === "number"
+                ? safeInput.target_budget
+                : undefined,
+            );
+            if (mergedTarget !== undefined) {
+              safeInput.target_budget = mergedTarget;
+            }
           } else if (
             name === "search_restaurants" ||
             name === "curate_meal_combo" ||
@@ -472,6 +490,15 @@ export async function runGenieAgentTurn(params: {
             ...(errCode ? { error_code: errCode } : {}),
           };
           toolCalls.push(entry);
+
+          if (
+            !isErr &&
+            (name === "add_to_cart" ||
+              name === "preview_order" ||
+              name === "cancel_order")
+          ) {
+            hasMutatedCartOrOrder = true;
+          }
 
           params.emit({
             type: "tool",
@@ -729,19 +756,39 @@ export async function runGenieAgentTurn(params: {
     let usedModel = models[0] ?? "openai/gpt-oss-120b";
     let fallbackUsed = false;
 
+    const isAbortError = (err: unknown): boolean =>
+      Boolean(
+        params.abortSignal?.aborted ||
+          (err instanceof Error && err.name === "AbortError") ||
+          (err &&
+            typeof err === "object" &&
+            "name" in err &&
+            (err as { name?: unknown }).name === "AbortError"),
+      );
+
     for (let i = 0; i < models.length; i++) {
+      if (params.abortSignal?.aborted) {
+        return;
+      }
+
       const modelId = models[i]!;
       usedModel = modelId;
       fallbackUsed = i > 0;
+      let hasEmittedText = false;
+      let streamedText = "";
+      let wasAborted = false;
 
       try {
-        const result = await generateText({
+        const result = streamText({
           model: groq(modelId),
           system: systemPrompt,
           messages: recentMessages,
           tools: filteredTools,
           stopWhen: stepCountIs(4),
           maxOutputTokens: 500,
+          maxRetries: 0,
+          streamRetries: 0,
+          abortSignal: params.abortSignal,
           providerOptions: {
             groq: {
               reasoningEffort: "low",
@@ -749,9 +796,48 @@ export async function runGenieAgentTurn(params: {
           },
         });
 
-        const promptTokens = result.usage?.inputTokens ?? 0;
-        const completionTokens = result.usage?.outputTokens ?? 0;
+        for await (const part of result.stream) {
+          if (part.type === "text-delta") {
+            if (part.text.length > 0) {
+              hasEmittedText = true;
+              streamedText += part.text;
+              params.emit({ type: "text", data: part.text });
+            }
+          } else if (part.type === "error") {
+            throw part.error;
+          } else if (part.type === "abort") {
+            wasAborted = true;
+            break;
+          }
+        }
+
+        if (wasAborted || params.abortSignal?.aborted) {
+          void Promise.resolve(result.usage).catch(() => undefined);
+          return;
+        }
+
+        let promptTokens = 0;
+        let completionTokens = 0;
+        try {
+          const usage = await result.usage;
+          promptTokens = usage?.inputTokens ?? 0;
+          completionTokens = usage?.outputTokens ?? 0;
+        } catch (usageErr) {
+          if (params.abortSignal?.aborted) {
+            return;
+          }
+          throw usageErr;
+        }
+
+        if (params.abortSignal?.aborted) {
+          return;
+        }
+
         const latencyMs = Date.now() - startedAt;
+
+        if (streamedText.trim().length === 0) {
+          params.emit({ type: "text", data: "Done." });
+        }
 
         await logAgentTurn(db, {
           userId: params.userId,
@@ -763,13 +849,6 @@ export async function runGenieAgentTurn(params: {
           toolCalls,
           fallbackUsed,
         });
-
-        // Stream final text in small chunks for responsive UX
-        const text = result.text?.trim() || "Done.";
-        const chunkSize = 48;
-        for (let idx = 0; idx < text.length; idx += chunkSize) {
-          params.emit({ type: "text", data: text.slice(idx, idx + chunkSize) });
-        }
 
         params.emit({
           type: "meta",
@@ -786,20 +865,32 @@ export async function runGenieAgentTurn(params: {
         params.emit({ type: "done", data: {} });
         return;
       } catch (err) {
+        if (wasAborted || isAbortError(err)) {
+          return;
+        }
         lastErr = err;
+        const canRetryFallback =
+          !hasEmittedText &&
+          !hasMutatedCartOrOrder &&
+          toolCalls.length === 0 &&
+          i < models.length - 1;
         const rl = isRateLimitError(err);
         if (rl.limited) {
-          if (i < models.length - 1) {
+          if (canRetryFallback) {
             await sleep(rl.retryAfterMs);
             continue;
           }
           break;
         }
-        if (isModelAvailableError(err) && i < models.length - 1) {
+        if (isModelAvailableError(err) && canRetryFallback) {
           continue;
         }
         break;
       }
+    }
+
+    if (params.abortSignal?.aborted) {
+      return;
     }
 
     const rlFinal = isRateLimitError(lastErr);

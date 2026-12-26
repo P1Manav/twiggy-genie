@@ -94,7 +94,7 @@ describe("session constraint tightening", () => {
     expect(mild.max_spice).toBe(2);
     expect(mild.min_spice).toBeUndefined();
 
-    for (const phrase of ["less spicy", "not spicy", "non spicy", "mild", "no spice", "not extra spicy"]) {
+    for (const phrase of ["less spicy", "not spicy", "non spicy", "mild", "mildly spicy", "no spice", "not extra spicy"]) {
       const res = extractTightenedState(phrase, "veg", [], { extra_allergens: [] });
       expect(res.max_spice, phrase).toBe(2);
       expect(res.min_spice, phrase).toBeUndefined();
@@ -106,16 +106,46 @@ describe("session constraint tightening", () => {
       expect(res.max_spice, phrase).toBeUndefined();
     }
 
+    for (const phrase of [
+      "spicy",
+      "order something spicy under 300",
+      "teekha",
+      "teekhi",
+      "mirchi",
+      "chatpata",
+      "masaledar",
+    ]) {
+      const res = extractTightenedState(phrase, "veg", [], { extra_allergens: [] });
+      expect(res.min_spice, phrase).toBe(3);
+      expect(res.max_spice, phrase).toBeUndefined();
+    }
+
+    for (const phrase of ["hot soup", "hot coffee", "paneer tikka"]) {
+      const res = extractTightenedState(phrase, "veg", [], { extra_allergens: [] });
+      expect(res.min_spice, phrase).toBeUndefined();
+      expect(res.max_spice, phrase).toBeUndefined();
+    }
+
     // Conflict resolution: extra spicy then kam teekha -> min_spice clamped <= max_spice
     const sSpicy = extractTightenedState("bahut teekha", "veg", [], { extra_allergens: [] });
     const sTurnedMild = extractTightenedState("actually less spicy", "veg", [], sSpicy);
     expect(sTurnedMild.max_spice).toBe(2);
     expect(sTurnedMild.min_spice).toBe(2);
 
+    // Conflict resolution: plain spicy then not spicy -> min_spice clamped <= max_spice
+    const sPlainSpicy = extractTightenedState("spicy food", "veg", [], { extra_allergens: [] });
+    const sTurnedNotSpicy = extractTightenedState("not spicy", "veg", [], sPlainSpicy);
+    expect(sTurnedNotSpicy.max_spice).toBe(2);
+    expect(sTurnedNotSpicy.min_spice).toBe(2);
+
     // Conflict resolution: mild then extra spicy -> max_spice never loosened, min_spice clamped
     const sTurnedHot = extractTightenedState("make it extra spicy", "veg", [], mild);
     expect(sTurnedHot.max_spice).toBe(2);
     expect(sTurnedHot.min_spice).toBe(2);
+
+    // Monotonic escalation: plain spicy (3) -> extra spicy (4)
+    const sEscalated = extractTightenedState("extra spicy", "veg", [], sPlainSpicy);
+    expect(sEscalated.min_spice).toBe(4);
   });
 
   it("extracts ETA bounds monotonically without polluting max_total", () => {
