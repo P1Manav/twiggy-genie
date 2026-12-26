@@ -24,3 +24,7 @@ evals/results*.jsonl
 *.tsbuildinfo
 .vercel/
 *.zip
+
+# Local agent skills
+.agents/
+skills-lock.json
