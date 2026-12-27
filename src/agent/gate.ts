@@ -204,6 +204,11 @@ function parseInrAmount(rawNum: string, suffix?: string): number | undefined {
 }
 
 function isNewRequest(lower: string): boolean {
+  const hasFollowUpMarker =
+    /\b(?:swap it|make it|change it|this|current|cart)\b/i.test(lower);
+  if (hasFollowUpMarker) {
+    return false;
+  }
   if (/\b(?:now|instead|next|another|different|switch to)\b/i.test(lower)) {
     return true;
   }
@@ -211,9 +216,7 @@ function isNewRequest(lower: string): boolean {
     /\b(?:dosa|idli|biryani|paneer|curry|noodles|rice|dessert|thali|chaat|seafood|south indian|north indian|chinese|healthy|street food|lunch|dinner|breakfast|snack|meal|combo)\b/i.test(
       lower,
     );
-  const hasFollowUpMarker =
-    /\b(?:swap it|make it|change it|this|current|cart)\b/i.test(lower);
-  return hasCategoryNoun && !hasFollowUpMarker;
+  return hasCategoryNoun;
 }
 
 /**
@@ -235,7 +238,7 @@ export function extractTightenedState(
   // Strip negated diets before matching requested diet
   const dietText = lower
     .replace(
-      /\b(?:not|non)[\s-]*(?:pure\s+)?(?:jain|vegetarian|veg|eggetarian)\b/g,
+      /\b(?:not|non)[\s-]*(?:(?:a|an)\s+)?(?:pure\s+)?(?:jain|vegetarian|veg|eggetarian)\b/g,
       " ",
     )
     .replace(
@@ -309,26 +312,26 @@ export function extractTightenedState(
   const lowerForBudget = lower.replace(etaRe, " ");
   let requestedMaxTotal: number | undefined;
   const prefixBudgetRe =
-    /\b(under|below|max(?:imum)?(?:\s+total)?|max_total|within|at\s+most|less\s+than|budget(?:\s+(?:of|is))?)\s*(?:[:=]\s*)?(?:(₹|rs\.?|inr|rupees?)\s*)?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(k)?(?:\s*(₹|rs\.?|inr|rupees?))?\b/i;
+    /\b(under|below|max(?:imum)?(?:\s+total)?|max_total|within|at\s+most|less\s+than|budget(?:\s+(?:of|is))?)\s*(?:[:=]\s*)?(?:(₹|rs\.?|inr|rupees?)\s*)?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(k)?(?:\s*(₹|rs\.?|inr|rupees?))?(?=$|[\s,.;:!?)]|₹)/gi;
   const hinglishBudgetRe =
-    /\b(?:(₹|rs\.?|inr|rupees?)\s*)?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(k)?\s*(₹|rs\.?|inr|rupees?)?\s*ke\s*andar\b/i;
+    /\b(?:(₹|rs\.?|inr|rupees?)\s*)?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(k)?\s*(₹|rs\.?|inr|rupees?)?\s*ke\s*andar\b/gi;
 
-  const prefixMatch = prefixBudgetRe.exec(lowerForBudget);
-  if (prefixMatch?.[3]) {
-    const cue = prefixMatch[1]?.toLowerCase() ?? "";
-    const hasCurrency = Boolean(prefixMatch[2] || prefixMatch[5]);
-    const val = parseInrAmount(prefixMatch[3], prefixMatch[4]);
+  let m: RegExpExecArray | null;
+  while ((m = prefixBudgetRe.exec(lowerForBudget)) !== null) {
+    const cue = m[1]?.toLowerCase() ?? "";
+    const hasCurrency = Boolean(m[2] || m[5]);
+    const val = parseInrAmount(m[3] ?? "", m[4]);
     if (
       val !== undefined &&
       (hasCurrency || cue.startsWith("budget") || val >= 100)
     ) {
       requestedMaxTotal = val;
     }
-  } else {
-    const hinglishMatch = hinglishBudgetRe.exec(lowerForBudget);
-    if (hinglishMatch?.[2]) {
-      const hasCurrency = Boolean(hinglishMatch[1] || hinglishMatch[4]);
-      const val = parseInrAmount(hinglishMatch[2], hinglishMatch[3]);
+  }
+  if (requestedMaxTotal === undefined) {
+    while ((m = hinglishBudgetRe.exec(lowerForBudget)) !== null) {
+      const hasCurrency = Boolean(m[1] || m[4]);
+      const val = parseInrAmount(m[2] ?? "", m[3]);
       if (val !== undefined && (hasCurrency || val >= 100)) {
         requestedMaxTotal = val;
       }

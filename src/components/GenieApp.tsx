@@ -144,6 +144,8 @@ export function GenieApp() {
   const [copiedMcp, setCopiedMcp] = useState(false);
   const [listening, setListening] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
+  const [ttsSupported, setTtsSupported] = useState(false);
+  const [speakReplies, setSpeakReplies] = useState(false);
   const [quickPrompts, setQuickPrompts] = useState<QuickPromptItem[]>([]);
   const [cartError, setCartError] = useState<string | null>(null);
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
@@ -186,6 +188,7 @@ export function GenieApp() {
   const endRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<InstanceType<SpeechRecognitionCtor> | null>(null);
+  const lastSpokenIdRef = useRef<string | null>(null);
   const mcpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Refs for latest values so memoized children receive stable callbacks across keystrokes.
@@ -214,6 +217,13 @@ export function GenieApp() {
     if (w.SpeechRecognition || w.webkitSpeechRecognition) {
       setSpeechSupported(true);
     }
+    if (
+      typeof window !== "undefined" &&
+      "speechSynthesis" in window &&
+      typeof SpeechSynthesisUtterance !== "undefined"
+    ) {
+      setTtsSupported(true);
+    }
     return () => {
       mountedRef.current = false;
       abortRef.current?.abort();
@@ -225,6 +235,13 @@ export function GenieApp() {
           recognitionRef.current.stop();
         } catch {
           // ignore already-stopped recognition
+        }
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // ignore speechSynthesis cancel errors
         }
       }
       if (mcpTimerRef.current) clearTimeout(mcpTimerRef.current);
@@ -396,6 +413,14 @@ export function GenieApp() {
 
   const newConversation = useCallback(() => {
     abortRef.current?.abort();
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore speechSynthesis cancel errors
+      }
+    }
+    lastSpokenIdRef.current = null;
     clearStoredSession();
     setMessages([]);
     setPreview(null);
@@ -419,6 +444,41 @@ export function GenieApp() {
     setStreamingId(null);
     setStatusLine(null);
   }, []);
+
+  const toggleSpeakReplies = useCallback(() => {
+    setSpeakReplies((prev) => {
+      const next = !prev;
+      if (!next && typeof window !== "undefined" && "speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // ignore speechSynthesis cancel errors
+        }
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!ttsSupported || !speakReplies || busy || streamingId !== null) return;
+    const lastAssistant = [...messages]
+      .reverse()
+      .find(
+        (m) =>
+          m.role === "assistant" && !m.error && m.content.trim().length > 0,
+      );
+    if (!lastAssistant || lastSpokenIdRef.current === lastAssistant.id) return;
+    lastSpokenIdRef.current = lastAssistant.id;
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(lastAssistant.content);
+      utterance.lang = "en-IN";
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      // ignore browser speechSynthesis errors
+    }
+  }, [ttsSupported, speakReplies, busy, streamingId, messages]);
 
   const toggleVoice = useCallback(() => {
     if (!speechSupported) return;
@@ -1522,6 +1582,9 @@ export function GenieApp() {
               speechSupported={speechSupported}
               listening={listening}
               onToggleVoice={toggleVoice}
+              ttsSupported={ttsSupported}
+              speakReplies={speakReplies}
+              onToggleSpeak={toggleSpeakReplies}
               onRepeatUsual={handleRepeatUsual}
               onOpenExplorer={openExplorer}
               onOpenComboBuilder={openCombo}

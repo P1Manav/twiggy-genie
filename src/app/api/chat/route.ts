@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { z } from "zod";
-import { getProfileByUserId } from "@/core";
+import { enforceRateLimit, getProfileByUserId } from "@/core";
 import { getDb } from "@/db";
 import { requireRequestUser } from "@/lib/auth";
 import { jsonError } from "@/lib/http";
@@ -68,6 +68,17 @@ export async function POST(req: Request) {
   let user;
   try {
     user = await requireRequestUser(req);
+  } catch (err) {
+    return jsonError(err);
+  }
+
+  const limitPerMin = Number(process.env.CHAT_RATE_LIMIT_PER_MIN ?? 30);
+  try {
+    await enforceRateLimit(getDb(), {
+      key: `chat:${user.userId}`,
+      limit: Number.isFinite(limitPerMin) && limitPerMin > 0 ? limitPerMin : 30,
+      windowSeconds: 60,
+    });
   } catch (err) {
     return jsonError(err);
   }

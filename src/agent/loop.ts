@@ -350,6 +350,15 @@ export async function runGenieAgentTurn(params: {
   const startedAt = Date.now();
   const toolCalls: ToolCallLogEntry[] = [];
   let hasMutatedCartOrOrder = false;
+  const turnSnapshot: {
+    cart: CartView | null;
+    preview: {
+      status: "ready" | "needs_high_value_confirmation";
+      restaurant_name: string;
+      total: number;
+      eta_minutes?: number;
+    } | null;
+  } = { cart: null, preview: null };
   const nextState: SessionState = { ...params.state };
 
   const profile = await getProfileByUserId(db, params.userId);
@@ -841,21 +850,37 @@ export async function runGenieAgentTurn(params: {
               const rest = parsed.restaurant as { id?: string } | null | undefined;
               if (rest?.id) nextState.last_restaurant_id = rest.id;
               nextState.pending_confirmation = null;
+              turnSnapshot.preview = null;
+              turnSnapshot.cart = parsed as unknown as CartView;
               params.emit({ type: "cart", data: parsed });
             } else if (name === "view_cart") {
+              turnSnapshot.cart = parsed as unknown as CartView;
               params.emit({ type: "cart", data: parsed });
             } else if (name === "preview_order") {
+              const previewStatus =
+                parsed.status === "needs_high_value_confirmation"
+                  ? "needs_high_value_confirmation"
+                  : "ready";
+              const previewTotal = Number(parsed.total ?? 0);
+              const previewRestaurant = String(parsed.restaurant_name ?? "");
+              const previewEta =
+                typeof parsed.eta_minutes === "number"
+                  ? parsed.eta_minutes
+                  : undefined;
+              turnSnapshot.preview = {
+                status: previewStatus,
+                restaurant_name: previewRestaurant,
+                total: previewTotal,
+                eta_minutes: previewEta,
+              };
               nextState.pending_confirmation = {
-                status:
-                  parsed.status === "needs_high_value_confirmation"
-                    ? "needs_high_value_confirmation"
-                    : "ready",
+                status: previewStatus,
                 confirmation_id:
                   typeof parsed.confirmation_id === "string"
                     ? parsed.confirmation_id
                     : null,
-                total: Number(parsed.total ?? 0),
-                restaurant_name: String(parsed.restaurant_name ?? ""),
+                total: previewTotal,
+                restaurant_name: previewRestaurant,
                 expires_at:
                   typeof parsed.expires_at === "string"
                     ? parsed.expires_at
@@ -915,7 +940,7 @@ export async function runGenieAgentTurn(params: {
           system: systemPrompt,
           messages: recentMessages,
           tools: filteredTools,
-          stopWhen: stepCountIs(4),
+          stopWhen: stepCountIs(6),
           maxOutputTokens: 500,
           maxRetries: 0,
           streamRetries: 0,
@@ -967,7 +992,37 @@ export async function runGenieAgentTurn(params: {
         const latencyMs = Date.now() - startedAt;
 
         if (streamedText.trim().length === 0) {
-          params.emit({ type: "text", data: "Done." });
+          let fallbackSummary = "";
+          const activePreview = turnSnapshot.preview;
+          if (activePreview) {
+            if (activePreview.status === "needs_high_value_confirmation") {
+              fallbackSummary = `Order preview ready from ${activePreview.restaurant_name || "the restaurant"} for ₹${activePreview.total}. Because this exceeds ₹2,000, please confirm high value on the card to proceed.`;
+            } else {
+              const etaSuffix = activePreview.eta_minutes
+                ? ` (ETA ${activePreview.eta_minutes} min)`
+                : "";
+              fallbackSummary = `Order preview ready from ${activePreview.restaurant_name || "the restaurant"} for ₹${activePreview.total}${etaSuffix}. Please confirm on the card or reply "yes" to place your order.`;
+            }
+          } else {
+            const latestCart =
+              turnSnapshot.cart ??
+              (await viewCart(db, params.userId).catch(() => null));
+            if (
+              latestCart &&
+              latestCart.items.length > 0 &&
+              latestCart.restaurant
+            ) {
+              const itemCount = latestCart.items.reduce(
+                (sum, item) => sum + item.quantity,
+                0,
+              );
+              fallbackSummary = `Your cart has ${itemCount} item${itemCount === 1 ? "" : "s"} from ${latestCart.restaurant.name} totaling ₹${latestCart.total}. Review your cart or ask me to preview and place your order.`;
+            } else {
+              fallbackSummary =
+                "Your cart is currently empty. Ask me to search for a dish, cuisine, or budget whenever you're ready.";
+            }
+          }
+          params.emit({ type: "text", data: fallbackSummary });
         }
 
         await logAgentTurn(db, {

@@ -65,22 +65,28 @@ sequenceDiagram
 
     U->>UI: "spicy veg under 300, no peanuts"
     UI->>CHAT: POST /api/chat
-    Note over CHAT: extractTightenedState -> min_spice: 3, max_total: 300, extra_allergens
-    CHAT->>LLM: prompt + 12 allowed tools (NO place_order, clear_cart, reorder_past_order, or acknowledge_high_value)
+    Note over CHAT: enforceRateLimit(chat:userId, 30/min) -> 429 if exceeded
+    Note over CHAT: extractTightenedState -> stricter_diet, extra_allergens, min_spice, max_total
+    CHAT->>LLM: prompt + 12 allowed tools (stepCountIs(6); NO place_order, clear_cart, reorder_past_order, or acknowledge_high_value)
     LLM-->>CHAT: Incremental text-delta tokens streamed immediately as NDJSON
-    LLM->>MCP: search_restaurants(...)
+    LLM->>MCP: search_restaurants(...) (loop injects tightened exclude_allergens + require_diet)
     MCP->>CORE: searchRestaurants(userId, ...)
     CORE->>DB: SELECT restaurants (NO description column) + dishes
-    LLM->>MCP: add_to_cart(dish_id, 1)
-    MCP->>CORE: addToCart (Guardrail check #1)
-    LLM->>MCP: preview_order(max_total: 300)
-    MCP->>CORE: previewOrder (Guardrail check #2)
+    LLM->>MCP: add_to_cart(dish_id, 1, exclude_allergens, require_diet)
+    MCP->>CORE: addToCart (Guardrail check #1 with tightenProfile)
+    LLM->>MCP: preview_order(max_total: 300, exclude_allergens, require_diet)
+    MCP->>CORE: previewOrder (Guardrail check #2 with tightenProfile)
     CORE->>DB: INSERT confirmations (TTL 10m, items_hash)
     UI-->>U: Confirmation Card (or 2-step card if total > ₹2,000)
-    U->>UI: Click Confirm (or reply strict "yes" / "haan")
-    UI->>CHAT: action: confirm_order (bypasses LLM)
-    CHAT->>CORE: placeOrder (Guardrail check #3)
-    CORE->>DB: Tx: LOCK cart -> UPDATE confirmations WHERE used_at IS NULL RETURNING -> INSERT order -> CLEAR cart
+    alt User cancels pending confirmation ("cancel" / "no" / "mat karo")
+        U->>CHAT: "no" / "cancel" (hasPendingConfirmation=true)
+        CHAT->>CORE: invalidatePendingConfirmations (placed orders untouched)
+    else User confirms ("yes" / "haan kar do" / Confirm button)
+        U->>UI: Click Confirm (or reply strict "yes" / "haan kar do")
+        UI->>CHAT: action: confirm_order (bypasses LLM)
+        CHAT->>CORE: placeOrder(userId, confirmationId, overrides) (Guardrail check #3 re-checks cart)
+        CORE->>DB: Tx: LOCK cart -> UPDATE confirmations WHERE used_at IS NULL RETURNING -> INSERT order -> CLEAR cart
+    end
     CRON->>DB: advance_orders(20)
     U->>REST: Optional demo step: POST /api/orders/:id/advance -> advanceUserOrderStage (FOR UPDATE lock)
     UI->>DB: SSE /api/orders/:id/stream -> PLACED..DELIVERED
@@ -92,7 +98,7 @@ sequenceDiagram
 `src/mcp/catalog.ts` and `src/mcp/server.ts` expose **15 MCP tools**, **6 MCP resources** (`5` static: `twiggy://profile`, `twiggy://cart`, `twiggy://city/insights`, `twiggy://orders/recent`, `twiggy://safety/matrix`, plus `1` URI template: `twiggy://restaurant/{id}/menu`), and **4 MCP prompts** (`plan-safe-meal`, `safe-substitute`, `compare-city-options`, `audit-cart-safety`).
 - In the in-app concierge (`src/agent/loop.ts`), `LLM_ALLOWED_TOOLS` exposes **12** tools (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `track_order`, `cancel_order`, `curate_meal_combo`, `find_safe_alternatives`, `compare_options`, `get_city_insights`, `optimize_cart_budget`).
 - `place_order`, `clear_cart`, and `reorder_past_order` are **excluded** from `LLM_ALLOWED_TOOLS`, and `preview_order` strips any LLM-supplied `acknowledge_high_value` flag.
-- `/api/chat` uses Vercel AI SDK `streamText` (`result.stream`) to emit `text-delta` tokens incrementally as they arrive, handles `AbortSignal` disconnects cleanly without false `AGENT_ERROR` logs, and only retries a fallback Groq model if zero text, zero tool calls, and zero cart/order mutations occurred.
+- `/api/chat` enforces a per-user Postgres rate limit (`CHAT_RATE_LIMIT_PER_MIN`, default `30/min`), uses Vercel AI SDK `streamText` (`result.stream`) with `stepCountIs(6)` to emit `text-delta` tokens incrementally as they arrive, handles `AbortSignal` disconnects cleanly without false `AGENT_ERROR` logs, and only retries a fallback Groq model if zero text has been emitted and zero cart/order mutations have occurred (`!hasEmittedText && !hasMutatedCartOrOrder`, allowing fallback after read-only tool calls).
 
 ### Interactive Showcase Capabilities
 - **Live MCP Lab (`/mcp-playground` + `GET /api/mcp/manifest`):** Lets visitors inspect the full MCP catalog unauthenticated, mint/revoke ephemeral 1-hour tokens when signed in (kept in memory only), invoke real JSON-RPC 2.0 calls against `/mcp` (supporting both JSON and SSE responses + `Mcp-Session-Id`), and run 1-click guardrail probes (`R013` closed kitchen, `D0352` untagged fish, `R023` injection kitchen, `>₹2,000` preview).

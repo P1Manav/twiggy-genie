@@ -30,6 +30,11 @@ import {
 } from "./guardrails";
 import { evaluateRestaurantOpen } from "./hours";
 import { getProfileByUserId } from "./profile";
+import {
+  matchesSearchQuery,
+  normalizeCuisineInput,
+  tokenizeSearchQuery,
+} from "./search";
 
 export interface ComboRequest {
   budget: number;
@@ -185,13 +190,8 @@ function addUnknownAllergenWarnings(
   }
 }
 
-function tokenizeQuery(query?: string): string[] {
-  const trimmed = query?.trim().toLowerCase() ?? "";
-  if (!trimmed) return [];
-  return trimmed
-    .split(/\s+/)
-    .map((t) => t.trim())
-    .filter((t) => t.length >= 1);
+function tokenizeQuery(query?: string, hasSpiceFilter = false): string[] {
+  return tokenizeSearchQuery(query, { hasSpiceFilter });
 }
 
 function matchesQueryTokens(
@@ -200,9 +200,7 @@ function matchesQueryTokens(
   restaurantName: string,
   cuisine: string,
 ): boolean {
-  if (tokens.length === 0) return true;
-  const hay = `${dishName} ${restaurantName} ${cuisine}`.toLowerCase();
-  return tokens.every((tok) => hay.includes(tok));
+  return matchesSearchQuery(tokens, dishName, restaurantName, cuisine);
 }
 
 function evaluateDishOrderability(params: {
@@ -459,8 +457,11 @@ export function buildComboFromCandidates(params: {
   const warnings = new Set<string>();
   addUnknownAllergenWarnings(profile, warnings);
 
-  const cuisineFilter = input.cuisine?.trim().toLowerCase() ?? "";
-  const queryTokens = tokenizeQuery(input.query);
+  const cuisineFilter = normalizeCuisineInput(input.cuisine).toLowerCase();
+  const queryTokens = tokenizeQuery(
+    input.query,
+    input.min_spice !== undefined || input.max_spice !== undefined,
+  );
   const preferJain = Boolean(input.prefer_jain || profile.diet === "jain");
 
   const openCityRests = new Map<string, RestaurantRecord>();
@@ -715,8 +716,8 @@ export function rankAlternativesFromCandidates(params: {
     }
   }
 
-  const cuisineFilter = input.cuisine?.trim().toLowerCase() ?? "";
-  const queryTokens = tokenizeQuery(input.query);
+  const cuisineFilter = normalizeCuisineInput(input.cuisine).toLowerCase();
+  const queryTokens = tokenizeQuery(input.query, input.max_spice !== undefined);
 
   const scoreCandidate = (d: DishRecord, rest: RestaurantRecord, eta: number) => {
     let s = d.rating * 10 + rest.rating * 4 - eta * 0.08;

@@ -17,6 +17,78 @@ import {
 import { evaluateRestaurantOpen } from "./hours";
 import { getProfileByUserId } from "./profile";
 
+const SEARCH_FILLER_WORDS = new Set([
+  "something",
+  "some",
+  "food",
+  "a",
+  "an",
+  "dish",
+  "dishes",
+  "please",
+]);
+
+export function normalizeCuisineInput(raw?: string): string {
+  if (!raw) return "";
+  return raw
+    .trim()
+    .replace(/(?:\s+(?:food|cuisine|dishes?))+$/i, "")
+    .trim();
+}
+
+export function singularizeToken(token: string): string | null {
+  if (token.length < 4) return null;
+  if (token.endsWith("ies") && token.length > 4) {
+    return `${token.slice(0, -3)}y`;
+  }
+  if (
+    (token.endsWith("oes") ||
+      token.endsWith("ches") ||
+      token.endsWith("shes") ||
+      token.endsWith("sses") ||
+      token.endsWith("xes")) &&
+    token.length > 4
+  ) {
+    return token.slice(0, -2);
+  }
+  if (token.endsWith("s") && !token.endsWith("ss")) {
+    return token.slice(0, -1);
+  }
+  return null;
+}
+
+export function tokenizeSearchQuery(
+  query?: string,
+  options?: { hasSpiceFilter?: boolean },
+): string[] {
+  const trimmed = query?.trim().toLowerCase() ?? "";
+  if (!trimmed) return [];
+  return trimmed
+    .split(/\s+/)
+    .map((t) => t.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, ""))
+    .filter((t) => {
+      if (t.length < 2) return false;
+      if (SEARCH_FILLER_WORDS.has(t)) return false;
+      if (options?.hasSpiceFilter && t === "spicy") return false;
+      return true;
+    });
+}
+
+export function matchesSearchQuery(
+  tokens: string[],
+  dishName: string,
+  restaurantName: string,
+  cuisine: string,
+): boolean {
+  if (tokens.length === 0) return true;
+  const hay = `${dishName} ${restaurantName} ${cuisine}`.toLowerCase();
+  return tokens.every((tok) => {
+    if (hay.includes(tok)) return true;
+    const stem = singularizeToken(tok);
+    return stem !== null && hay.includes(stem);
+  });
+}
+
 export interface SearchInput {
   query?: string;
   cuisine?: string;
@@ -81,8 +153,9 @@ export async function searchRestaurants(
   const restConditions = [
     sql`lower(${restaurants.city}) = lower(${profile.city})`,
   ];
-  if (input.cuisine?.trim()) {
-    restConditions.push(ilike(restaurants.cuisine, input.cuisine.trim()));
+  const normalizedCuisine = normalizeCuisineInput(input.cuisine);
+  if (normalizedCuisine) {
+    restConditions.push(ilike(restaurants.cuisine, normalizedCuisine));
   }
   if (input.min_rating !== undefined) {
     restConditions.push(gte(restaurants.rating, input.min_rating));
@@ -122,8 +195,6 @@ export async function searchRestaurants(
     dishConditions.push(eq(dishes.jainFriendly, true));
   }
 
-  const queryTerm = input.query?.trim().toLowerCase() ?? "";
-
   const candidateDishes = await db
     .select({
       id: dishes.id,
@@ -147,21 +218,17 @@ export async function searchRestaurants(
 
   // Group safe matching dishes by restaurant
   const dishesByRest = new Map<string, { dish: PublicDish; eta: number }[]>();
-  const queryTokens = queryTerm
-    .split(/\s+/)
-    .map((t) => t.trim())
-    .filter((t) => t.length >= 2);
+  const hasSpiceFilter =
+    input.min_spice !== undefined || input.max_spice !== undefined;
+  const queryTokens = tokenizeSearchQuery(input.query, { hasSpiceFilter });
 
   for (const d of candidateDishes) {
     const rest = restById.get(d.restaurantId);
     if (!rest) continue;
 
     // Query matches dish name, restaurant name, OR cuisine field
-    if (queryTokens.length > 0) {
-      const hay = `${d.name} ${rest.name} ${rest.cuisine}`.toLowerCase();
-      if (!queryTokens.every((tok) => hay.includes(tok))) {
-        continue;
-      }
+    if (!matchesSearchQuery(queryTokens, d.name, rest.name, rest.cuisine)) {
+      continue;
     }
 
     const safety = checkDishSafety(
@@ -287,7 +354,7 @@ export async function getMenu(
     .where(eq(dishes.restaurantId, rest.id))
     .orderBy(asc(dishes.id));
 
-  const q = input.query?.trim().toLowerCase() ?? "";
+  const menuTokens = tokenizeSearchQuery(input.query);
   const safeDishes: PublicDish[] = [];
   const blockedDishes: Array<{ dish: PublicDish; code: string; reason: string }> = [];
   const warnings = new Set<string>();
@@ -299,7 +366,7 @@ export async function getMenu(
   }
 
   for (const d of allDishes) {
-    if (q && !d.name.toLowerCase().includes(q)) continue;
+    if (!matchesSearchQuery(menuTokens, d.name, "", "")) continue;
 
     const pub = toPublicDish({
       id: d.id,

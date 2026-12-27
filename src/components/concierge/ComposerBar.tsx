@@ -11,6 +11,8 @@ import {
   ShieldCheck,
   Square,
   UtensilsCrossed,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 
 interface ComposerBarProps {
@@ -22,6 +24,9 @@ interface ComposerBarProps {
   speechSupported: boolean;
   listening: boolean;
   onToggleVoice: () => void;
+  ttsSupported?: boolean;
+  speakReplies?: boolean;
+  onToggleSpeak?: () => void;
   onRepeatUsual: () => void;
   onOpenExplorer?: () => void;
   onOpenComboBuilder?: () => void;
@@ -37,6 +42,9 @@ export const ComposerBar = memo(function ComposerBar({
   speechSupported,
   listening,
   onToggleVoice,
+  ttsSupported,
+  speakReplies,
+  onToggleSpeak,
   onRepeatUsual,
   onOpenExplorer,
   onOpenComboBuilder,
@@ -134,6 +142,26 @@ export const ComposerBar = memo(function ComposerBar({
               <MicOff className="h-4 w-4" strokeWidth={1.9} />
             ) : (
               <Mic className="h-4 w-4" strokeWidth={1.9} />
+            )}
+          </button>
+        )}
+        {ttsSupported && onToggleSpeak && (
+          <button
+            type="button"
+            onClick={onToggleSpeak}
+            aria-label={speakReplies ? "Mute spoken replies" : "Speak assistant replies"}
+            aria-pressed={Boolean(speakReplies)}
+            title={speakReplies ? "Voice replies on" : "Voice replies off"}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
+              speakReplies
+                ? "ember-btn text-white"
+                : "text-fg-secondary hover:bg-surface-2 hover:text-fg"
+            }`}
+          >
+            {speakReplies ? (
+              <Volume2 className="h-4 w-4" strokeWidth={1.9} />
+            ) : (
+              <VolumeX className="h-4 w-4" strokeWidth={1.9} />
             )}
           </button>
         )}

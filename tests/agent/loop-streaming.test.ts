@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { APICallError } from "ai";
+import { CoreError } from "@/core/errors";
 
 const mockDb = { __mockDb: true };
 
@@ -10,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   viewCart: vi.fn(),
   createApiToken: vi.fn(),
   revokeApiToken: vi.fn(),
+  enforceRateLimit: vi.fn(),
   getGroqModels: vi.fn(),
   getGroqProvider: vi.fn(),
   logAgentTurn: vi.fn(),
@@ -41,6 +43,17 @@ vi.mock("@/core", async () => {
     viewCart: mocks.viewCart,
     createApiToken: mocks.createApiToken,
     revokeApiToken: mocks.revokeApiToken,
+    enforceRateLimit: mocks.enforceRateLimit,
+  };
+});
+
+vi.mock("@/core/rate-limit", async () => {
+  const actual = await vi.importActual<typeof import("@/core/rate-limit")>(
+    "@/core/rate-limit",
+  );
+  return {
+    ...actual,
+    enforceRateLimit: mocks.enforceRateLimit,
   };
 });
 
@@ -112,6 +125,7 @@ describe("runGenieAgentTurn incremental streaming & fallback invariants", () => 
       token: "twg_tmp",
     });
     mocks.revokeApiToken.mockResolvedValue(undefined);
+    mocks.enforceRateLimit.mockResolvedValue(undefined);
     mocks.getGroqModels.mockReturnValue(["model-primary", "model-fallback"]);
     mocks.getGroqProvider.mockReturnValue((modelId: string) => ({ modelId }));
     mocks.logAgentTurn.mockResolvedValue(undefined);
@@ -192,7 +206,7 @@ describe("runGenieAgentTurn incremental streaming & fallback invariants", () => 
     });
   });
 
-  it("emits 'Done.' when stream completes normally with empty text", async () => {
+  it("emits a cart/preview fallback summary (never 'Done.') when stream completes normally with empty text", async () => {
     mocks.streamText.mockReturnValueOnce({
       stream: makeAsyncStream([
         {
@@ -216,9 +230,66 @@ describe("runGenieAgentTurn incremental streaming & fallback invariants", () => 
 
     const textEvents = events
       .filter((e) => e.type === "text")
-      .map((e) => e.data);
-    expect(textEvents).toEqual(["Done."]);
+      .map((e) => e.data as string);
+    expect(textEvents).toHaveLength(1);
+    expect(textEvents[0]).not.toBe("Done.");
+    expect(textEvents[0]!.trim().length).toBeGreaterThan(0);
     expect(events.at(-1)?.type).toBe("done");
+
+    // When a cart/preview mutation happened in the turn with empty LLM text, emit cart/preview summary
+    const previewExec = vi.fn(async () => ({
+      structuredContent: {
+        status: "ready",
+        confirmation_id: "cfm_abc",
+        restaurant_id: "R001",
+        restaurant_name: "Spice Hub",
+        items: [{ dish_id: "D001", name: "Paneer Tikka", price: 240, quantity: 1, line_total: 240 }],
+        total: 240,
+        expires_at: "2026-12-27T14:00:00.000Z",
+      },
+    }));
+    mocks.createMCPClient.mockResolvedValueOnce({
+      tools: async () => ({
+        preview_order: {
+          description: "Preview order",
+          execute: previewExec,
+        },
+      }),
+      close: async () => undefined,
+    });
+    mocks.streamText.mockImplementationOnce(
+      (opts: { tools: Record<string, { execute: (a: unknown, b: unknown) => Promise<unknown> }> }) => ({
+        stream: {
+          async *[Symbol.asyncIterator]() {
+            await opts.tools.preview_order!.execute({}, {});
+            yield {
+              type: "finish",
+              finishReason: "stop",
+              rawFinishReason: "stop",
+              totalUsage: { inputTokens: 8, outputTokens: 0 },
+            };
+          },
+        },
+        usage: Promise.resolve({ inputTokens: 8, outputTokens: 0 }),
+      }),
+    );
+
+    const previewEvents: AgentEvent[] = [];
+    await runGenieAgentTurn({
+      userId: "u1",
+      sessionId: "s1",
+      messages: [{ role: "user", content: "preview order" }],
+      state: { extra_allergens: [] },
+      emit: (e) => previewEvents.push(e),
+    });
+
+    const previewTexts = previewEvents
+      .filter((e) => e.type === "text")
+      .map((e) => e.data as string);
+    expect(previewTexts).toHaveLength(1);
+    expect(previewTexts[0]).not.toBe("Done.");
+    expect(previewTexts[0]).toMatch(/Spice Hub|240|confirm|preview/i);
+    expect(previewEvents.at(-1)?.type).toBe("done");
   });
 
   it("retries fallback model when error occurs before any text emission or tool call", async () => {
@@ -575,5 +646,35 @@ describe("runGenieAgentTurn incremental streaming & fallback invariants", () => 
     expect(bodyText).not.toContain("AGENT_ERROR");
     expect(bodyText).not.toContain("INTERNAL_ERROR");
     expect(mocks.logAgentTurn).not.toHaveBeenCalled();
+  });
+
+  it("returns 429 RATE_LIMITED from POST /api/chat when enforceRateLimit rejects", async () => {
+    mocks.enforceRateLimit.mockRejectedValueOnce(
+      new CoreError("RATE_LIMITED", "Rate limit exceeded (30 requests per 60s).", {
+        hint: "Retry after 60 seconds.",
+      }),
+    );
+
+    const res = await chatPost(
+      new Request("http://localhost/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: [{ role: "user", content: "show veg dishes" }],
+        }),
+      }),
+    );
+
+    expect(res.status).toBe(429);
+    const json = (await res.json()) as { error?: { code?: string } };
+    expect(json.error?.code).toBe("RATE_LIMITED");
+    expect(mocks.enforceRateLimit).toHaveBeenCalledWith(
+      mockDb,
+      expect.objectContaining({
+        key: "chat:u1",
+        windowSeconds: 60,
+      }),
+    );
+    expect(mocks.streamText).not.toHaveBeenCalled();
   });
 });

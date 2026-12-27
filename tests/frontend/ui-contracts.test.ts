@@ -700,6 +700,61 @@ describe("AppHeader, page shells, and concierge subcomponents SSR contracts", ()
     expect(composerHtml).toContain('aria-pressed="true"');
     expect(composerHtml).toContain("Listening for voice input...");
     expect(composerHtml).toContain("Repeat usual");
+
+    const composerNoTtsHtml = renderHtml(
+      React.createElement(ComposerBar, {
+        input: "Order idli",
+        onInputChange: vi.fn(),
+        onSubmit: vi.fn(),
+        busy: false,
+        onStop: vi.fn(),
+        speechSupported: false,
+        listening: false,
+        onToggleVoice: vi.fn(),
+        onRepeatUsual: vi.fn(),
+      }),
+    );
+    assertCleanMarkup(composerNoTtsHtml);
+    expect(composerNoTtsHtml).not.toContain('aria-pressed="true"');
+    expect(composerNoTtsHtml).not.toContain('aria-pressed="false"');
+
+    const composerTtsOffHtml = renderHtml(
+      React.createElement(ComposerBar, {
+        input: "Order idli",
+        onInputChange: vi.fn(),
+        onSubmit: vi.fn(),
+        busy: false,
+        onStop: vi.fn(),
+        speechSupported: false,
+        listening: false,
+        onToggleVoice: vi.fn(),
+        onRepeatUsual: vi.fn(),
+        ttsSupported: true,
+        speakReplies: false,
+        onToggleSpeak: vi.fn(),
+      }),
+    );
+    assertCleanMarkup(composerTtsOffHtml);
+    expect(composerTtsOffHtml).toContain('aria-pressed="false"');
+
+    const composerTtsOnHtml = renderHtml(
+      React.createElement(ComposerBar, {
+        input: "Order idli",
+        onInputChange: vi.fn(),
+        onSubmit: vi.fn(),
+        busy: false,
+        onStop: vi.fn(),
+        speechSupported: false,
+        listening: false,
+        onToggleVoice: vi.fn(),
+        onRepeatUsual: vi.fn(),
+        ttsSupported: true,
+        speakReplies: true,
+        onToggleSpeak: vi.fn(),
+      }),
+    );
+    assertCleanMarkup(composerTtsOnHtml);
+    expect(composerTtsOnHtml).toContain('aria-pressed="true"');
   });
 
   it("renders AppHeader optional quick actions and CockpitSidebar spice/ETA constraint pills", () => {
