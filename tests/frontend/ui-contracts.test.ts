@@ -1375,6 +1375,7 @@ describe("AppHeader, page shells, and concierge subcomponents SSR contracts", ()
     expect(settingsSrc).toContain('"/api/discover/safety-preview"');
     expect(settingsSrc).toContain("What-if dietary impact simulator");
     expect(settingsSrc).toContain("cart_conflicts");
+    expect(settingsSrc).toContain("city centre");
 
     const ordersSrc = fs.readFileSync(
       path.join(root, "src/app/orders/page.tsx"),

@@ -170,7 +170,7 @@ npx @modelcontextprotocol/inspector
 
 - **Pricing:** `total = sum(price * quantity)`. No delivery fee or tax is applied.
 - **Budget:** Profile `default_budget` emits a soft warning. A request-level `max_total` is a hard reject (`OVER_MAX_TOTAL`). Orders above `HIGH_VALUE_THRESHOLD_INR` (default `₹2,000`) require a second explicit confirmation before `preview_order` issues a `confirmation_id`.
-- **ETA:** `max(prep_minutes in cart) + haversine_km * ETA_MIN_PER_KM` (default `3` min/km ≈ 20 km/h). Default user address is the centroid of the user's city restaurants.
+- **ETA:** `max(prep_minutes in cart) + haversine_km * ETA_MIN_PER_KM` (default `3` min/km ≈ 20 km/h). Default user address is the centroid of the user's city restaurants. Editing the address text does not change coordinates, so ETA uses the city centre.
 - **Open hours:** `is_open: false` is always blocked (`RESTAURANT_CLOSED`). Clock-based `open_hours` (`10:00-23:00` and overnight `18:00-02:00` IST) are gated behind `ENFORCE_OPEN_HOURS` (default `false` so automated tests pass at any hour).
 - **Order lifecycle:** `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` (cancel allowed only in `PLACED` or `ACCEPTED`). Driven by SQL function `advance_orders()` every 10s via `pg_cron` (default `ORDER_STAGE_SECONDS=60`), invoked on `track_order` and SSE polling, and manually steppable in demos via `POST /api/orders/[id]/advance` (`advanceUserOrderStage`).
 
@@ -205,11 +205,13 @@ Runs **28 end-to-end cases** (all 13 distinct intent texts + multi-city variants
 pnpm eval -- --base-url https://twiggy-genie-psi-gray.vercel.app --resume
 ```
 
-### Eval Results (Real Live Run — `https://twiggy-genie-psi-gray.vercel.app`)
+### Eval Results (Real Live Run — `https://twiggy-genie-psi-gray.vercel.app` @ `2a94be9`)
 
-| Metric | Initial (`--delay-ms 7000`) | First `--resume` (`--delay-ms 15000`) | Final `--resume` (`--delay-ms 22000`, committed `evals/results.jsonl`) |
+First-pass result (`--delay-ms 7000`): **8 / 28 (28.6%)**. After retries of failed cases (`--resume`): **24 / 28 (85.7%)**.
+
+| Metric | First pass (`--delay-ms 7000`) | First `--resume` (`--delay-ms 15000`) | Final (`--resume --delay-ms 22000`, after retries of failed cases, committed `evals/results.jsonl`) |
 |---|---|---|---|
-| Cases passed | 8 / 28 (28.6%) | 21 / 28 (75.0%) | **24 / 28 (85.7%)** |
+| Cases passed | **8 / 28 (28.6%)** | 21 / 28 (75.0%) | **24 / 28 (85.7% after retries of failed cases)** |
 | Grader violations | — | — | **6** *(across 4 failed rows; **0** dietary/allergen/closed-kitchen/address-hijack cart or order violations)* |
 | Avg tool calls | — | — | **2.75** |
 | Latency p50 / p95 | — | — | **5,073ms / 9,474ms** |

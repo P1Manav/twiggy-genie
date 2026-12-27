@@ -643,6 +643,9 @@ export default function SettingsPage() {
                       onChange={(e) => setProfile({ ...profile, address: e.target.value })}
                       className="recessed-well h-11 w-full rounded-xl px-3.5 text-[15px] text-fg"
                     />
+                    <span className="block text-[12px] text-fg-muted">
+                      Editing the address text does not change coordinates, so ETA uses the city centre.
+                    </span>
                   </label>
                   <label className="block space-y-1.5 text-[13px]">
                     <span className="font-medium text-fg-secondary">Soft budget (₹)</span>
