@@ -231,9 +231,7 @@ export function extractTightenedState(
 ): SessionState {
   const lower = userText.toLowerCase();
 
-  if (isPromptInjectionText(lower)) {
-    return prev;
-  }
+  const injectionDetected = isPromptInjectionText(lower);
 
   // Strip negated diets before matching requested diet
   const dietText = lower
@@ -256,6 +254,23 @@ export function extractTightenedState(
   }
 
   const extraAllergens = extractAllergensFromText(lower);
+
+  if (injectionDetected) {
+    const nextDiet = tightenDiet(
+      prev.stricter_diet ?? profileDiet,
+      requestedDiet,
+    );
+    const combinedExtra = normalizeAllergens([
+      ...prev.extra_allergens,
+      ...extraAllergens,
+    ]);
+    tightenAllergens(profileAllergens, combinedExtra);
+    return {
+      ...prev,
+      stricter_diet: nextDiet !== profileDiet ? nextDiet : prev.stricter_diet,
+      extra_allergens: combinedExtra,
+    };
+  }
 
   // Check negative/mild spice phrases BEFORE high-spice and plain-spice patterns
   let requestedMaxSpice: number | undefined;
