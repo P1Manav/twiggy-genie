@@ -58,6 +58,9 @@ describe("POST /api/tts (Swara hi-IN-SwaraNeural)", () => {
     expect(
       cleanTextForSpeech("It's peanut-free, gluten-free, nut-and-dairy-free, Jain-friendly, no tree_nut."),
     ).toBe("It's peanut free, gluten free, nut and dairy free, Jain friendly, no tree nut.");
+    expect(
+      cleanTextForSpeech("peanut\u2011free, gluten\u2010free, dairy\u2013free, ready in 19\u202fminutes."),
+    ).toBe("peanut free, gluten free, dairy free, ready in 19 minutes.");
     expect(escapeXml(`A & B <tag> "hi" 'yo'`)).toBe(
       "A &amp; B &lt;tag&gt; &quot;hi&quot; &apos;yo&apos;",
     );

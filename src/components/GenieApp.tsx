@@ -501,6 +501,9 @@ export function GenieApp() {
       }
       try {
         let clean = speakText
+          .replace(/[\u00A0\u2007\u202F]/g, " ")
+          .replace(/[\u200B-\u200D\uFEFF]/g, "")
+          .replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g, "-")
           .replace(/[*`#]/g, "")
           .replace(/₹\s*([\d,]+)/g, "$1 rupees");
         let prevClean: string;

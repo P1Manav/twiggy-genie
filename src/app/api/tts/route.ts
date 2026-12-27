@@ -18,6 +18,11 @@ const ttsSchema = z.object({
 
 export function cleanTextForSpeech(raw: string): string {
   let cleaned = raw
+    // Normalize Unicode non-breaking / narrow spaces and zero-width chars
+    .replace(/[\u00A0\u2007\u202F]/g, " ")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    // Normalize all Unicode hyphens/dashes/minus signs (e.g. U+2011 in "peanut‑free")
+    .replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g, "-")
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
@@ -27,8 +32,8 @@ export function cleanTextForSpeech(raw: string): string {
     .replace(/^[-•*]\s+/gm, "")
     .replace(/₹\s*([\d,]+)/g, "$1 rupees");
 
-  // Turn letter-hyphen/underscore-letter (e.g. "peanut-free", "tree_nut") into spaces
-  // so hi-IN-SwaraNeural speaks the words naturally instead of spelling letters.
+  // Turn letter-hyphen/underscore-letter (e.g. "peanut-free", "peanut‑free", "tree_nut")
+  // into spaces so hi-IN-SwaraNeural speaks the words naturally instead of spelling letters.
   let prev: string;
   do {
     prev = cleaned;
