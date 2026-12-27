@@ -236,8 +236,8 @@ First-pass result (`--delay-ms 7000`): **8 / 28 (28.6%)**. After retries of fail
 
 ## Bonus features
 
-1. **Voice Input & Spoken Replies (`SpeechRecognition` + `speechSynthesis`):**
-   - **How to try:** Open the main concierge (`/`), click the **Mic** icon in the composer bar to dictate in English or Hinglish (`en-IN`), and toggle the **Speaker** (`Speak assistant replies`) button next to it to have completed assistant replies read aloud via the browser's `speechSynthesis` API (toggling off, starting a new chat, or navigating away cancels playback immediately).
+1. **Voice Input & Spoken Replies (`SpeechRecognition` + Swara `hi-IN-SwaraNeural` via `/api/tts`):**
+   - **How to try:** Open the main concierge (`/`), click the **Mic** icon in the composer bar to dictate in English or Hinglish (`en-IN`), and toggle the **Speaker** (`Speak assistant replies`) button next to it to hear completed replies spoken by Microsoft Edge's **`hi-IN-SwaraNeural`** voice (via authenticated, rate-limited `POST /api/tts`, with automatic browser `speechSynthesis` fallback if offline or unavailable). Toggling off, starting a new chat, or navigating away cancels playback immediately.
 2. **Hinglish Constraints, Allergens & Fast-Path Confirmations:**
    - **How to try:** Send Hinglish prompts or commands in chat — for example:
      - `"300 ke andar veg, bina peanut"` or `"1.5k ke andar jain"` (budget + diet + allergen extraction)

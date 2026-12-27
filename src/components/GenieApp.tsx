@@ -201,7 +201,31 @@ export function GenieApp() {
   const abortRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<InstanceType<SpeechRecognitionCtor> | null>(null);
   const lastSpokenIdRef = useRef<string | null>(null);
+  const ttsAbortRef = useRef<AbortController | null>(null);
+  const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
+  const ttsUrlRef = useRef<string | null>(null);
   const mcpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const stopTts = useCallback(() => {
+    ttsAbortRef.current?.abort();
+    ttsAbortRef.current = null;
+    if (ttsAudioRef.current) {
+      ttsAudioRef.current.pause();
+      ttsAudioRef.current.src = "";
+      ttsAudioRef.current = null;
+    }
+    if (ttsUrlRef.current) {
+      URL.revokeObjectURL(ttsUrlRef.current);
+      ttsUrlRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore speechSynthesis cancel errors
+      }
+    }
+  }, []);
 
   // Refs for latest values so memoized children receive stable callbacks across keystrokes.
   const inputRef = useRef(input);
@@ -231,8 +255,9 @@ export function GenieApp() {
     }
     if (
       typeof window !== "undefined" &&
-      "speechSynthesis" in window &&
-      typeof SpeechSynthesisUtterance !== "undefined"
+      (typeof Audio !== "undefined" ||
+        ("speechSynthesis" in window &&
+          typeof SpeechSynthesisUtterance !== "undefined"))
     ) {
       setTtsSupported(true);
     }
@@ -249,16 +274,10 @@ export function GenieApp() {
           // ignore already-stopped recognition
         }
       }
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {
-          // ignore speechSynthesis cancel errors
-        }
-      }
+      stopTts();
       if (mcpTimerRef.current) clearTimeout(mcpTimerRef.current);
     };
-  }, []);
+  }, [stopTts]);
 
   const scrollToBottom = useCallback((force = false) => {
     if (!force && !isNearBottomRef.current) return;
@@ -425,13 +444,7 @@ export function GenieApp() {
 
   const newConversation = useCallback(() => {
     abortRef.current?.abort();
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore speechSynthesis cancel errors
-      }
-    }
+    stopTts();
     lastSpokenIdRef.current = null;
     clearStoredSession();
     setMessages([]);
@@ -448,7 +461,7 @@ export function GenieApp() {
     setMobileView("chat");
     isNearBottomRef.current = true;
     setShowJumpToLatest(false);
-  }, []);
+  }, [stopTts]);
 
   const stopStream = useCallback(() => {
     abortRef.current?.abort();
@@ -460,16 +473,10 @@ export function GenieApp() {
   const toggleSpeakReplies = useCallback(() => {
     setSpeakReplies((prev) => {
       const next = !prev;
-      if (!next && typeof window !== "undefined" && "speechSynthesis" in window) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {
-          // ignore speechSynthesis cancel errors
-        }
-      }
+      if (!next) stopTts();
       return next;
     });
-  }, []);
+  }, [stopTts]);
 
   useEffect(() => {
     if (!ttsSupported || !speakReplies || busy || streamingId !== null) return;
@@ -481,16 +488,74 @@ export function GenieApp() {
       );
     if (!lastAssistant || lastSpokenIdRef.current === lastAssistant.id) return;
     lastSpokenIdRef.current = lastAssistant.id;
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(lastAssistant.content);
-      utterance.lang = "en-IN";
-      window.speechSynthesis.speak(utterance);
-    } catch {
-      // ignore browser speechSynthesis errors
-    }
-  }, [ttsSupported, speakReplies, busy, streamingId, messages]);
+
+    stopTts();
+    const controller = new AbortController();
+    ttsAbortRef.current = controller;
+    const speakText = lastAssistant.content.slice(0, 1200);
+
+    const speakFallback = () => {
+      if (controller.signal.aborted || typeof window === "undefined") return;
+      if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+        return;
+      }
+      try {
+        const clean = speakText
+          .replace(/[*`#]/g, "")
+          .replace(/₹\s*([\d,]+)/g, "$1 rupees")
+          .trim();
+        const utterance = new SpeechSynthesisUtterance(clean);
+        const voices = window.speechSynthesis.getVoices();
+        const preferred =
+          voices.find((v) => /swara/i.test(v.name)) ??
+          voices.find((v) => /neerja/i.test(v.name)) ??
+          voices.find((v) => /google/i.test(v.name) && /^(hi|en)-IN$/i.test(v.lang)) ??
+          voices.find((v) => /^hi-IN$/i.test(v.lang)) ??
+          voices.find((v) => /^en-IN$/i.test(v.lang));
+        if (preferred) {
+          utterance.voice = preferred;
+          utterance.lang = preferred.lang;
+        } else {
+          utterance.lang = "hi-IN";
+        }
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        // ignore browser speechSynthesis errors
+      }
+    };
+
+    void (async () => {
+      try {
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({ text: speakText }),
+        });
+        if (!res.ok) {
+          speakFallback();
+          return;
+        }
+        const blob = await res.blob();
+        if (controller.signal.aborted || !mountedRef.current) return;
+        const url = URL.createObjectURL(blob);
+        ttsUrlRef.current = url;
+        const audio = new Audio(url);
+        ttsAudioRef.current = audio;
+        audio.onended = () => {
+          if (ttsUrlRef.current === url) {
+            URL.revokeObjectURL(url);
+            ttsUrlRef.current = null;
+          }
+          if (ttsAudioRef.current === audio) ttsAudioRef.current = null;
+        };
+        await audio.play();
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError") return;
+        speakFallback();
+      }
+    })();
+  }, [ttsSupported, speakReplies, busy, streamingId, messages, stopTts]);
 
   const toggleVoice = useCallback(() => {
     if (!speechSupported) return;
