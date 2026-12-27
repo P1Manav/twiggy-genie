@@ -126,6 +126,18 @@ function clearStoredSession(): void {
   }
 }
 
+export function clampChatHistory(
+  messages: ReadonlyArray<ChatMessage>,
+  nextUserContent: string,
+): Array<{ role: "user" | "assistant"; content: string }> {
+  return [
+    ...messages
+      .filter((m) => !m.error && m.content.trim().length > 0)
+      .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) })),
+    { role: "user" as const, content: nextUserContent.slice(0, 2000) },
+  ].slice(-20);
+}
+
 export function GenieApp() {
   const router = useRouter();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -687,12 +699,7 @@ export function GenieApp() {
       const content = (text ?? inputRef.current).trim();
       if (!content || busyRef.current) return;
       setInput("");
-      const history = [
-        ...messagesRef.current
-          .filter((m) => !m.error && m.content.trim().length > 0)
-          .map((m) => ({ role: m.role, content: m.content })),
-        { role: "user" as const, content },
-      ];
+      const history = clampChatHistory(messagesRef.current, content);
       await streamChat({ messages: history }, content);
     },
     [streamChat],

@@ -62,7 +62,7 @@ vi.mock("next/image", () => ({
 }));
 
 import { AppHeader } from "@/components/AppHeader";
-import { GenieApp } from "@/components/GenieApp";
+import { GenieApp, clampChatHistory } from "@/components/GenieApp";
 import { McpPlayground } from "@/components/McpPlayground";
 import {
   LandingShowcase,
@@ -1391,5 +1391,25 @@ describe("AppHeader, page shells, and concierge subcomponents SSR contracts", ()
     expect(genieSrc).toContain("<DishCompareModal");
     expect(genieSrc).toContain("/advance");
     expect(genieSrc).toContain("onAdvanceOrder={handleAdvanceOrder}");
+  });
+
+  it("Fix 4: clamps chat history sent by onSend to the last 20 messages and 2000 characters each", () => {
+    const fortyMessages: ChatMessage[] = Array.from({ length: 40 }, (_, i) => ({
+      id: `m-${i}`,
+      role: i % 2 === 0 ? "user" : "assistant",
+      content: i === 39 ? "a".repeat(2500) : `msg-${i}`,
+    }));
+    const clamped = clampChatHistory(fortyMessages, "b".repeat(2600));
+    expect(clamped).toHaveLength(20);
+    expect(clamped[0]).toEqual({ role: "assistant", content: "msg-21" });
+    expect(clamped[18]).toEqual({ role: "assistant", content: "a".repeat(2000) });
+    expect(clamped[19]).toEqual({ role: "user", content: "b".repeat(2000) });
+    expect(clamped.every((m) => m.content.length <= 2000)).toBe(true);
+
+    const genieSource = fs.readFileSync(
+      path.join(process.cwd(), "src/components/GenieApp.tsx"),
+      "utf8",
+    );
+    expect(genieSource).toContain("clampChatHistory(messagesRef.current, content)");
   });
 });
