@@ -144,6 +144,17 @@ const cartOutputSchema = z.object({
   warnings: z.array(z.string()),
 });
 
+const excludeAllergensInput = z
+  .array(z.string().min(1).max(40))
+  .max(20)
+  .nullish()
+  .describe("Additional allergens to exclude beyond the user's saved profile (tighten-only).");
+
+const requireDietInput = z
+  .enum(["veg", "jain", "eggetarian", "nonveg"])
+  .nullish()
+  .describe("Optional stricter diet requirement (tighten-only; never loosens profile diet).");
+
 export function registerTwiggyTools(server: McpServer) {
   server.registerTool(
     "search_restaurants",
@@ -167,6 +178,8 @@ export function registerTwiggyTools(server: McpServer) {
         min_spice: z.number().int().min(0).max(5).nullish().describe("Minimum dish spice level (0-5)."),
         max_spice: z.number().int().min(0).max(5).nullish().describe("Maximum dish spice level (0-5)."),
         limit: z.number().int().min(1).max(5).nullish().describe("Max restaurants to return (1-5, default 5)."),
+        exclude_allergens: excludeAllergensInput,
+        require_diet: requireDietInput,
       }),
       outputSchema: z.object({
         city: z.string(),
@@ -192,6 +205,8 @@ export function registerTwiggyTools(server: McpServer) {
           min_spice: args.min_spice ?? undefined,
           max_spice: args.max_spice ?? undefined,
           limit: args.limit ?? undefined,
+          exclude_allergens: args.exclude_allergens ?? undefined,
+          require_diet: args.require_diet ?? undefined,
         });
         return toolOk(result);
       } catch (err) {
@@ -217,6 +232,8 @@ export function registerTwiggyTools(server: McpServer) {
         query: z.string().max(120).nullish().describe("Optional dish name search within this restaurant."),
         include_blocked: z.boolean().nullish().describe("Include blocked dishes and block reasons."),
         cursor: z.string().max(20).nullish().describe("Pagination cursor returned by previous call."),
+        exclude_allergens: excludeAllergensInput,
+        require_diet: requireDietInput,
       }),
       outputSchema: z.object({
         restaurant: publicRestaurantSchema,
@@ -246,6 +263,8 @@ export function registerTwiggyTools(server: McpServer) {
           query: args.query ?? undefined,
           include_blocked: args.include_blocked ?? undefined,
           cursor: args.cursor ?? undefined,
+          exclude_allergens: args.exclude_allergens ?? undefined,
+          require_diet: args.require_diet ?? undefined,
         });
         return toolOk(result);
       } catch (err) {
@@ -270,6 +289,8 @@ export function registerTwiggyTools(server: McpServer) {
         dish_id: z.string().min(1).max(20).describe("Exact dish id, e.g. D0001."),
         quantity: z.number().int().min(0).max(50).describe("Target quantity (0 removes the dish)."),
         replace_cart: z.boolean().nullish().describe("Set true to clear existing cart and switch restaurants."),
+        exclude_allergens: excludeAllergensInput,
+        require_diet: requireDietInput,
       }),
       outputSchema: cartOutputSchema,
     },
@@ -280,6 +301,8 @@ export function registerTwiggyTools(server: McpServer) {
           dish_id: args.dish_id,
           quantity: args.quantity,
           replace_cart: args.replace_cart ?? undefined,
+          exclude_allergens: args.exclude_allergens ?? undefined,
+          require_diet: args.require_diet ?? undefined,
         });
         return toolOk(result);
       } catch (err) {
@@ -328,6 +351,8 @@ export function registerTwiggyTools(server: McpServer) {
       inputSchema: z.object({
         max_total: z.number().int().positive().max(100000).nullish().describe("Hard maximum total in INR stated by the user."),
         acknowledge_high_value: z.boolean().nullish().describe("Set true only after the user explicitly re-confirms an order above ₹2,000."),
+        exclude_allergens: excludeAllergensInput,
+        require_diet: requireDietInput,
       }),
       outputSchema: z.object({
         status: z.enum(["ready", "needs_high_value_confirmation"]),
@@ -357,6 +382,8 @@ export function registerTwiggyTools(server: McpServer) {
         const result = await previewOrder(getDb(), userId, {
           max_total: args.max_total ?? undefined,
           acknowledge_high_value: args.acknowledge_high_value ?? undefined,
+          exclude_allergens: args.exclude_allergens ?? undefined,
+          require_diet: args.require_diet ?? undefined,
         });
         return toolOk(result);
       } catch (err) {
@@ -536,6 +563,8 @@ export function registerTwiggyTools(server: McpServer) {
         max_spice: z.number().int().min(0).max(5).nullish().describe("Maximum dish spice level (0-5)."),
         max_eta_minutes: z.number().int().positive().max(180).nullish().describe("Maximum estimated delivery ETA in minutes."),
         prefer_jain: z.boolean().nullish().describe("Prefer Jain-friendly dishes."),
+        exclude_allergens: excludeAllergensInput,
+        require_diet: requireDietInput,
       }),
       outputSchema: z.object({
         restaurant: publicRestaurantSchema,
@@ -566,6 +595,8 @@ export function registerTwiggyTools(server: McpServer) {
           max_spice: args.max_spice ?? undefined,
           max_eta_minutes: args.max_eta_minutes ?? undefined,
           prefer_jain: args.prefer_jain ?? undefined,
+          exclude_allergens: args.exclude_allergens ?? undefined,
+          require_diet: args.require_diet ?? undefined,
         });
         return toolOk(result);
       } catch (err) {
@@ -594,6 +625,8 @@ export function registerTwiggyTools(server: McpServer) {
         max_spice: z.number().int().min(0).max(5).nullish().describe("Maximum dish spice level (0-5)."),
         max_eta_minutes: z.number().int().positive().max(180).nullish().describe("Maximum estimated delivery ETA in minutes."),
         limit: z.number().int().min(1).max(20).nullish().describe("Max alternatives per section (1-20, default 8)."),
+        exclude_allergens: excludeAllergensInput,
+        require_diet: requireDietInput,
       }),
       outputSchema: z.object({
         source_dish: publicDishSchema
@@ -630,6 +663,8 @@ export function registerTwiggyTools(server: McpServer) {
           max_spice: args.max_spice ?? undefined,
           max_eta_minutes: args.max_eta_minutes ?? undefined,
           limit: args.limit ?? undefined,
+          exclude_allergens: args.exclude_allergens ?? undefined,
+          require_diet: args.require_diet ?? undefined,
         });
         return toolOk(result);
       } catch (err) {

@@ -105,27 +105,106 @@ export function toPublicDish(d: DishRecord): PublicDish {
   };
 }
 
+function stripAllergenWrappers(raw: string): string {
+  let s = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!s) return "";
+
+  const prefixRe =
+    /^(?:allergic to|intolerant to|allergy to|sensitivity to|no|without|bina)\s+/;
+  const suffixRe =
+    /(?:\s+(?:se|ki))?\s+(?:allergy|intolerance|intolerant|sensitivity)$|\s+free$/;
+
+  let prev: string;
+  do {
+    prev = s;
+    s = s.replace(prefixRe, "").replace(suffixRe, "").trim();
+  } while (s !== prev);
+
+  return s.replace(/[\s-]+/g, "_").replace(/^_+|_+$/g, "");
+}
+
+function expandAllergen(raw: string): string[] {
+  const s = stripAllergenWrappers(raw);
+  if (!s) return [];
+  if (s === "nut" || s === "nuts") return ["tree_nut", "peanut"];
+  if (
+    s === "peanut" ||
+    s === "peanuts" ||
+    s === "groundnut" ||
+    s === "groundnuts" ||
+    s === "moongfali" ||
+    s === "moongphali"
+  ) {
+    return ["peanut"];
+  }
+  if (
+    s === "tree_nut" ||
+    s === "tree_nuts" ||
+    s === "treenut" ||
+    s === "treenuts" ||
+    s === "cashew" ||
+    s === "cashews" ||
+    s === "kaju" ||
+    s === "almond" ||
+    s === "almonds" ||
+    s === "badam" ||
+    s === "walnut" ||
+    s === "walnuts" ||
+    s === "pistachio" ||
+    s === "pistachios" ||
+    s === "pista"
+  ) {
+    return ["tree_nut"];
+  }
+  if (s === "egg" || s === "eggs") return ["egg"];
+  if (
+    s === "dairy" ||
+    s === "milk" ||
+    s === "lactose" ||
+    s === "paneer" ||
+    s === "cheese" ||
+    s === "butter" ||
+    s === "ghee" ||
+    s === "curd" ||
+    s === "cream"
+  ) {
+    return ["dairy"];
+  }
+  if (s === "soy" || s === "soya" || s === "soybean" || s === "soybeans") {
+    return ["soy"];
+  }
+  if (s === "gluten" || s === "wheat" || s === "maida" || s === "atta") {
+    return ["gluten"];
+  }
+  if (
+    s === "shellfish" ||
+    s === "prawns" ||
+    s === "prawn" ||
+    s === "shrimp" ||
+    s === "crab" ||
+    s === "lobster"
+  ) {
+    return ["shellfish"];
+  }
+  return [s];
+}
+
 export function normalizeAllergen(raw: string): string {
-  const s = raw.trim().toLowerCase().replace(/[\s-]+/g, "_");
-  if (s === "peanuts") return "peanut";
-  if (s === "nuts" || s === "tree_nuts" || s === "treenut" || s === "treenuts") {
-    return "tree_nut";
-  }
-  if (s === "eggs") return "egg";
-  if (s === "milk" || s === "lactose") return "dairy";
-  if (s === "soya" || s === "soybean" || s === "soybeans") return "soy";
-  if (s === "wheat") return "gluten";
-  if (s === "prawns" || s === "prawn" || s === "shrimp" || s === "crab" || s === "lobster") {
-    return "shellfish";
-  }
-  return s;
+  return expandAllergen(raw)[0] ?? "";
 }
 
 export function normalizeAllergens(list: ReadonlyArray<string>): string[] {
   const out = new Set<string>();
   for (const item of list) {
-    const n = normalizeAllergen(item);
-    if (n.length > 0) out.add(n);
+    for (const expanded of expandAllergen(item)) {
+      if (expanded.length > 0) out.add(expanded);
+    }
   }
   return [...out];
 }
@@ -174,7 +253,7 @@ const UNKNOWN_ALLERGEN_ALIASES: Record<string, string[]> = {
 const KNOWN_ALLERGEN_NAME_GUARDS: Partial<Record<KnownAllergen, string[]>> = {
   shellfish: ["prawn", "prawns", "shrimp", "crab", "lobster", "squid", "calamari", "mussel", "oyster"],
   egg: ["egg", "omelette", "omelet", "anda"],
-  peanut: ["peanut", "groundnut", "moongphali"],
+  peanut: ["peanut", "peanuts", "groundnut", "groundnuts", "moongfali", "moongphali"],
 };
 
 function escapeRegExp(s: string): string {
@@ -209,6 +288,26 @@ export function tightenAllergens(
   extraAllergens: ReadonlyArray<string>,
 ): string[] {
   return normalizeAllergens([...profileAllergens, ...extraAllergens]);
+}
+
+export interface TightenOverrides {
+  exclude_allergens?: ReadonlyArray<string>;
+  require_diet?: Diet;
+}
+
+export function tightenProfile(
+  profile: UserGuardrailProfile,
+  overrides?: TightenOverrides,
+): UserGuardrailProfile {
+  if (!overrides) return profile;
+  return {
+    ...profile,
+    diet: tightenDiet(profile.diet, overrides.require_diet),
+    allergens: tightenAllergens(
+      profile.allergens,
+      overrides.exclude_allergens ?? [],
+    ),
+  };
 }
 
 export function tightenMaxTotal(

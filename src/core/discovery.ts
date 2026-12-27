@@ -19,6 +19,7 @@ import {
   getUnknownAllergens,
   isKnownAllergen,
   normalizeAllergens,
+  tightenProfile,
   toPublicDish,
   toPublicRestaurant,
   type DishRecord,
@@ -39,6 +40,8 @@ export interface ComboRequest {
   min_spice?: number;
   max_eta_minutes?: number;
   prefer_jain?: boolean;
+  exclude_allergens?: string[];
+  require_diet?: Diet;
 }
 
 export interface ComboItem {
@@ -66,6 +69,8 @@ export interface AlternativesRequest {
   max_spice?: number;
   max_eta_minutes?: number;
   limit?: number;
+  exclude_allergens?: string[];
+  require_diet?: Diet;
 }
 
 export interface AlternativesResult {
@@ -442,7 +447,11 @@ export function buildComboFromCandidates(params: {
   enforceOpenHours?: boolean;
   now?: Date;
 }): ComboResult {
-  const { profile, restaurants: allRests, dishes: allDishes, input } = params;
+  const { profile: baseProfile, restaurants: allRests, dishes: allDishes, input } = params;
+  const profile = tightenProfile(baseProfile, {
+    exclude_allergens: input.exclude_allergens,
+    require_diet: input.require_diet,
+  });
   const { budget, servings } = validateComboInput(input);
 
   const enforceOpenHours = params.enforceOpenHours ?? isEnforceOpenHoursEnabled();
@@ -636,7 +645,11 @@ export function rankAlternativesFromCandidates(params: {
   enforceOpenHours?: boolean;
   now?: Date;
 }): AlternativesResult {
-  const { profile, restaurants: allRests, dishes: allDishes, input } = params;
+  const { profile: baseProfile, restaurants: allRests, dishes: allDishes, input } = params;
+  const profile = tightenProfile(baseProfile, {
+    exclude_allergens: input.exclude_allergens,
+    require_diet: input.require_diet,
+  });
   const enforceOpenHours = params.enforceOpenHours ?? isEnforceOpenHoursEnabled();
   const now = params.now ?? new Date();
   const limit = Math.min(Math.max(input.limit ?? 8, 1), 20);
@@ -1250,7 +1263,11 @@ export async function curateMealCombo(
   userId: string,
   input: ComboRequest,
 ): Promise<ComboResult> {
-  const profile = await getProfileByUserId(db, userId);
+  const baseProfile = await getProfileByUserId(db, userId);
+  const profile = tightenProfile(baseProfile, {
+    exclude_allergens: input.exclude_allergens,
+    require_diet: input.require_diet,
+  });
   validateComboInput(input);
   const { restaurants: cityRests, dishes: cityDishes } =
     await loadCityRestaurantsAndDishes(db, profile.city);
@@ -1268,7 +1285,11 @@ export async function findSafeAlternatives(
   userId: string,
   input: AlternativesRequest,
 ): Promise<AlternativesResult> {
-  const profile = await getProfileByUserId(db, userId);
+  const baseProfile = await getProfileByUserId(db, userId);
+  const profile = tightenProfile(baseProfile, {
+    exclude_allergens: input.exclude_allergens,
+    require_diet: input.require_diet,
+  });
   validateAlternativesInput(input);
   const { restaurants: cityRests, dishes: cityDishes } =
     await loadCityRestaurantsAndDishes(db, profile.city);

@@ -4,6 +4,7 @@ import { cartItems, carts, dishes, restaurants } from "../db/schema";
 import {
   getHighValueThreshold,
   isEnforceOpenHoursEnabled,
+  type Diet,
   type VegType,
 } from "./constants";
 import { invalidatePendingConfirmations } from "./confirmation";
@@ -13,6 +14,7 @@ import {
   assertDishOrderable,
   checkDishSafety,
   getUnknownAllergens,
+  tightenProfile,
   toPublicDish,
   toPublicRestaurant,
   type DishRecord,
@@ -184,6 +186,8 @@ export async function addToCart(
     dish_id: string;
     quantity: number;
     replace_cart?: boolean;
+    exclude_allergens?: string[];
+    require_diet?: Diet;
   },
 ): Promise<CartView> {
   if (!Number.isInteger(input.quantity) || input.quantity < 0 || input.quantity > 50) {
@@ -193,7 +197,11 @@ export async function addToCart(
     );
   }
 
-  const profile = await getProfileByUserId(db, userId);
+  const baseProfile = await getProfileByUserId(db, userId);
+  const profile = tightenProfile(baseProfile, {
+    exclude_allergens: input.exclude_allergens,
+    require_diet: input.require_diet,
+  });
 
   const [dish] = await db
     .select(dishPublicCols)

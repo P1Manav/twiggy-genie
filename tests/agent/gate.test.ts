@@ -44,6 +44,50 @@ describe("confirmation gate & fast paths", () => {
     expect(classifyFastPath("cancel my order", false)).toBe("cancel");
   });
 
+  it("distinguishes cancel_confirmation from placed-order cancel based on pending confirmation and phrasing", () => {
+    for (const phrase of [
+      "cancel",
+      "Cancel!",
+      "no",
+      "nope",
+      "nah",
+      "nahi",
+      "na",
+      "mat karo",
+      "cancel it",
+      "cancel confirmation",
+      "cancel preview",
+      "don't place",
+      "dont place",
+      "no thanks",
+    ]) {
+      expect(classifyFastPath(phrase, true), `pending=true: ${phrase}`).toBe(
+        "cancel_confirmation",
+      );
+    }
+
+    for (const phrase of [
+      "cancel order",
+      "cancel my order",
+      "cancel latest order",
+    ]) {
+      expect(classifyFastPath(phrase, true), `pending=true: ${phrase}`).toBe(
+        "cancel",
+      );
+      expect(classifyFastPath(phrase, false), `pending=false: ${phrase}`).toBe(
+        "cancel",
+      );
+    }
+
+    expect(classifyFastPath("cancel", false)).toBe("cancel");
+
+    for (const phrase of ["no", "nope", "nah", "nahi", "no thanks"]) {
+      expect(classifyFastPath(phrase, false), `pending=false: ${phrase}`).toBe(
+        "agent",
+      );
+    }
+  });
+
   it("routes clear_cart phrases without LLM and rejects ambiguous/chained text", () => {
     expect(classifyFastPath("clear cart", false)).toBe("clear_cart");
     expect(classifyFastPath("Empty Cart!", false)).toBe("clear_cart");

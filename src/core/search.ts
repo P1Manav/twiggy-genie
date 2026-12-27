@@ -1,12 +1,13 @@
 import { and, asc, eq, gte, ilike, inArray, lte, sql } from "drizzle-orm";
 import type { DbClient } from "@/db";
 import { dishes, restaurants } from "@/db/schema";
-import { isEnforceOpenHoursEnabled, type VegType } from "./constants";
+import { isEnforceOpenHoursEnabled, type Diet, type VegType } from "./constants";
 import { CoreError } from "./errors";
 import { estimateEtaMinutes } from "./geo";
 import {
   checkDishSafety,
   getUnknownAllergens,
+  tightenProfile,
   toPublicDish,
   toPublicRestaurant,
   type PublicDish,
@@ -26,6 +27,8 @@ export interface SearchInput {
   min_spice?: number;
   max_spice?: number;
   limit?: number;
+  exclude_allergens?: string[];
+  require_diet?: Diet;
 }
 
 export interface SearchRestaurantResult extends PublicRestaurant {
@@ -58,7 +61,11 @@ export async function searchRestaurants(
   userId: string,
   input: SearchInput,
 ): Promise<SearchOutput> {
-  const profile = await getProfileByUserId(db, userId);
+  const baseProfile = await getProfileByUserId(db, userId);
+  const profile = tightenProfile(baseProfile, {
+    exclude_allergens: input.exclude_allergens,
+    require_diet: input.require_diet,
+  });
   const enforceHours = isEnforceOpenHoursEnabled();
   const now = new Date();
   const limit = Math.min(Math.max(input.limit ?? 5, 1), 5);
@@ -108,8 +115,11 @@ export async function searchRestaurants(
   if (input.max_spice !== undefined) {
     dishConditions.push(lte(dishes.spiceLevel, input.max_spice));
   }
-  if (input.veg_only) {
+  if (input.veg_only || profile.diet === "veg" || profile.diet === "jain") {
     dishConditions.push(eq(dishes.vegType, "veg"));
+  }
+  if (profile.diet === "jain") {
+    dishConditions.push(eq(dishes.jainFriendly, true));
   }
 
   const queryTerm = input.query?.trim().toLowerCase() ?? "";
@@ -232,6 +242,8 @@ export interface MenuInput {
   include_blocked?: boolean;
   cursor?: string;
   page_size?: number;
+  exclude_allergens?: string[];
+  require_diet?: Diet;
 }
 
 export async function getMenu(
@@ -239,7 +251,11 @@ export async function getMenu(
   userId: string,
   input: MenuInput,
 ) {
-  const profile = await getProfileByUserId(db, userId);
+  const baseProfile = await getProfileByUserId(db, userId);
+  const profile = tightenProfile(baseProfile, {
+    exclude_allergens: input.exclude_allergens,
+    require_diet: input.require_diet,
+  });
 
   const [rest] = await db
     .select(restaurantPublicCols)

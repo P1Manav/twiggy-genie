@@ -7,13 +7,17 @@ import {
   createApiToken,
   getProfileByUserId,
   getUsualOrder,
+  invalidatePendingConfirmations,
   placeOrder,
   previewOrder,
   revokeApiToken,
+  tightenAllergens,
+  tightenDiet,
   tightenMaxTotal,
   trackOrder,
   viewCart,
   type CartView,
+  type Diet,
 } from "@/core";
 import { getDb } from "@/db";
 import type { ToolCallLogEntry } from "@/db/schema";
@@ -126,6 +130,7 @@ export async function runDirectConfirmOrAction(params: {
   action:
     | "confirm_order"
     | "acknowledge_high_value"
+    | "cancel_confirmation"
     | "track"
     | "cancel"
     | "usual"
@@ -140,12 +145,18 @@ export async function runDirectConfirmOrAction(params: {
   const db = getDb();
   const startedAt = Date.now();
   const toolCalls: ToolCallLogEntry[] = [];
+  const tightenOverrides = {
+    exclude_allergens: params.state?.extra_allergens,
+    require_diet: params.state?.stricter_diet,
+  };
 
   try {
     if (params.action === "acknowledge_high_value") {
       const preview = await previewOrder(db, params.userId, {
         max_total: params.maxTotal,
         acknowledge_high_value: true,
+        exclude_allergens: tightenOverrides.exclude_allergens,
+        require_diet: tightenOverrides.require_diet,
       });
       toolCalls.push({ name: "preview_order", ok: true });
       params.emit({ type: "tool", data: { name: "preview_order", ok: true, note: "high-value acknowledged by user" } });
@@ -158,7 +169,12 @@ export async function runDirectConfirmOrAction(params: {
       if (!params.confirmationId) {
         throw new Error("Missing confirmation_id.");
       }
-      const placed = await placeOrder(db, params.userId, params.confirmationId);
+      const placed = await placeOrder(
+        db,
+        params.userId,
+        params.confirmationId,
+        tightenOverrides,
+      );
       toolCalls.push({ name: "place_order", ok: true });
       params.emit({ type: "tool", data: { name: "place_order", ok: true, order_id: placed.order_id } });
       params.emit({ type: "order", data: placed });
@@ -166,6 +182,12 @@ export async function runDirectConfirmOrAction(params: {
       params.emit({
         type: "text",
         data: `Order ${placed.order_id} placed at ${placed.restaurant_name} for ₹${placed.total}. Estimated arrival: ${placed.eta_minutes} min.`,
+      });
+    } else if (params.action === "cancel_confirmation") {
+      await invalidatePendingConfirmations(db, params.userId);
+      params.emit({
+        type: "text",
+        data: "Pending order confirmation cancelled. Your cart items and any placed orders are untouched.",
       });
     } else if (params.action === "track") {
       const tracked = await trackOrder(db, params.userId, params.orderId);
@@ -219,6 +241,8 @@ export async function runDirectConfirmOrAction(params: {
               dish_id: item.dish_id,
               quantity: item.quantity,
               replace_cart: first,
+              exclude_allergens: tightenOverrides.exclude_allergens,
+              require_diet: tightenOverrides.require_diet,
             });
             first = false;
             addedNames.push(`${item.quantity}× ${item.name}`);
@@ -244,6 +268,8 @@ export async function runDirectConfirmOrAction(params: {
         } else {
           const preview = await previewOrder(db, params.userId, {
             max_total: params.maxTotal,
+            exclude_allergens: tightenOverrides.exclude_allergens,
+            require_diet: tightenOverrides.require_diet,
           });
           toolCalls.push({ name: "preview_order", ok: true });
           params.emit({ type: "preview", data: preview });
@@ -275,9 +301,16 @@ export async function runDirectConfirmOrAction(params: {
         completion_tokens: 0,
         latency_ms: Date.now() - startedAt,
         tool_calls: toolCalls,
-        ...(params.action === "clear_cart" && params.state
-          ? { state: { ...params.state, pending_confirmation: null } }
-          : {}),
+        ...(params.action === "cancel_confirmation"
+          ? {
+              state: {
+                ...(params.state ?? { extra_allergens: [] }),
+                pending_confirmation: null,
+              },
+            }
+          : params.action === "clear_cart" && params.state
+            ? { state: { ...params.state, pending_confirmation: null } }
+            : {}),
       },
     });
     params.emit({ type: "done", data: {} });
@@ -381,6 +414,48 @@ export async function runGenieAgentTurn(params: {
               ? { ...(input as Record<string, unknown>) }
               : {};
           const effectiveDiet = nextState.stricter_diet ?? profile.diet;
+
+          if (
+            name === "search_restaurants" ||
+            name === "get_menu" ||
+            name === "find_safe_alternatives" ||
+            name === "curate_meal_combo" ||
+            name === "add_to_cart" ||
+            name === "preview_order"
+          ) {
+            const llmAllergens = Array.isArray(safeInput.exclude_allergens)
+              ? safeInput.exclude_allergens.filter(
+                  (x): x is string => typeof x === "string" && x.trim().length > 0,
+                )
+              : [];
+            const mergedAllergens = tightenAllergens(
+              nextState.extra_allergens,
+              llmAllergens,
+            );
+            if (mergedAllergens.length > 0) {
+              safeInput.exclude_allergens = mergedAllergens;
+            } else {
+              delete safeInput.exclude_allergens;
+            }
+
+            const validDiets = new Set<Diet>([
+              "veg",
+              "jain",
+              "eggetarian",
+              "nonveg",
+            ]);
+            const llmDiet =
+              typeof safeInput.require_diet === "string" &&
+              validDiets.has(safeInput.require_diet as Diet)
+                ? (safeInput.require_diet as Diet)
+                : undefined;
+            const mergedDiet = tightenDiet(effectiveDiet, llmDiet);
+            if (nextState.stricter_diet !== undefined || llmDiet !== undefined) {
+              safeInput.require_diet = mergedDiet;
+            } else {
+              delete safeInput.require_diet;
+            }
+          }
 
           // Hard gate in code: LLM can NEVER supply acknowledge_high_value=true.
           if (name === "preview_order") {

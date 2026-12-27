@@ -15,6 +15,7 @@ import {
   CANCELLABLE_STATUSES,
   getHighValueThreshold,
   getOrderStageSeconds,
+  type Diet,
   type OrderStatus,
   type VegType,
 } from "./constants";
@@ -26,7 +27,11 @@ import {
 } from "./confirmation";
 import { CoreError } from "./errors";
 import { estimateEtaMinutes } from "./geo";
-import { assertDishOrderable } from "./guardrails";
+import {
+  assertDishOrderable,
+  tightenProfile,
+  type TightenOverrides,
+} from "./guardrails";
 import { getProfileByUserId } from "./profile";
 
 // Explicit projection omitting the sensitive hidden restaurant text column.
@@ -69,11 +74,13 @@ export async function advanceOrdersNow(db: DbClient): Promise<void> {
   }
 }
 
-async function loadAndValidateCartSnapshot(
+export async function loadAndValidateCartSnapshot(
   executor: Pick<DbClient, "select">,
   userId: string,
+  overrides?: TightenOverrides,
 ) {
-  const profile = await getProfileByUserId(executor as DbClient, userId);
+  const baseProfile = await getProfileByUserId(executor as DbClient, userId);
+  const profile = tightenProfile(baseProfile, overrides);
 
   const [cart] = await executor
     .select({
@@ -211,10 +218,15 @@ export async function previewOrder(
   input?: {
     max_total?: number;
     acknowledge_high_value?: boolean;
+    exclude_allergens?: string[];
+    require_diet?: Diet;
   },
 ) {
   // Guardrail check #2 (of 3)
-  const snap = await loadAndValidateCartSnapshot(db, userId);
+  const snap = await loadAndValidateCartSnapshot(db, userId, {
+    exclude_allergens: input?.exclude_allergens,
+    require_diet: input?.require_diet,
+  });
 
   if (input?.max_total !== undefined && snap.total > input.max_total) {
     throw new CoreError(
@@ -284,6 +296,7 @@ export async function placeOrder(
   db: DbClient,
   userId: string,
   confirmationId: string,
+  overrides?: TightenOverrides,
 ) {
   const trimmedId = confirmationId.trim();
   if (!trimmedId) {
@@ -300,7 +313,7 @@ export async function placeOrder(
     );
 
     // Guardrail check #3 (of 3)
-    const snap = await loadAndValidateCartSnapshot(tx, userId);
+    const snap = await loadAndValidateCartSnapshot(tx, userId, overrides);
 
     // Atomically consume confirmation (checks user, unused, unexpired, cart_version, hash, address, total)
     const consumed = await consumeConfirmationAtomic(tx, {

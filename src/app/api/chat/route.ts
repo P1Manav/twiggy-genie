@@ -171,6 +171,7 @@ export async function POST(req: Request) {
               sessionId,
               action: "acknowledge_high_value",
               maxTotal: tightenedState.max_total,
+              state: tightenedState,
               emit,
             });
             return;
@@ -181,10 +182,22 @@ export async function POST(req: Request) {
               sessionId,
               action: "confirm_order",
               confirmationId: pending.confirmation_id,
+              state: tightenedState,
               emit,
             });
             return;
           }
+        }
+
+        if (fastPath === "cancel_confirmation") {
+          await runDirectConfirmOrAction({
+            userId: user.userId,
+            sessionId,
+            action: "cancel_confirmation",
+            state: tightenedState,
+            emit,
+          });
+          return;
         }
 
         if (fastPath === "track" || fastPath === "cancel") {
@@ -217,6 +230,7 @@ export async function POST(req: Request) {
             action: "usual",
             restaurantQuery: m?.[1]?.replace(/[.!?]+$/, "").trim(),
             maxTotal: tightenedState.max_total,
+            state: tightenedState,
             emit,
           });
           return;

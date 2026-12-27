@@ -9,11 +9,28 @@ import type { SessionState } from "./prompt";
 
 export type FastPathKind =
   | "confirm"
+  | "cancel_confirmation"
   | "cancel"
   | "track"
   | "usual"
   | "clear_cart"
   | "agent";
+
+const CANCEL_CONFIRMATION_SET = new Set([
+  "cancel",
+  "no",
+  "nope",
+  "nah",
+  "nahi",
+  "na",
+  "mat karo",
+  "cancel it",
+  "cancel confirmation",
+  "cancel preview",
+  "don't place",
+  "dont place",
+  "no thanks",
+]);
 
 const CLEAR_CART_SET = new Set([
   "clear cart",
@@ -77,11 +94,18 @@ export function classifyFastPath(
   }
 
   if (
-    norm === "cancel" ||
     norm === "cancel order" ||
     norm === "cancel my order" ||
     norm === "cancel latest order"
   ) {
+    return "cancel";
+  }
+
+  if (hasPendingConfirmation && CANCEL_CONFIRMATION_SET.has(norm)) {
+    return "cancel_confirmation";
+  }
+
+  if (norm === "cancel") {
     return "cancel";
   }
 
