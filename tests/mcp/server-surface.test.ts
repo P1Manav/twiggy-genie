@@ -604,4 +604,50 @@ describe("MCP server surface (tools, annotations, resources, prompts)", () => {
       livePrompts.map((p) => p.name),
     );
   });
+
+  it("Fix 5: defaults add_to_cart quantity to 1 when omitted while keeping 0 valid for removal", async () => {
+    const client = await createInProcessMcpClient();
+    cleanups.push(client.close);
+
+    const toolsRes = await client.rpc("tools/list");
+    const tools = (
+      toolsRes.result as {
+        tools: Array<{
+          name: string;
+          inputSchema: { required?: string[] };
+        }>;
+      }
+    ).tools;
+    const addToCart = tools.find((t) => t.name === "add_to_cart");
+    expect(addToCart).toBeDefined();
+    expect(addToCart!.inputSchema.required ?? []).toContain("dish_id");
+    expect(addToCart!.inputSchema.required ?? []).not.toContain("quantity");
+
+    const omittedQty = await client.rpc("tools/call", {
+      name: "add_to_cart",
+      arguments: { dish_id: "D0001" },
+    });
+    expect(omittedQty.error).toBeUndefined();
+    const omittedText = String(
+      (omittedQty.result?.content as Array<{ text?: string }> | undefined)?.[0]?.text ?? "",
+    );
+    expect(omittedText).not.toContain("Invalid arguments");
+    expect(omittedText).toContain("UNAUTHORIZED");
+
+    const zeroQty = await client.rpc("tools/call", {
+      name: "add_to_cart",
+      arguments: { dish_id: "D0001", quantity: 0 },
+    });
+    expect(zeroQty.error).toBeUndefined();
+    const zeroText = String(
+      (zeroQty.result?.content as Array<{ text?: string }> | undefined)?.[0]?.text ?? "",
+    );
+    expect(zeroText).toContain("UNAUTHORIZED");
+
+    const serverSrc = (await import("node:fs")).readFileSync(
+      (await import("node:path")).join(process.cwd(), "src/mcp/server.ts"),
+      "utf8",
+    );
+    expect(serverSrc).toContain("quantity: args.quantity ?? 1");
+  });
 });

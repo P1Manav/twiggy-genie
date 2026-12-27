@@ -288,7 +288,7 @@ export function registerTwiggyTools(server: McpServer) {
       },
       inputSchema: z.object({
         dish_id: z.string().min(1).max(20).describe("Exact dish id, e.g. D0001."),
-        quantity: z.number().int().min(0).max(50).describe("Target quantity (0 removes the dish)."),
+        quantity: z.number().int().min(0).max(50).nullish().describe("Target quantity (default 1; 0 removes the dish)."),
         replace_cart: z.boolean().nullish().describe("Set true to clear existing cart and switch restaurants."),
         exclude_allergens: excludeAllergensInput,
         require_diet: requireDietInput,
@@ -300,7 +300,7 @@ export function registerTwiggyTools(server: McpServer) {
         const userId = getAuthedUserId(ctx);
         const result = await addToCart(getDb(), userId, {
           dish_id: args.dish_id,
-          quantity: args.quantity,
+          quantity: args.quantity ?? 1,
           replace_cart: args.replace_cart ?? undefined,
           exclude_allergens: args.exclude_allergens ?? undefined,
           require_diet: args.require_diet ?? undefined,
