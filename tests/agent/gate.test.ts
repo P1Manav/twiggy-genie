@@ -14,8 +14,16 @@ describe("confirmation gate & fast paths", () => {
     expect(classifyFastPath("yes place it", true)).toBe("confirm");
     expect(classifyFastPath("yes, order it", true)).toBe("confirm");
     expect(classifyFastPath("haan kar do", true)).toBe("confirm");
+    expect(classifyFastPath("yes go ahead", true)).toBe("confirm");
+    expect(classifyFastPath("yes please place it", true)).toBe("confirm");
+    expect(classifyFastPath("haan ji", true)).toBe("confirm");
+    expect(classifyFastPath("haan ji kar do", true)).toBe("confirm");
     expect(classifyFastPath("yes", false)).toBe("agent");
     expect(classifyFastPath("yes please", false)).toBe("agent");
+    expect(classifyFastPath("yes go ahead", false)).toBe("agent");
+    expect(classifyFastPath("yes please place it", false)).toBe("agent");
+    expect(classifyFastPath("haan ji", false)).toBe("agent");
+    expect(classifyFastPath("haan ji kar do", false)).toBe("agent");
   });
 
   it("routes 'my usual' preference memory requests without LLM", () => {
