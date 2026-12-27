@@ -87,7 +87,7 @@ sequenceDiagram
         CHAT->>CORE: placeOrder(userId, confirmationId, overrides) (Guardrail check #3 re-checks cart)
         CORE->>DB: Tx: LOCK cart -> UPDATE confirmations WHERE used_at IS NULL RETURNING -> INSERT order -> CLEAR cart
     end
-    CRON->>DB: advance_orders(20)
+    CRON->>DB: advance_orders(60)
     U->>REST: Optional demo step: POST /api/orders/:id/advance -> advanceUserOrderStage (FOR UPDATE lock)
     UI->>DB: SSE /api/orders/:id/stream -> PLACED..DELIVERED
 ```

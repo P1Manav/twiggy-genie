@@ -32,7 +32,7 @@ CREATE TRIGGER trg_orders_status_transition
   FOR EACH ROW
   EXECUTE FUNCTION public.enforce_order_status_transition();
 
-CREATE OR REPLACE FUNCTION public.advance_orders(p_stage_seconds integer DEFAULT 20)
+CREATE OR REPLACE FUNCTION public.advance_orders(p_stage_seconds integer DEFAULT 60)
 RETURNS integer
 LANGUAGE plpgsql
 AS $$
@@ -90,6 +90,6 @@ BEGIN
   PERFORM cron.schedule(
     'twiggy_advance_orders',
     '10 seconds',
-    $cmd$SELECT public.advance_orders(20);$cmd$
+    $cmd$SELECT public.advance_orders(60);$cmd$
   );
 END $$;

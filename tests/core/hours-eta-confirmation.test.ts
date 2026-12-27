@@ -9,7 +9,10 @@ import {
 import { estimateEtaMinutes, haversineKm } from "@/core/geo";
 import { evaluateRestaurantOpen, isWithinOpenHoursIst } from "@/core/hours";
 import { generateBearerToken, hashBearerToken } from "@/core/tokens";
-import { CONFIRMATION_TTL_MINUTES } from "@/core/constants";
+import {
+  CONFIRMATION_TTL_MINUTES,
+  getOrderStageSeconds,
+} from "@/core/constants";
 
 describe("IST open hours (daytime and midnight-crossing)", () => {
   // Helper: construct a UTC Date that corresponds to HH:MM IST (+05:30)
@@ -133,5 +136,30 @@ describe("architecture boundary: src/core has zero framework imports", () => {
       const content = fs.readFileSync(path.join(coreDir, file), "utf8");
       expect(content, file).not.toMatch(forbidden);
     }
+  });
+});
+
+describe("Fix 7: order stage cancel window default", () => {
+  it("defaults getOrderStageSeconds to 60 and schedules advance_orders(60) in SQL and .env.example", () => {
+    const prev = process.env.ORDER_STAGE_SECONDS;
+    delete process.env.ORDER_STAGE_SECONDS;
+    try {
+      expect(getOrderStageSeconds()).toBe(60);
+    } finally {
+      if (prev !== undefined) process.env.ORDER_STAGE_SECONDS = prev;
+    }
+
+    const sql = fs.readFileSync(
+      path.resolve(process.cwd(), "src/db/sql/advance_orders.sql"),
+      "utf8",
+    );
+    expect(sql).toContain("p_stage_seconds integer DEFAULT 60");
+    expect(sql).toContain("SELECT public.advance_orders(60);");
+
+    const envExample = fs.readFileSync(
+      path.resolve(process.cwd(), ".env.example"),
+      "utf8",
+    );
+    expect(envExample).toContain("ORDER_STAGE_SECONDS=60");
   });
 });

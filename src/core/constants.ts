@@ -63,8 +63,8 @@ export function getEtaMinPerKm(): number {
 }
 
 export function getOrderStageSeconds(): number {
-  const parsed = Number(process.env.ORDER_STAGE_SECONDS ?? 20);
-  return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 20;
+  const parsed = Number(process.env.ORDER_STAGE_SECONDS ?? 60);
+  return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 60;
 }
 
 export function isEnforceOpenHoursEnabled(): boolean {
