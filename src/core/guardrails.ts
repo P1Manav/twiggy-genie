@@ -118,7 +118,7 @@ function stripAllergenWrappers(raw: string): string {
   const prefixRe =
     /^(?:allergic to|intolerant to|allergy to|sensitivity to|no|without|bina)\s+/;
   const suffixRe =
-    /(?:\s+(?:se|ki))?\s+(?:allergy|intolerance|intolerant|sensitivity)$|\s+free$/;
+    /(?:\s+(?:se|ki))?\s+(?:allergy|intolerance|intolerant|sensitivity)$|\s+free$|\s+(?:products?|items?)$/;
 
   let prev: string;
   do {
@@ -129,9 +129,7 @@ function stripAllergenWrappers(raw: string): string {
   return s.replace(/[\s-]+/g, "_").replace(/^_+|_+$/g, "");
 }
 
-function expandAllergen(raw: string): string[] {
-  const s = stripAllergenWrappers(raw);
-  if (!s) return [];
+function expandKnownAllergenToken(s: string): string[] | null {
   if (s === "nut" || s === "nuts") return ["tree_nut", "peanut"];
   if (
     s === "peanut" ||
@@ -192,6 +190,30 @@ function expandAllergen(raw: string): string[] {
   ) {
     return ["shellfish"];
   }
+  return null;
+}
+
+function expandAllergen(raw: string): string[] {
+  const s = stripAllergenWrappers(raw);
+  if (!s) return [];
+  if (s === "sea_food" || s === "seafood") return ["seafood"];
+  if (s === "peanut_butter") return ["peanut"];
+
+  const direct = expandKnownAllergenToken(s);
+  if (direct) return direct;
+
+  if (s.includes("_")) {
+    const out = new Set<string>([s]);
+    const parts = s.split("_").filter(Boolean);
+    for (const part of parts) {
+      const partExpanded = expandKnownAllergenToken(part);
+      if (partExpanded) {
+        for (const token of partExpanded) out.add(token);
+      }
+    }
+    return [...out];
+  }
+
   return [s];
 }
 

@@ -1086,3 +1086,107 @@ describe("Phase 1 Safety: /api/chat & runDirectConfirmOrAction contracts", () =>
     expect(mocks.createMCPClient).not.toHaveBeenCalled();
   });
 });
+
+describe("Fix 1: multi-word allergen normalization & enforcement", () => {
+  it("normalizes 'dairy products', 'milk products', 'sea food', 'peanut butter', unknown multi-word allergens, and keeps 'coconut' separate", () => {
+    expect(normalizeAllergens(["dairy products"])).toEqual(["dairy"]);
+    expect(normalizeAllergens(["dairy product"])).toEqual(["dairy"]);
+    expect(normalizeAllergens(["milk products"])).toEqual(["dairy"]);
+    expect(normalizeAllergens(["dairy items"])).toEqual(["dairy"]);
+    expect(normalizeAllergens(["milk item"])).toEqual(["dairy"]);
+    expect(normalizeAllergens(["sea food"])).toEqual(["seafood"]);
+    expect(normalizeAllergens(["sea_food"])).toEqual(["seafood"]);
+    expect(normalizeAllergens(["peanut butter"])).toEqual(["peanut"]);
+    expect(normalizeAllergens(["coconut"])).toEqual(["coconut"]);
+    expect(normalizeAllergens(["coconut"])).not.toContain("tree_nut");
+
+    const multiUnknown = normalizeAllergens(["sesame cashew paste"]);
+    expect(multiUnknown).toContain("sesame_cashew_paste");
+    expect(multiUnknown).toContain("tree_nut");
+
+    const multiDairy = normalizeAllergens(["smoked cheese sauce"]);
+    expect(multiDairy).toContain("smoked_cheese_sauce");
+    expect(multiDairy).toContain("dairy");
+
+    const multiNut = normalizeAllergens(["spicy peanut mix"]);
+    expect(multiNut).toContain("spicy_peanut_mix");
+    expect(multiNut).toContain("peanut");
+  });
+
+  it("blocks paneer, fish, and peanut dishes in searchRestaurants and addToCart for 'dairy products', 'milk products', 'sea food', and 'peanut butter'", async () => {
+    const paneerDish: DishRecord = {
+      id: "D_PANEER",
+      restaurantId: "R001",
+      name: "Paneer Tikka",
+      vegType: "veg",
+      jainFriendly: true,
+      spiceLevel: 2,
+      allergens: ["dairy"],
+      price: 260,
+      prepMinutes: 15,
+      rating: 4.7,
+    };
+    const fishDish: DishRecord = {
+      id: "D_FISH",
+      restaurantId: "R001",
+      name: "Fish Fry",
+      vegType: "nonveg",
+      jainFriendly: false,
+      spiceLevel: 3,
+      allergens: [],
+      price: 320,
+      prepMinutes: 18,
+      rating: 4.5,
+    };
+    const peanutDish: DishRecord = {
+      id: "D_PEANUT",
+      restaurantId: "R001",
+      name: "Peanut Chutney Dosa",
+      vegType: "veg",
+      jainFriendly: false,
+      spiceLevel: 2,
+      allergens: ["peanut"],
+      price: 180,
+      prepMinutes: 12,
+      rating: 4.4,
+    };
+
+    const cases: Array<{ allergen: string; blockedDish: DishRecord }> = [
+      { allergen: "dairy products", blockedDish: paneerDish },
+      { allergen: "milk products", blockedDish: paneerDish },
+      { allergen: "sea food", blockedDish: fishDish },
+      { allergen: "peanut butter", blockedDish: peanutDish },
+    ];
+
+    for (const c of cases) {
+      const stub = createPhase1StubDb({
+        profile: makeProfile({ diet: "nonveg", allergens: [c.allergen] }),
+        restaurants: [REST_1],
+        dishes: [D_SAFE_JAIN, c.blockedDish],
+      });
+
+      const found = await searchRestaurants(stub.db, USER_ID, { limit: 5 });
+      const returnedIds = found.restaurants.flatMap((r) =>
+        r.dishes.map((d) => d.id),
+      );
+      expect(returnedIds, `search ${c.allergen}`).toContain(D_SAFE_JAIN.id);
+      expect(returnedIds, `search ${c.allergen}`).not.toContain(
+        c.blockedDish.id,
+      );
+
+      let err: unknown = null;
+      try {
+        await addToCart(stub.db, USER_ID, {
+          dish_id: c.blockedDish.id,
+          quantity: 1,
+        });
+      } catch (e) {
+        err = e;
+      }
+      expect(err, `addToCart ${c.allergen}`).toBeInstanceOf(CoreError);
+      expect((err as CoreError).code, `addToCart ${c.allergen}`).toBe(
+        "ALLERGEN_BLOCKED",
+      );
+    }
+  });
+});
