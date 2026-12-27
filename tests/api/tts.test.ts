@@ -51,10 +51,13 @@ describe("POST /api/tts (Swara hi-IN-SwaraNeural)", () => {
     });
   });
 
-  it("cleans markdown and rupee formatting and escapes XML safely", () => {
+  it("cleans markdown, hyphens, underscores, and rupee formatting and escapes XML safely", () => {
     expect(
       cleanTextForSpeech("**Mysore Masala Dosa** (`D2114`) - ₹272\n- No peanuts"),
     ).toBe("Mysore Masala Dosa (D2114) - 272 rupees No peanuts");
+    expect(
+      cleanTextForSpeech("It's peanut-free, gluten-free, nut-and-dairy-free, Jain-friendly, no tree_nut."),
+    ).toBe("It's peanut free, gluten free, nut and dairy free, Jain friendly, no tree nut.");
     expect(escapeXml(`A & B <tag> "hi" 'yo'`)).toBe(
       "A &amp; B &lt;tag&gt; &quot;hi&quot; &apos;yo&apos;",
     );

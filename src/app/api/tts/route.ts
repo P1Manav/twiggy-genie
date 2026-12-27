@@ -17,7 +17,7 @@ const ttsSchema = z.object({
 });
 
 export function cleanTextForSpeech(raw: string): string {
-  return raw
+  let cleaned = raw
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
@@ -25,9 +25,17 @@ export function cleanTextForSpeech(raw: string): string {
     .replace(/\*([^*]+)\*/g, "$1")
     .replace(/^#{1,6}\s+/gm, "")
     .replace(/^[-•*]\s+/gm, "")
-    .replace(/₹\s*([\d,]+)/g, "$1 rupees")
-    .replace(/\s+/g, " ")
-    .trim();
+    .replace(/₹\s*([\d,]+)/g, "$1 rupees");
+
+  // Turn letter-hyphen/underscore-letter (e.g. "peanut-free", "tree_nut") into spaces
+  // so hi-IN-SwaraNeural speaks the words naturally instead of spelling letters.
+  let prev: string;
+  do {
+    prev = cleaned;
+    cleaned = cleaned.replace(/([a-zA-Z])[-_]+([a-zA-Z])/g, "$1 $2");
+  } while (cleaned !== prev);
+
+  return cleaned.replace(/\s+/g, " ").trim();
 }
 
 export function escapeXml(text: string): string {

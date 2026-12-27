@@ -500,10 +500,15 @@ export function GenieApp() {
         return;
       }
       try {
-        const clean = speakText
+        let clean = speakText
           .replace(/[*`#]/g, "")
-          .replace(/₹\s*([\d,]+)/g, "$1 rupees")
-          .trim();
+          .replace(/₹\s*([\d,]+)/g, "$1 rupees");
+        let prevClean: string;
+        do {
+          prevClean = clean;
+          clean = clean.replace(/([a-zA-Z])[-_]+([a-zA-Z])/g, "$1 $2");
+        } while (clean !== prevClean);
+        clean = clean.trim();
         const utterance = new SpeechSynthesisUtterance(clean);
         const voices = window.speechSynthesis.getVoices();
         const preferred =
