@@ -215,6 +215,7 @@ function createTableStubDb(state: {
                     name: d.name,
                     price: d.price,
                     vegType: d.vegType,
+                    jainFriendly: d.jainFriendly,
                     spiceLevel: d.spiceLevel,
                     prepMinutes: d.prepMinutes,
                     allergens: d.allergens,
@@ -509,6 +510,7 @@ describe("computeBudgetOptimization & optimizeCartForBudget", () => {
         quantity: 2,
         line_total: expensiveDish.price * 2,
         veg_type: expensiveDish.vegType,
+        jain_friendly: expensiveDish.jainFriendly,
         spice_level: expensiveDish.spiceLevel,
         prep_minutes: expensiveDish.prepMinutes,
         allergens: expensiveDish.allergens,
@@ -575,6 +577,7 @@ describe("computeBudgetOptimization & optimizeCartForBudget", () => {
           quantity: 1,
           line_total: expensive.price,
           veg_type: expensive.vegType,
+          jain_friendly: expensive.jainFriendly,
           spice_level: expensive.spiceLevel,
           prep_minutes: expensive.prepMinutes,
           allergens: expensive.allergens,
@@ -802,7 +805,9 @@ describe("clearCart & addComboToCart", () => {
       ],
     });
     expect(merged.items.find((i) => i.dish_id === "D1")?.quantity).toBe(3);
+    expect(merged.items.find((i) => i.dish_id === "D1")?.jain_friendly).toBe(false);
     expect(merged.items.find((i) => i.dish_id === "D2")?.quantity).toBe(2);
+    expect(merged.items.find((i) => i.dish_id === "D2")?.jain_friendly).toBe(true);
     expect(merged.cart_version).toBe(2);
   });
 });

@@ -17,6 +17,7 @@ next-env.d.ts
 # Testing / coverage
 coverage/
 evals/results*.jsonl
+!evals/results.jsonl
 
 # Misc
 .DS_Store

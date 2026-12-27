@@ -133,6 +133,7 @@ const cartOutputSchema = z.object({
       quantity: z.number(),
       line_total: z.number(),
       veg_type: z.enum(["veg", "egg", "nonveg"]),
+      jain_friendly: z.boolean(),
       spice_level: z.number(),
       prep_minutes: z.number(),
       allergens: z.array(z.string()),

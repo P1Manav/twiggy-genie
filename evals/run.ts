@@ -207,15 +207,30 @@ async function main() {
   const { resume, baseUrl, delayMs, outFile } = parseArgs();
   const existing = new Map<string, ResultRow>();
 
+  fs.mkdirSync(path.dirname(outFile), { recursive: true });
+
   if (resume && fs.existsSync(outFile)) {
     const lines = fs.readFileSync(outFile, "utf8").split("\n").filter(Boolean);
+    let totalLoaded = 0;
     for (const line of lines) {
       const row = JSON.parse(line) as ResultRow;
-      existing.set(row.id, row);
+      totalLoaded += 1;
+      if (row.passed === true) {
+        existing.set(row.id, row);
+      } else {
+        existing.delete(row.id);
+      }
     }
-    console.log(`Resuming: loaded ${existing.size} completed cases from ${outFile}`);
+    const keptLines = [...existing.values()].map((r) => JSON.stringify(r));
+    fs.writeFileSync(
+      outFile,
+      keptLines.length > 0 ? `${keptLines.join("\n")}\n` : "",
+      "utf8",
+    );
+    console.log(
+      `Resuming: kept ${existing.size} passed cases (rerunning ${totalLoaded - existing.size} failed + any missing) from ${outFile}`,
+    );
   } else {
-    fs.mkdirSync(path.dirname(outFile), { recursive: true });
     fs.writeFileSync(outFile, "", "utf8");
   }
 

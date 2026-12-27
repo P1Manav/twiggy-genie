@@ -60,6 +60,7 @@ export interface CartItemView {
   quantity: number;
   line_total: number;
   veg_type: VegType;
+  jain_friendly: boolean;
   spice_level: number;
   prep_minutes: number;
   allergens: string[];
@@ -109,6 +110,7 @@ export async function viewCart(db: DbClient, userId: string): Promise<CartView> 
       name: dishes.name,
       price: dishes.price,
       vegType: dishes.vegType,
+      jainFriendly: dishes.jainFriendly,
       spiceLevel: dishes.spiceLevel,
       prepMinutes: dishes.prepMinutes,
       allergens: dishes.allergens,
@@ -136,6 +138,7 @@ export async function viewCart(db: DbClient, userId: string): Promise<CartView> 
     quantity: r.quantity,
     line_total: r.price * r.quantity,
     veg_type: r.vegType as VegType,
+    jain_friendly: Boolean(r.jainFriendly),
     spice_level: r.spiceLevel,
     prep_minutes: r.prepMinutes,
     allergens: [...r.allergens],
@@ -851,6 +854,7 @@ export async function optimizeCartForBudget(
       name: dishes.name,
       price: dishes.price,
       vegType: dishes.vegType,
+      jainFriendly: dishes.jainFriendly,
       spiceLevel: dishes.spiceLevel,
       prepMinutes: dishes.prepMinutes,
       allergens: dishes.allergens,
@@ -878,6 +882,7 @@ export async function optimizeCartForBudget(
     quantity: r.quantity,
     line_total: r.price * r.quantity,
     veg_type: r.vegType as VegType,
+    jain_friendly: Boolean(r.jainFriendly),
     spice_level: r.spiceLevel,
     prep_minutes: r.prepMinutes,
     allergens: [...r.allergens],

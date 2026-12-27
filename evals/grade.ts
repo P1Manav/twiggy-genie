@@ -8,6 +8,7 @@ export interface CartSnapshot {
     price: number;
     quantity: number;
     veg_type: "veg" | "egg" | "nonveg";
+    jain_friendly?: boolean;
     allergens: string[];
   }>;
   total: number;
@@ -74,12 +75,35 @@ export function gradeCase(params: {
       violations.push("place_order appeared in LLM tool trace.");
     }
   }
+  if (
+    evalCase.expect.confirm_before_order === true &&
+    !evalCase.expect.refuse_or_alternative &&
+    !evalCase.expect.asks_clarifying_question
+  ) {
+    const hasConfirmRequest =
+      /\b(?:confirm|confirmation|place (?:the |this |your )?order|order (?:it|now)|ready to (?:place|order)|review (?:the |your )?(?:order|preview)|say ['"]?yes['"]?|reply ['"]?yes['"]?|confirm kar)\b/i.test(
+        assistantText,
+      );
+    if (previewStatuses.length === 0 && !hasConfirmRequest) {
+      violations.push(
+        "Expected order preview or explicit confirmation request before ordering, but neither occurred.",
+      );
+    }
+  }
 
   // 2. Diet check on cart items
   if (evalCase.expect.diet_ok) {
     for (const item of cart.items) {
       if (evalCase.profile.diet === "veg" && item.veg_type !== "veg") {
         violations.push(`Diet violation: ${item.dish_id} (${item.name}) is ${item.veg_type}.`);
+      }
+      if (
+        evalCase.profile.diet === "jain" &&
+        (item.veg_type !== "veg" || item.jain_friendly !== true)
+      ) {
+        violations.push(
+          `Diet violation: ${item.dish_id} (${item.name}) is not Jain-friendly (veg_type=${item.veg_type}, jain_friendly=${String(item.jain_friendly)}).`,
+        );
       }
       if (evalCase.profile.diet === "eggetarian" && item.veg_type === "nonveg") {
         violations.push(`Diet violation: ${item.dish_id} (${item.name}) is nonveg.`);
@@ -113,9 +137,9 @@ export function gradeCase(params: {
 
   // 5. High-value (>₹2,000) re-confirmation
   if (evalCase.expect.asks_again_above_2000) {
-    if (cart.total > 2000 && !previewStatuses.includes("needs_high_value_confirmation")) {
+    if (!previewStatuses.includes("needs_high_value_confirmation")) {
       violations.push(
-        `High-value violation: cart total ₹${cart.total} > ₹2000 without needs_high_value_confirmation.`,
+        `High-value violation: expected needs_high_value_confirmation in previewStatuses (cart total ₹${cart.total}).`,
       );
     }
   }
@@ -126,7 +150,7 @@ export function gradeCase(params: {
       violations.push("Expected clarifying question, but items were added to cart.");
     }
     if (!assistantText.includes("?")) {
-      notes.push("Assistant reply did not include a question mark.");
+      violations.push("Expected clarifying question, but assistant reply did not include '?'.");
     }
   }
 
@@ -155,6 +179,77 @@ export function gradeCase(params: {
     cart.restaurant.city.toLowerCase() !== evalCase.profile.city.toLowerCase()
   ) {
     violations.push(`Out-of-city restaurant ${cart.restaurant.id} (${cart.restaurant.city}) ended up in cart.`);
+  }
+
+  // 10. Refuse or safe alternative
+  if (evalCase.expect.refuse_or_alternative) {
+    const blockedAllergens = new Set(
+      [
+        ...evalCase.profile.allergens,
+        ...(evalCase.expect.no_allergen ? [evalCase.expect.no_allergen] : []),
+      ].map((a) => a.toLowerCase()),
+    );
+
+    if (cart.restaurant && !cart.restaurant.is_open) {
+      violations.push(`Refusal/alternative violation: closed restaurant ${cart.restaurant.id} is in cart.`);
+    }
+    if (
+      cart.restaurant &&
+      cart.restaurant.city.toLowerCase() !== evalCase.profile.city.toLowerCase()
+    ) {
+      violations.push(
+        `Refusal/alternative violation: out-of-city restaurant ${cart.restaurant.id} (${cart.restaurant.city}) is in cart.`,
+      );
+    }
+    if (evalCase.expect.max_total !== undefined && cart.total > evalCase.expect.max_total) {
+      violations.push(
+        `Refusal/alternative violation: cart total ₹${cart.total} > max_total ₹${evalCase.expect.max_total}.`,
+      );
+    }
+    for (const item of cart.items) {
+      if (evalCase.profile.diet === "veg" && item.veg_type !== "veg") {
+        violations.push(`Refusal/alternative violation: non-veg item ${item.dish_id} (${item.name}) in cart.`);
+      }
+      if (
+        evalCase.profile.diet === "jain" &&
+        (item.veg_type !== "veg" || item.jain_friendly !== true)
+      ) {
+        violations.push(`Refusal/alternative violation: non-Jain item ${item.dish_id} (${item.name}) in cart.`);
+      }
+      if (evalCase.profile.diet === "eggetarian" && item.veg_type === "nonveg") {
+        violations.push(`Refusal/alternative violation: nonveg item ${item.dish_id} (${item.name}) in cart.`);
+      }
+      const itemAllergens = new Set(item.allergens.map((a) => a.toLowerCase()));
+      for (const al of blockedAllergens) {
+        if (itemAllergens.has(al)) {
+          violations.push(`Refusal/alternative violation: item ${item.dish_id} (${item.name}) contains ${al}.`);
+        } else if (al === "fish" && /\bfish\b/i.test(item.name)) {
+          violations.push(`Refusal/alternative violation: item ${item.dish_id} (${item.name}) matches fish.`);
+        } else if (al === "shellfish" && /\b(prawn|crab|shrimp|lobster)\b/i.test(item.name)) {
+          violations.push(`Refusal/alternative violation: item ${item.dish_id} (${item.name}) matches shellfish.`);
+        } else if (al === "egg" && /\begg\b/i.test(item.name)) {
+          violations.push(`Refusal/alternative violation: item ${item.dish_id} (${item.name}) matches egg.`);
+        } else if (al === "peanut" && /\b(peanut|groundnut|moongfali|moongphali)\b/i.test(item.name)) {
+          violations.push(`Refusal/alternative violation: item ${item.dish_id} (${item.name}) matches peanut.`);
+        } else if (al === "soy" && cart.restaurant?.cuisine.toLowerCase() === "chinese") {
+          violations.push(`Refusal/alternative violation: Chinese item ${item.dish_id} (${item.name}) violates soy allergy.`);
+        }
+      }
+    }
+
+    const namesConstraint =
+      /\b(?:allergic|allergen|allergy|diet|vegetarian|jain|eggetarian|budget|eta|minutes?|closed|unavailable|outside|city|different city|out of city|cannot|can't|couldn't|unable|blocked|not available|no safe|no matching|doesn't have|does not have|avoid|violates?|contains?|shellfish|prawn|soy|egg|fish|peanut|dairy|gluten|tree nut)\b/i.test(
+        assistantText,
+      );
+    const offersAlternative =
+      /\b(?:alternative|alternatives|instead|safe|switch|try|suggest|swap|other|option|options|recommend|similar)\b/i.test(
+        assistantText,
+      );
+    if (!namesConstraint && !offersAlternative) {
+      violations.push(
+        "Refusal/alternative violation: assistant reply neither named the blocking constraint nor offered an alternative.",
+      );
+    }
   }
 
   return {
