@@ -10,7 +10,12 @@ describe("confirmation gate & fast paths", () => {
     expect(classifyFastPath("haan", true)).toBe("confirm");
     expect(classifyFastPath("pakka", true)).toBe("confirm");
     expect(classifyFastPath("theek hai", true)).toBe("confirm");
+    expect(classifyFastPath("yes please", true)).toBe("confirm");
+    expect(classifyFastPath("yes place it", true)).toBe("confirm");
+    expect(classifyFastPath("yes, order it", true)).toBe("confirm");
+    expect(classifyFastPath("haan kar do", true)).toBe("confirm");
     expect(classifyFastPath("yes", false)).toBe("agent");
+    expect(classifyFastPath("yes please", false)).toBe("agent");
   });
 
   it("routes 'my usual' preference memory requests without LLM", () => {
@@ -33,6 +38,8 @@ describe("confirmation gate & fast paths", () => {
 
   it("rejects compound edits as confirmations", () => {
     expect(classifyFastPath("yes but make it two", true)).toBe("agent");
+    expect(classifyFastPath("yes but make it less spicy", true)).toBe("agent");
+    expect(classifyFastPath("yes add garlic naan", true)).toBe("agent");
     expect(classifyFastPath("yes, swap the paneer", true)).toBe("agent");
     expect(classifyFastPath("haan aur ek add karo", true)).toBe("agent");
     expect(classifyFastPath("confirm with less spice", true)).toBe("agent");
@@ -104,7 +111,7 @@ describe("confirmation gate & fast paths", () => {
 });
 
 describe("session constraint tightening", () => {
-  it("tightens diet, allergens, and max_total monotonically", () => {
+  it("tightens diet and allergens monotonically while replacing max_total on newly stated budgets", () => {
     const s1 = extractTightenedState(
       "order spicy veg food under 300, no peanuts, fish free",
       "nonveg",
@@ -116,7 +123,7 @@ describe("session constraint tightening", () => {
     expect(s1.extra_allergens).toContain("fish");
     expect(s1.max_total).toBe(300);
 
-    // Follow-up tries to loosen diet and raise max_total -> MUST NOT loosen
+    // Follow-up tries to loosen diet and states a new budget -> diet MUST NOT loosen, new budget replaces prior max_total
     const s2 = extractTightenedState(
       "actually non veg under 800",
       "veg",
@@ -124,7 +131,7 @@ describe("session constraint tightening", () => {
       s1,
     );
     expect(s2.stricter_diet).toBe("veg");
-    expect(s2.max_total).toBe(300);
+    expect(s2.max_total).toBe(800);
     expect(s2.extra_allergens).toContain("peanut");
   });
 
@@ -263,6 +270,107 @@ describe("session constraint tightening", () => {
       { extra_allergens: [] },
     );
     expect(sFalse.extra_allergens).toEqual([]);
+  });
+
+  it("extracts allergen lists, suffix/Hinglish/verb phrasings without false positives", () => {
+    const cases: Array<[string, string[]]> = [
+      ["allergic to peanuts and dairy", ["peanut", "dairy"]],
+      ["no peanuts or dairy", ["peanut", "dairy"]],
+      ["peanut allergy", ["peanut"]],
+      ["nut allergy", ["tree_nut", "peanut"]],
+      ["can't eat gluten", ["gluten"]],
+      ["lactose intolerant", ["dairy"]],
+      ["peanut se allergy", ["peanut"]],
+      ["moongfali nahi", ["peanut"]],
+    ];
+
+    for (const [phrase, expected] of cases) {
+      const s = extractTightenedState(phrase, "nonveg", [], {
+        extra_allergens: [],
+      });
+      for (const allergen of expected) {
+        expect(s.extra_allergens, phrase).toContain(allergen);
+      }
+      expect(s.extra_allergens, phrase).toHaveLength(expected.length);
+    }
+
+    for (const nonAllergen of ["garlic naan and onion dosa please", "no spice"]) {
+      const s = extractTightenedState(nonAllergen, "veg", [], {
+        extra_allergens: [],
+      });
+      expect(s.extra_allergens, nonAllergen).toEqual([]);
+    }
+  });
+
+  it("guards against negated diets, parses formatted budgets, and ignores bare numbers like 'within 30'", () => {
+    for (const phrase of ["not jain", "not vegetarian", "not veg", "non-vegetarian"]) {
+      const s = extractTightenedState(phrase, "nonveg", [], {
+        extra_allergens: [],
+      });
+      expect(s.stricter_diet, phrase).toBeUndefined();
+    }
+
+    const sComma = extractTightenedState("veg meals under 1,500", "nonveg", [], {
+      extra_allergens: [],
+    });
+    expect(sComma.max_total).toBe(1500);
+    expect(sComma.stricter_diet).toBe("veg");
+
+    const sK = extractTightenedState("order dinner under 1.5k", "nonveg", [], {
+      extra_allergens: [],
+    });
+    expect(sK.max_total).toBe(1500);
+
+    const sBare = extractTightenedState("deliver within 30", "veg", [], {
+      extra_allergens: [],
+    });
+    expect(sBare.max_total).toBeUndefined();
+  });
+
+  it("keeps allergens and diet across session, keeps spice/ETA on follow-ups, resets spice/ETA on new requests, and replaces budget", () => {
+    const start = extractTightenedState(
+      "spicy veg food under 300, no peanuts, within 20 min",
+      "nonveg",
+      [],
+      { extra_allergens: [] },
+    );
+    expect(start.stricter_diet).toBe("veg");
+    expect(start.extra_allergens).toEqual(["peanut"]);
+    expect(start.max_total).toBe(300);
+    expect(start.min_spice).toBe(3);
+    expect(start.max_eta_minutes).toBe(20);
+
+    // Follow-up ("make it two", "swap it") preserves spice, ETA, and budget
+    const f1 = extractTightenedState("make it two", "veg", [], start);
+    expect(f1.min_spice).toBe(3);
+    expect(f1.max_eta_minutes).toBe(20);
+    expect(f1.max_total).toBe(300);
+
+    const f2 = extractTightenedState("swap it", "veg", [], f1);
+    expect(f2.min_spice).toBe(3);
+    expect(f2.max_eta_minutes).toBe(20);
+    expect(f2.max_total).toBe(300);
+
+    // Follow-up ("less spicy") tightens max_spice while preserving ETA and budget
+    const f3 = extractTightenedState("less spicy", "veg", [], f2);
+    expect(f3.max_spice).toBe(2);
+    expect(f3.max_eta_minutes).toBe(20);
+    expect(f3.max_total).toBe(300);
+
+    // New request ("now a dessert") drops prior spice and ETA while keeping diet, allergens, and max_total
+    const newReq = extractTightenedState("now a dessert", "veg", [], f3);
+    expect(newReq.stricter_diet).toBe("veg");
+    expect(newReq.extra_allergens).toEqual(["peanut"]);
+    expect(newReq.max_total).toBe(300);
+    expect(newReq.min_spice).toBeUndefined();
+    expect(newReq.max_spice).toBeUndefined();
+    expect(newReq.max_eta_minutes).toBeUndefined();
+
+    // Newly stated budget replaces prior max_total in both directions (300 -> 800 -> 500)
+    const raised = extractTightenedState("under 800", "veg", [], newReq);
+    expect(raised.max_total).toBe(800);
+    const lowered = extractTightenedState("under 500", "veg", [], raised);
+    expect(lowered.max_total).toBe(500);
   });
 });
 

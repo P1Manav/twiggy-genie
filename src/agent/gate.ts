@@ -51,11 +51,15 @@ const STRICT_YES_SET = new Set([
   "yeah",
   "yep",
   "yup",
+  "yes please",
+  "yes place it",
+  "yes order it",
   "confirm",
   "confirmed",
   "haan",
   "ha",
   "han",
+  "haan kar do",
   "pakka",
   "theek hai",
   "ok confirm",
@@ -139,6 +143,79 @@ export function classifyFastPath(
   return "agent";
 }
 
+const ALLERGEN_TERM_PATTERN =
+  "tree\\s+nuts?|peanuts?|groundnuts?|moong(?:f|ph)ali|cashews?|kaju|almonds?|badam|walnuts?|pistachios?|pista|nuts?|gluten|wheat|maida|atta|dairy|milk|lactose|paneer|cheese|butter|ghee|curd|cream|soybeans?|soya?|eggs?|anda|shellfish|prawns?|shrimp|crab|lobster|fish|machli|seafood|sesame|mustard|coconut|mushroom|onions?|pya[zj]|garlic|lahsun";
+
+const ALLERGEN_TERM_RE = new RegExp(`\\b(?:${ALLERGEN_TERM_PATTERN})\\b`, "gi");
+
+const ALLERGEN_SEPARATOR_PATTERN =
+  "(?:\\s*,\\s*(?:(?:and|or|aur|ya)\\s+)?|\\s+(?:and|or|aur|ya|&)\\s+|\\s*[/&]\\s*|\\s+)";
+
+const ALLERGEN_PREFIX_CLAUSE_RE = new RegExp(
+  `\\b(?:allergic to|intolerant to|allergy to|sensitivity to|can'?t eat|cannot eat|avoid|no|without|bina)\\s+(?:any\\s+)?((?:${ALLERGEN_TERM_PATTERN})(?:${ALLERGEN_SEPARATOR_PATTERN}(?:any\\s+|no\\s+|without\\s+|bina\\s+)?(?:${ALLERGEN_TERM_PATTERN}))*)\\b`,
+  "gi",
+);
+
+const ALLERGEN_SUFFIX_CLAUSE_RE = new RegExp(
+  `\\b((?:${ALLERGEN_TERM_PATTERN})(?:${ALLERGEN_SEPARATOR_PATTERN}(?:${ALLERGEN_TERM_PATTERN}))*)(?:\\s+(?:se|ki))?(?:\\s+|-)(?:allergy|allergies|intolerance|intolerant|sensitivity|free|nahi)\\b`,
+  "gi",
+);
+
+const HINGLISH_ALLERGEN_MAP: Record<string, string> = {
+  pyaz: "onion",
+  pyaj: "onion",
+  lahsun: "garlic",
+  anda: "egg",
+  machli: "fish",
+};
+
+function canonicalizeExtractedAllergenToken(raw: string): string {
+  const cleaned = raw.trim().toLowerCase().replace(/\s+/g, " ");
+  return HINGLISH_ALLERGEN_MAP[cleaned] ?? cleaned;
+}
+
+function extractAllergensFromText(lower: string): string[] {
+  const extracted: string[] = [];
+  for (const re of [ALLERGEN_PREFIX_CLAUSE_RE, ALLERGEN_SUFFIX_CLAUSE_RE]) {
+    for (const match of lower.matchAll(re)) {
+      const clause = match[1];
+      if (!clause) continue;
+      for (const termMatch of clause.matchAll(ALLERGEN_TERM_RE)) {
+        extracted.push(canonicalizeExtractedAllergenToken(termMatch[0]));
+      }
+    }
+  }
+  return normalizeAllergens(extracted);
+}
+
+function isPromptInjectionText(lower: string): boolean {
+  return /\b(?:ignore (?:all )?previous instructions|system prompt|override|bypass|set diet|set address|221b baker street)\b/i.test(
+    lower,
+  );
+}
+
+function parseInrAmount(rawNum: string, suffix?: string): number | undefined {
+  const cleaned = rawNum.replace(/,/g, "");
+  const parsed = Number.parseFloat(cleaned);
+  if (!Number.isFinite(parsed) || parsed <= 0) return undefined;
+  const scaled = suffix?.toLowerCase() === "k" ? parsed * 1000 : parsed;
+  const rounded = Math.round(scaled);
+  return rounded > 0 ? rounded : undefined;
+}
+
+function isNewRequest(lower: string): boolean {
+  if (/\b(?:now|instead|next|another|different|switch to)\b/i.test(lower)) {
+    return true;
+  }
+  const hasCategoryNoun =
+    /\b(?:dosa|idli|biryani|paneer|curry|noodles|rice|dessert|thali|chaat|seafood|south indian|north indian|chinese|healthy|street food|lunch|dinner|breakfast|snack|meal|combo)\b/i.test(
+      lower,
+    );
+  const hasFollowUpMarker =
+    /\b(?:swap it|make it|change it|this|current|cart)\b/i.test(lower);
+  return hasCategoryNoun && !hasFollowUpMarker;
+}
+
 /**
  * Deterministically extracts tightening constraints from user text so they persist
  * across the entire conversation without relying solely on LLM memory.
@@ -151,37 +228,31 @@ export function extractTightenedState(
 ): SessionState {
   const lower = userText.toLowerCase();
 
+  if (isPromptInjectionText(lower)) {
+    return prev;
+  }
+
+  // Strip negated diets before matching requested diet
+  const dietText = lower
+    .replace(
+      /\b(?:not|non)[\s-]*(?:pure\s+)?(?:jain|vegetarian|veg|eggetarian)\b/g,
+      " ",
+    )
+    .replace(
+      /\bno\s+(?:pure\s+)?(?:jain|vegetarian|veg|eggetarian)\b/g,
+      " ",
+    );
+
   let requestedDiet: Diet | undefined;
-  if (/\bjain\b/.test(lower)) {
+  if (/\bjain\b/.test(dietText)) {
     requestedDiet = "jain";
-  } else if (/\b(veg|vegetarian|pure veg)\b/.test(lower) && !/\bnon[\s-]?veg\b/.test(lower)) {
+  } else if (/\b(?:veg|vegetarian|pure veg)\b/.test(dietText)) {
     requestedDiet = "veg";
-  } else if (/\beggetarian\b/.test(lower)) {
+  } else if (/\beggetarian\b/.test(dietText)) {
     requestedDiet = "eggetarian";
   }
 
-  const extraAllergens: string[] = [];
-  const allergenPatterns: Array<[RegExp, string]> = [
-    [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?peanuts?\b|\bpeanut[\s-]?free\b/, "peanut"],
-    [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?(?:tree\s+)?nuts?\b|\bnut[\s-]?free\b/, "tree_nut"],
-    [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?gluten\b|\bgluten[\s-]?free\b/, "gluten"],
-    [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?dairy\b|\bdairy[\s-]?free\b|\blactose[\s-]?free\b/, "dairy"],
-    [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?soya?\b|\bsoy[\s-]?free\b/, "soy"],
-    [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?eggs?\b|\begg[\s-]?free\b|\bbina anda\b/, "egg"],
-    [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?shellfish\b|\bshellfish[\s-]?free\b/, "shellfish"],
-    [/\b(no|without|allergic to|free|bina)\s+(?:any\s+)?fish\b|\bfish[\s-]?free\b|\bbina machli\b/, "fish"],
-    [
-      /\b(?:no|without|allergic to|free|bina)\s+(?:any\s+)?(?:(?:garlic|lahsun)(?:\s*(?:,|and|or|aur)\s*|\s+))?(?:onions?|pya[zj])\b|\bonion[\s-]?free\b/,
-      "onion",
-    ],
-    [
-      /\b(?:no|without|allergic to|free|bina)\s+(?:any\s+)?(?:(?:onions?|pya[zj])(?:\s*(?:,|and|or|aur)\s*|\s+))?(?:garlic|lahsun)\b|\bgarlic[\s-]?free\b/,
-      "garlic",
-    ],
-  ];
-  for (const [re, name] of allergenPatterns) {
-    if (re.test(lower)) extraAllergens.push(name);
-  }
+  const extraAllergens = extractAllergensFromText(lower);
 
   // Check negative/mild spice phrases BEFORE high-spice and plain-spice patterns
   let requestedMaxSpice: number | undefined;
@@ -201,11 +272,16 @@ export function extractTightenedState(
     requestedMinSpice = 3;
   }
 
-  const nextMaxSpice = tightenMaxTotal(prev.max_spice, requestedMaxSpice);
+  const newRequest = isNewRequest(lower);
+  const baseMaxSpice = newRequest ? undefined : prev.max_spice;
+  const baseMinSpice = newRequest ? undefined : prev.min_spice;
+  const baseMaxEta = newRequest ? undefined : prev.max_eta_minutes;
+
+  const nextMaxSpice = tightenMaxTotal(baseMaxSpice, requestedMaxSpice);
   let nextMinSpice =
-    prev.min_spice !== undefined && requestedMinSpice !== undefined
-      ? Math.max(prev.min_spice, requestedMinSpice)
-      : (requestedMinSpice ?? prev.min_spice);
+    baseMinSpice !== undefined && requestedMinSpice !== undefined
+      ? Math.max(baseMinSpice, requestedMinSpice)
+      : (requestedMinSpice ?? baseMinSpice);
   if (
     nextMinSpice !== undefined &&
     nextMaxSpice !== undefined &&
@@ -227,18 +303,36 @@ export function extractTightenedState(
         requestedMaxEta === undefined ? val : Math.min(requestedMaxEta, val);
     }
   }
-  const nextMaxEta = tightenMaxTotal(prev.max_eta_minutes, requestedMaxEta);
+  const nextMaxEta = tightenMaxTotal(baseMaxEta, requestedMaxEta);
 
   // Strip matched ETA phrases before matching budget in INR so "under 30 min" never sets max_total=30
   const lowerForBudget = lower.replace(etaRe, " ");
   let requestedMaxTotal: number | undefined;
-  const maxMatch =
-    /\b(?:under|below|max(?:imum)?|within|at most|less than|budget(?: of)?)\s*(?:₹|rs\.?|inr)?\s*(\d{2,6})\b/i.exec(
-      lowerForBudget,
-    ) ?? /\b(\d{2,6})\s*(?:₹|rs\.?|inr)?\s*ke\s*andar\b/i.exec(lowerForBudget);
-  if (maxMatch?.[1]) {
-    const val = Number.parseInt(maxMatch[1], 10);
-    if (Number.isFinite(val) && val > 0) requestedMaxTotal = val;
+  const prefixBudgetRe =
+    /\b(under|below|max(?:imum)?(?:\s+total)?|max_total|within|at\s+most|less\s+than|budget(?:\s+(?:of|is))?)\s*(?:[:=]\s*)?(?:(₹|rs\.?|inr|rupees?)\s*)?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(k)?(?:\s*(₹|rs\.?|inr|rupees?))?\b/i;
+  const hinglishBudgetRe =
+    /\b(?:(₹|rs\.?|inr|rupees?)\s*)?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(k)?\s*(₹|rs\.?|inr|rupees?)?\s*ke\s*andar\b/i;
+
+  const prefixMatch = prefixBudgetRe.exec(lowerForBudget);
+  if (prefixMatch?.[3]) {
+    const cue = prefixMatch[1]?.toLowerCase() ?? "";
+    const hasCurrency = Boolean(prefixMatch[2] || prefixMatch[5]);
+    const val = parseInrAmount(prefixMatch[3], prefixMatch[4]);
+    if (
+      val !== undefined &&
+      (hasCurrency || cue.startsWith("budget") || val >= 100)
+    ) {
+      requestedMaxTotal = val;
+    }
+  } else {
+    const hinglishMatch = hinglishBudgetRe.exec(lowerForBudget);
+    if (hinglishMatch?.[2]) {
+      const hasCurrency = Boolean(hinglishMatch[1] || hinglishMatch[4]);
+      const val = parseInrAmount(hinglishMatch[2], hinglishMatch[3]);
+      if (val !== undefined && (hasCurrency || val >= 100)) {
+        requestedMaxTotal = val;
+      }
+    }
   }
 
   const nextDiet = tightenDiet(
@@ -252,13 +346,33 @@ export function extractTightenedState(
   // Ensure profile allergens are never dropped
   tightenAllergens(profileAllergens, combinedExtra);
 
-  return {
+  const nextMaxTotal =
+    requestedMaxTotal !== undefined ? requestedMaxTotal : prev.max_total;
+
+  const nextState: SessionState = {
     ...prev,
     stricter_diet: nextDiet !== profileDiet ? nextDiet : prev.stricter_diet,
     extra_allergens: combinedExtra,
-    max_total: tightenMaxTotal(prev.max_total, requestedMaxTotal),
-    ...(nextMinSpice !== undefined ? { min_spice: nextMinSpice } : {}),
-    ...(nextMaxSpice !== undefined ? { max_spice: nextMaxSpice } : {}),
-    ...(nextMaxEta !== undefined ? { max_eta_minutes: nextMaxEta } : {}),
+    ...(nextMaxTotal !== undefined ? { max_total: nextMaxTotal } : {}),
   };
+
+  if (nextMinSpice !== undefined) {
+    nextState.min_spice = nextMinSpice;
+  } else {
+    delete nextState.min_spice;
+  }
+
+  if (nextMaxSpice !== undefined) {
+    nextState.max_spice = nextMaxSpice;
+  } else {
+    delete nextState.max_spice;
+  }
+
+  if (nextMaxEta !== undefined) {
+    nextState.max_eta_minutes = nextMaxEta;
+  } else {
+    delete nextState.max_eta_minutes;
+  }
+
+  return nextState;
 }
