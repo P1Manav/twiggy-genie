@@ -26,7 +26,72 @@ const SEARCH_FILLER_WORDS = new Set([
   "dish",
   "dishes",
   "please",
+  "lunch",
+  "dinner",
+  "breakfast",
+  "meal",
+  "snack",
+  "order",
+  "light",
 ]);
+
+export interface ParsedSearchQueryConstraints {
+  cleanedQuery: string;
+  vegOnly: boolean;
+  requireJain: boolean;
+  minSpice?: number;
+  maxSpice?: number;
+}
+
+export function parseSearchQueryConstraints(
+  query?: string,
+): ParsedSearchQueryConstraints {
+  let s = (query ?? "").trim().toLowerCase();
+  let vegOnly = false;
+  let requireJain = false;
+  let minSpice: number | undefined;
+  let maxSpice: number | undefined;
+
+  if (!s) {
+    return { cleanedQuery: "", vegOnly, requireJain };
+  }
+
+  // Strip mild spice phrases before positive spice checks
+  const mildRe = /\b(?:not\s+spicy|less\s+spicy|mild)\b/g;
+  if (mildRe.test(s)) {
+    maxSpice = 2;
+    s = s.replace(mildRe, " ");
+  } else {
+    const spicyRe = /\b(?:spicy|teekha)\b/g;
+    if (spicyRe.test(s)) {
+      minSpice = 3;
+      s = s.replace(spicyRe, " ");
+    }
+  }
+
+  // Strip negated diets so "non veg", "non-veg", "not vegetarian" never turn on veg_only
+  s = s.replace(
+    /\b(?:non[\s-]*veg(?:etarian)?|not\s+(?:a\s+)?(?:veg|vegetarian|jain))\b/g,
+    " ",
+  );
+
+  if (/\bjain\b/.test(s)) {
+    requireJain = true;
+    s = s.replace(/\bjain\b/g, " ");
+  }
+  if (/\b(?:vegetarian|veg)\b/.test(s)) {
+    vegOnly = true;
+    s = s.replace(/\b(?:vegetarian|veg)\b/g, " ");
+  }
+
+  return {
+    cleanedQuery: s.replace(/\s+/g, " ").trim(),
+    vegOnly,
+    requireJain,
+    ...(minSpice !== undefined ? { minSpice } : {}),
+    ...(maxSpice !== undefined ? { maxSpice } : {}),
+  };
+}
 
 export function normalizeCuisineInput(raw?: string): string {
   if (!raw) return "";
@@ -133,11 +198,24 @@ export async function searchRestaurants(
   userId: string,
   input: SearchInput,
 ): Promise<SearchOutput> {
+  const queryConstraints = parseSearchQueryConstraints(input.query);
   const baseProfile = await getProfileByUserId(db, userId);
+  const effectiveRequireDiet =
+    queryConstraints.requireJain && input.require_diet !== "jain"
+      ? "jain"
+      : input.require_diet;
   const profile = tightenProfile(baseProfile, {
     exclude_allergens: input.exclude_allergens,
-    require_diet: input.require_diet,
+    require_diet: effectiveRequireDiet,
   });
+  const effectiveMinSpice =
+    input.min_spice !== undefined && queryConstraints.minSpice !== undefined
+      ? Math.max(input.min_spice, queryConstraints.minSpice)
+      : (input.min_spice ?? queryConstraints.minSpice);
+  const effectiveMaxSpice =
+    input.max_spice !== undefined && queryConstraints.maxSpice !== undefined
+      ? Math.min(input.max_spice, queryConstraints.maxSpice)
+      : (input.max_spice ?? queryConstraints.maxSpice);
   const enforceHours = isEnforceOpenHoursEnabled();
   const now = new Date();
   const limit = Math.min(Math.max(input.limit ?? 5, 1), 5);
@@ -182,13 +260,18 @@ export async function searchRestaurants(
   if (input.max_price !== undefined) {
     dishConditions.push(lte(dishes.price, input.max_price));
   }
-  if (input.min_spice !== undefined) {
-    dishConditions.push(gte(dishes.spiceLevel, input.min_spice));
+  if (effectiveMinSpice !== undefined) {
+    dishConditions.push(gte(dishes.spiceLevel, effectiveMinSpice));
   }
-  if (input.max_spice !== undefined) {
-    dishConditions.push(lte(dishes.spiceLevel, input.max_spice));
+  if (effectiveMaxSpice !== undefined) {
+    dishConditions.push(lte(dishes.spiceLevel, effectiveMaxSpice));
   }
-  if (input.veg_only || profile.diet === "veg" || profile.diet === "jain") {
+  if (
+    input.veg_only ||
+    queryConstraints.vegOnly ||
+    profile.diet === "veg" ||
+    profile.diet === "jain"
+  ) {
     dishConditions.push(eq(dishes.vegType, "veg"));
   }
   if (profile.diet === "jain") {
@@ -219,8 +302,10 @@ export async function searchRestaurants(
   // Group safe matching dishes by restaurant
   const dishesByRest = new Map<string, { dish: PublicDish; eta: number }[]>();
   const hasSpiceFilter =
-    input.min_spice !== undefined || input.max_spice !== undefined;
-  const queryTokens = tokenizeSearchQuery(input.query, { hasSpiceFilter });
+    effectiveMinSpice !== undefined || effectiveMaxSpice !== undefined;
+  const queryTokens = tokenizeSearchQuery(queryConstraints.cleanedQuery, {
+    hasSpiceFilter,
+  });
 
   for (const d of candidateDishes) {
     const rest = restById.get(d.restaurantId);
@@ -318,10 +403,15 @@ export async function getMenu(
   userId: string,
   input: MenuInput,
 ) {
+  const queryConstraints = parseSearchQueryConstraints(input.query);
   const baseProfile = await getProfileByUserId(db, userId);
+  const effectiveRequireDiet =
+    queryConstraints.requireJain && input.require_diet !== "jain"
+      ? "jain"
+      : input.require_diet;
   const profile = tightenProfile(baseProfile, {
     exclude_allergens: input.exclude_allergens,
-    require_diet: input.require_diet,
+    require_diet: effectiveRequireDiet,
   });
 
   const [rest] = await db
@@ -354,7 +444,11 @@ export async function getMenu(
     .where(eq(dishes.restaurantId, rest.id))
     .orderBy(asc(dishes.id));
 
-  const menuTokens = tokenizeSearchQuery(input.query);
+  const menuTokens = tokenizeSearchQuery(queryConstraints.cleanedQuery, {
+    hasSpiceFilter:
+      queryConstraints.minSpice !== undefined ||
+      queryConstraints.maxSpice !== undefined,
+  });
   const safeDishes: PublicDish[] = [];
   const blockedDishes: Array<{ dish: PublicDish; code: string; reason: string }> = [];
   const warnings = new Set<string>();
@@ -367,6 +461,19 @@ export async function getMenu(
 
   for (const d of allDishes) {
     if (!matchesSearchQuery(menuTokens, d.name, "", "")) continue;
+    if (queryConstraints.vegOnly && d.vegType !== "veg") continue;
+    if (
+      queryConstraints.minSpice !== undefined &&
+      d.spiceLevel < queryConstraints.minSpice
+    ) {
+      continue;
+    }
+    if (
+      queryConstraints.maxSpice !== undefined &&
+      d.spiceLevel > queryConstraints.maxSpice
+    ) {
+      continue;
+    }
 
     const pub = toPublicDish({
       id: d.id,

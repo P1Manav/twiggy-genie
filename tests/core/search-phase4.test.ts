@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { searchRestaurants } from "@/core/search";
+import { getMenu, searchRestaurants } from "@/core/search";
 import type { DishRecord, RestaurantRecord, UserGuardrailProfile } from "@/core/guardrails";
 import { dishes, profiles, restaurants } from "@/db/schema";
 import type { DbClient } from "@/db";
@@ -159,6 +159,30 @@ const TEST_DISHES: DishRecord[] = [
     rating: 4.6,
   },
   {
+    id: "D_JAIN_IDLI",
+    restaurantId: "R_SOUTH",
+    name: "Jain Plain Idli",
+    vegType: "veg",
+    jainFriendly: true,
+    spiceLevel: 1,
+    allergens: [],
+    price: 90,
+    prepMinutes: 8,
+    rating: 4.5,
+  },
+  {
+    id: "D_HEALTHY_BOWL",
+    restaurantId: "R_NORTH",
+    name: "Healthy Millet Bowl",
+    vegType: "veg",
+    jainFriendly: true,
+    spiceLevel: 1,
+    allergens: [],
+    price: 210,
+    prepMinutes: 15,
+    rating: 4.4,
+  },
+  {
     id: "D_CHICKEN_BIRYANI",
     restaurantId: "R_BIRYANI",
     name: "Chicken Dum Biryani",
@@ -237,6 +261,9 @@ function createSearchStubDb(profile: UserGuardrailProfile): DbClient {
               } else if (c.column === "cuisine" && typeof c.value === "string") {
                 const target = c.value.toLowerCase();
                 rows = rows.filter((r) => r.cuisine.toLowerCase() === target);
+              } else if (c.column === "id" && typeof c.value === "string") {
+                const target = c.value;
+                rows = rows.filter((r) => r.id === target);
               } else if (c.column === "rating" && typeof c.value === "number") {
                 const minRating = c.value;
                 rows = rows.filter((r) => r.rating >= minRating);
@@ -268,6 +295,8 @@ function createSearchStubDb(profile: UserGuardrailProfile): DbClient {
                 }
               } else if (c.column === "veg_type" && typeof c.value === "string") {
                 rows = rows.filter((d) => d.vegType === c.value);
+              } else if (c.column === "jain_friendly" && typeof c.value === "boolean") {
+                rows = rows.filter((d) => d.jainFriendly === c.value);
               }
             }
             return rows;
@@ -346,5 +375,94 @@ describe("Phase 4 search quality (plurals, filler words, cuisine normalization)"
       cuisine: "chinese dishes",
     });
     expect(chinese.restaurants.map((r) => r.id)).toEqual(["R_CHINESE"]);
+  });
+
+  it("Fix 2: handles meal filler words and inline diet/spice constraints in searchRestaurants and getMenu without loosening explicit args", async () => {
+    const nonvegDb = createSearchStubDb(
+      makeProfile({ diet: "nonveg", allergens: ["peanut"] }),
+    );
+
+    const spicy = await searchRestaurants(nonvegDb, USER_ID, { query: "spicy" });
+    const spicyIds = spicy.restaurants.flatMap((r) => r.dishes.map((d) => d.id));
+    expect(spicyIds).toContain("D_SPICY_IDLI");
+    expect(spicyIds).toContain("D_CHICKEN_BIRYANI");
+    expect(spicyIds).not.toContain("D_DOSA");
+
+    const lunch = await searchRestaurants(nonvegDb, USER_ID, { query: "lunch" });
+    expect(lunch.restaurants.length).toBeGreaterThan(0);
+
+    const jainLunch = await searchRestaurants(nonvegDb, USER_ID, { query: "jain lunch" });
+    const jainIds = jainLunch.restaurants.flatMap((r) => r.dishes.map((d) => d.id));
+    expect(jainIds).toContain("D_JAIN_IDLI");
+    expect(jainIds).not.toContain("D_DOSA");
+    expect(jainIds).not.toContain("D_CHICKEN_BIRYANI");
+
+    const lightLunch = await searchRestaurants(nonvegDb, USER_ID, { query: "light lunch" });
+    expect(lightLunch.restaurants.length).toBeGreaterThan(0);
+
+    const vegDinner = await searchRestaurants(nonvegDb, USER_ID, { query: "vegetarian dinner" });
+    const vegDinnerIds = vegDinner.restaurants.flatMap((r) => r.dishes.map((d) => d.id));
+    expect(vegDinnerIds).toContain("D_DOSA");
+    expect(vegDinnerIds).not.toContain("D_CHICKEN_BIRYANI");
+
+    const mild = await searchRestaurants(nonvegDb, USER_ID, { query: "not spicy" });
+    const mildIds = mild.restaurants.flatMap((r) => r.dishes.map((d) => d.id));
+    expect(mildIds).toContain("D_DOSA");
+    expect(mildIds).not.toContain("D_SPICY_IDLI");
+
+    const teekha = await searchRestaurants(nonvegDb, USER_ID, { query: "teekha meal" });
+    const teekhaIds = teekha.restaurants.flatMap((r) => r.dishes.map((d) => d.id));
+    expect(teekhaIds).toContain("D_SPICY_IDLI");
+    expect(teekhaIds).not.toContain("D_DOSA");
+
+    // Non-veg / not vegetarian MUST NOT turn on veg_only
+    for (const q of ["non veg", "non-veg", "not vegetarian"]) {
+      const res = await searchRestaurants(nonvegDb, USER_ID, { query: q });
+      const ids = res.restaurants.flatMap((r) => r.dishes.map((d) => d.id));
+      expect(ids, q).toContain("D_CHICKEN_BIRYANI");
+    }
+
+    // Explicit stricter argument must NOT be loosened by query
+    const stricterSpice = await searchRestaurants(nonvegDb, USER_ID, {
+      query: "spicy",
+      min_spice: 4,
+    });
+    const stricterIds = stricterSpice.restaurants.flatMap((r) => r.dishes.map((d) => d.id));
+    expect(stricterIds).toContain("D_SPICY_IDLI");
+    expect(stricterIds).not.toContain("D_BIRYANI");
+
+    const stricterMild = await searchRestaurants(nonvegDb, USER_ID, {
+      query: "mild",
+      max_spice: 1,
+    });
+    const stricterMildIds = stricterMild.restaurants.flatMap((r) => r.dishes.map((d) => d.id));
+    expect(stricterMildIds).toContain("D_JAIN_IDLI");
+    expect(stricterMildIds).not.toContain("D_DOSA");
+
+    // Keep cuisine/meaningful words like "healthy"
+    const healthy = await searchRestaurants(nonvegDb, USER_ID, { query: "healthy lunch" });
+    const healthyIds = healthy.restaurants.flatMap((r) => r.dishes.map((d) => d.id));
+    expect(healthyIds).toEqual(["D_HEALTHY_BOWL"]);
+
+    // Same handling in getMenu
+    const menuJain = await getMenu(nonvegDb, USER_ID, {
+      restaurant_id: "R_SOUTH",
+      query: "jain lunch",
+    });
+    expect(menuJain.dishes.map((d) => d.id)).toContain("D_JAIN_IDLI");
+    expect(menuJain.dishes.map((d) => d.id)).not.toContain("D_DOSA");
+
+    const menuSpicy = await getMenu(nonvegDb, USER_ID, {
+      restaurant_id: "R_SOUTH",
+      query: "spicy",
+    });
+    expect(menuSpicy.dishes.map((d) => d.id)).toEqual(["D_SPICY_IDLI"]);
+
+    const menuMild = await getMenu(nonvegDb, USER_ID, {
+      restaurant_id: "R_SOUTH",
+      query: "less spicy",
+    });
+    expect(menuMild.dishes.map((d) => d.id)).toContain("D_DOSA");
+    expect(menuMild.dishes.map((d) => d.id)).not.toContain("D_SPICY_IDLI");
   });
 });
