@@ -1,8 +1,8 @@
 "use client";
 
 import { memo, useState } from "react";
-import { AlertTriangle, Check, ChevronDown, Clock, Columns3, RotateCcw, ShoppingBag, Users, Wrench } from "lucide-react";
-import { DishCard, StatusPill, VegMark, type DishCardData } from "../MenuPrimitives";
+import { AlertTriangle, Check, Clock, Columns3, RotateCcw, ShoppingBag, Users } from "lucide-react";
+import { DishCard, VegMark, type DishCardData } from "../MenuPrimitives";
 import { FormattedText } from "./FormattedText";
 import type { ChatMessage, ComboResultData } from "./types";
 
@@ -256,55 +256,6 @@ export const ChatMessageBubble = memo(function ChatMessageBubble({
                 })}
               </div>
             </div>
-          ) : null}
-
-          {message.tools && message.tools.length > 0 ? (
-            <details className="recessed-well group min-w-0 rounded-2xl px-3.5 py-2.5">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 select-none">
-                <span className="inline-flex items-center gap-2 font-mono text-[12px] text-fg-secondary">
-                  <Wrench className="h-3.5 w-3.5 shrink-0 text-saffron" strokeWidth={1.8} />
-                  <span>
-                    {message.tools.length} tool {message.tools.length === 1 ? "call" : "calls"}
-                    {message.meta?.model ? ` on ${message.meta.model}` : ""}
-                    {message.meta?.latency_ms ? ` (${message.meta.latency_ms}ms)` : ""}
-                  </span>
-                </span>
-                <ChevronDown
-                  className="h-4 w-4 shrink-0 text-fg-muted transition-transform group-open:rotate-180"
-                  strokeWidth={1.8}
-                />
-              </summary>
-              <ul className="mt-3 min-w-0 space-y-2 border-t border-border pt-3">
-                {message.tools.map((t, i) => (
-                  <li
-                    key={i}
-                    className="min-w-0 overflow-hidden rounded-xl border border-border bg-[#120c0a]/80 p-2.5 font-mono text-[11px]"
-                  >
-                    <div className="flex min-w-0 items-center justify-between gap-2">
-                      <span className="truncate font-semibold text-fg">
-                        {t.name}
-                      </span>
-                      <div className="flex shrink-0 items-center gap-2">
-                        {t.duration_ms !== undefined && (
-                          <span className="text-fg-muted tabular-nums">
-                            {t.duration_ms}ms
-                          </span>
-                        )}
-                        <StatusPill
-                          label={t.ok ? "OK" : t.error_code ?? "Err"}
-                          tone={t.ok ? "ok" : "danger"}
-                        />
-                      </div>
-                    </div>
-                    {t.args && Object.keys(t.args).length > 0 ? (
-                      <pre className="mt-1.5 min-w-0 max-w-full overflow-x-auto text-fg-muted">
-                        {JSON.stringify(t.args)}
-                      </pre>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </details>
           ) : null}
         </div>
       )}

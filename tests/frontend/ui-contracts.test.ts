@@ -568,8 +568,9 @@ describe("AppHeader, page shells, and concierge subcomponents SSR contracts", ()
     assertCleanMarkup(bubbleHtml);
     expect(bubbleHtml).toContain("Veg Manchurian");
     expect(bubbleHtml).toContain("2 in cart");
-    expect(bubbleHtml).toContain("search_restaurants");
-    expect(bubbleHtml).toContain("ALLERGEN_BLOCKED");
+    expect(bubbleHtml).not.toContain("openai/gpt-oss-120b");
+    expect(bubbleHtml).not.toContain("tool call");
+    expect(bubbleHtml).not.toContain("310ms");
     expect(bubbleHtml).toContain("Retry");
 
     const streamingHtml = renderHtml(
